@@ -9,6 +9,7 @@ import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
 import { BookingConfirmPanel } from "@/features/bookings/live/booking-confirm-panel";
 import type { ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
 import { formatMoney } from "@/lib/money";
+import { paymentMethods } from "@/features/demo/payment-methods";
 import {
   GUEST_NAME_MAX,
   classifyDraftError,
@@ -289,6 +290,8 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
       )}
     </div>
   );
+  // A visible marker only; each field's own validation says what's missing.
+  const required = <span className={styles.requiredMark} aria-hidden="true"> *</span>;
   const refreshInstead = failure?.kind === "expired" || failure?.kind === "conflict";
   const money = (amount: string) => <bdi dir="ltr">{formatMoney(amount, prices.currency)}</bdi>;
   return (
@@ -296,15 +299,15 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
     {/* Kept mounted (hidden) on the other steps, so the details and the customer list stay as entered. */}
     <form className={styles.draftForm} noValidate onSubmit={next} aria-busy={busy} aria-labelledby={`${formId}-title`} data-draft-state="form" data-booking-step="guests" hidden={stage !== 2}>
       <p className={styles.stepEyebrow}>{t("02 · GUEST DETAILS", "٠٢ · بيانات الضيوف")}</p>
-      <h3 id={`${formId}-title`} tabIndex={-1} data-step-heading={stage === 2 || undefined}>{t("Guest details", "بيانات الضيوف")}</h3>
+      <h3 id={`${formId}-title`} tabIndex={-1} data-step-heading={stage === 2 || undefined}>{t("Who’s travelling?", "من المسافر؟")}</h3>
       <p className={styles.note}>{t("Enter every guest's name as on their passport, and choose the lead guest. Nothing is sent until you create the booking draft in Payment Details.", "أدخل اسم كل ضيف كما في جواز سفره، واختر الضيف الرئيسي. لا يُرسل أي شيء حتى تنشئ مسودة الحجز في بيانات الدفع.")}</p>
       <CustomerPicker value={customer} onChange={(next) => { setCustomer(next); setCustomerErrors({}); }} errors={customerErrors} disabled={busy} />
       <fieldset className={styles.draftRoom} disabled={busy} data-draft-contact>
-        <legend>{t("Agency contact", "تواصل الوكالة")}</legend>
+        <legend>{t("Guest & contact information", "معلومات الضيف والتواصل")}</legend>
         <div className={styles.contactRow}>
           {(["email", "phone"] as const).map((field) => (
             <label key={field} className={styles.guestField}>
-              <span>{field === "email" ? t("Contact email", "بريد التواصل") : t("Contact phone", "هاتف التواصل")}</span>
+              <span>{field === "email" ? t("Contact email", "بريد التواصل") : t("Contact phone", "هاتف التواصل")}{required}</span>
               <input
                 id={`${formId}-contact-${field}`}
                 className="input"
@@ -324,17 +327,17 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
       </fieldset>
       {rooms.map((room) => (
         <fieldset key={room} className={styles.draftRoom} disabled={busy}>
-          <legend>{t(`Room ${room}`, `الغرفة ${room}`)}</legend>
+          <legend>{rooms.length > 1 ? t(`Room ${room} guests`, `ضيوف الغرفة ${room}`) : t("Guests", "الضيوف")}</legend>
           {slots.filter((slot) => slot.room === room).map((slot) => (
             <div key={slot.key} className={styles.guestRow} data-guest={slot.key}>
               <p className={styles.guestLabel}>{label(slot)}{slot.type === "child" && slot.age !== undefined && <> · {t(`Age ${slot.age}`, `العمر ${slot.age}`)}</>}</p>
               <label className={styles.guestField}>
-                <span>{t("First name", "الاسم الأول")}</span>
+                <span>{t("First name", "الاسم الأول")}{required}</span>
                 <input id={`${formId}-${slot.key}-first`} className="input" autoComplete="off" maxLength={GUEST_NAME_MAX} value={names[slot.key]?.first ?? ""} aria-invalid={!!errors[slot.key]?.first} aria-describedby={errors[slot.key]?.first ? `${formId}-${slot.key}-first-error` : undefined} onChange={(event) => set(slot.key, "first", event.target.value)} />
                 {errors[slot.key]?.first && <span id={`${formId}-${slot.key}-first-error`} className="field-error" role="alert">{errors[slot.key]!.first}</span>}
               </label>
               <label className={styles.guestField}>
-                <span>{t("Last name", "اسم العائلة")}</span>
+                <span>{t("Last name", "اسم العائلة")}{required}</span>
                 <input id={`${formId}-${slot.key}-last`} className="input" autoComplete="off" maxLength={GUEST_NAME_MAX} value={names[slot.key]?.last ?? ""} aria-invalid={!!errors[slot.key]?.last} aria-describedby={errors[slot.key]?.last ? `${formId}-${slot.key}-last-error` : undefined} onChange={(event) => set(slot.key, "last", event.target.value)} />
                 {errors[slot.key]?.last && <span id={`${formId}-${slot.key}-last-error`} className="field-error" role="alert">{errors[slot.key]!.last}</span>}
               </label>
@@ -357,6 +360,12 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
           ))}
         </fieldset>
       ))}
+      {/* The draft API has no field for special requests, so nothing typed here could be sent: say so instead. */}
+      <div className={styles.requestsUnavailable} data-special-requests="unavailable">
+        <strong>{t("Special requests (optional)", "طلبات خاصة (اختياري)")}</strong>
+        <p>{t("Special requests can't be sent with online bookings yet. Once the booking is confirmed, open a support ticket from its details, or contact Royal Vacation.", "لا يمكن إرسال الطلبات الخاصة مع الحجز عبر الإنترنت بعد. بعد تأكيد الحجز، افتح تذكرة دعم من تفاصيله أو تواصل مع رويال فاكيشن.")}</p>
+      </div>
+      <p className={styles.requiredNote}><span aria-hidden="true">*</span> {t("Required", "مطلوب")}</p>
       {/* One live message at a time: here on the guest details, otherwise on the payment step. */}
       {stage === 2 && failureNote}
       <div className={styles.stepActions}>
@@ -367,17 +376,30 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
     {stage === 4 && (
       <section className={styles.stepCard} data-booking-step="payment" aria-labelledby={`${formId}-payment`} aria-busy={busy}>
         <p className={styles.stepEyebrow}>{t("04 · PAYMENT DETAILS", "٠٤ · بيانات الدفع")}</p>
-        <h3 id={`${formId}-payment`} ref={paymentRef} tabIndex={-1} data-step-heading>{t("Payment method", "طريقة الدفع")}</h3>
-        {/* The only payment the API supports: the company wallet, charged at confirmation (USD). */}
-        <div className={styles.paymentMethod} data-payment-method="wallet">
-          <Icon name="buildingFilled" aria-hidden="true" />
-          <span>
-            <strong>{t("Company wallet", "محفظة الشركة")}</strong>
-            <small>{t("The agency purchase price is charged to your company wallet only when you confirm the booking.", "يُخصم سعر شراء الوكالة من محفظة شركتك عند تأكيد الحجز فقط.")}</small>
-          </span>
-          <Icon name="check" aria-hidden="true" className={styles.paymentCheck} />
-        </div>
-        <p className={styles.note} data-payment-unavailable>{t("Card, bank transfer and other payment methods aren't available for online bookings.", "البطاقات والتحويل البنكي وطرق الدفع الأخرى غير متاحة للحجز عبر الإنترنت.")}</p>
+        <h3 id={`${formId}-payment`} ref={paymentRef} tabIndex={-1} data-step-heading>{t("Choose a payment method", "اختر طريقة الدفع")}</h3>
+        {/* The original method cards. Only Agency Credit (the company wallet, charged at confirmation) is
+            supported by the API; the others are shown as not available yet and can't be chosen. */}
+        <fieldset className={styles.paymentMethods}>
+          <legend>{t("Available methods", "الطرق المتاحة")}</legend>
+          {paymentMethods.map((method) => {
+            const supported = method.id === "agency_credit";
+            return (
+              <label key={method.id} className={styles.paymentMethod} data-payment-method={supported ? "wallet" : method.id} data-supported={supported || undefined} aria-disabled={!supported || undefined}>
+                <input type="radio" name={`${formId}-payment-method`} value={method.id} checked={supported} disabled={!supported} readOnly />
+                <Icon name={method.icon} aria-hidden="true" />
+                <span>
+                  <strong>{t(method.label.en, method.label.ar)}{supported && <> · {t("Company wallet", "محفظة الشركة")}</>}</strong>
+                  <small>{supported
+                    ? t("The agency purchase price is charged to your company wallet only when you confirm the booking.", "يُخصم سعر شراء الوكالة من محفظة شركتك عند تأكيد الحجز فقط.")
+                    : t(method.description.en, method.description.ar)}</small>
+                  {!supported && <em className={styles.paymentSoon}>{t("Not available yet", "غير متاحة بعد")}</em>}
+                </span>
+                {supported && <Icon name="check" aria-hidden="true" className={styles.paymentCheck} />}
+              </label>
+            );
+          })}
+        </fieldset>
+        <p className={styles.note} data-payment-unavailable>{t("InstaPay, Fawry and card payments aren't connected for online bookings yet. Agency Credit is the only method that can be used.", "إنستا باي وفوري والدفع بالبطاقة غير مربوطة بالحجز عبر الإنترنت بعد. رصيد الوكالة هو الطريقة الوحيدة المتاحة.")}</p>
         <dl className={styles.paymentPrices}>
           {prices.agency && <div data-price="agency-preview"><dt>{t("Agency purchase price", "سعر شراء الوكالة")}</dt><dd>{money(prices.agency)}</dd></div>}
           <div data-price="customer-preview"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd>{money(prices.customer)}</dd></div>

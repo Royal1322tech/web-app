@@ -76,6 +76,8 @@ const continueFromGuests = (page: Page) => page.getByRole("button", { name: /^(C
 /** Step 2 → step 3 (Cancellation policy) → step 4 (Payment details), where the draft is created. */
 async function toPayment(page: Page) {
   await continueFromGuests(page);
+  // Step 3 asks to confirm the (unsupplied) cancellation information was reviewed.
+  await page.locator("[data-policy-acknowledgement] input[type=checkbox]").check();
   await page.getByRole("button", { name: /^(Continue to Payment Details|المتابعة إلى بيانات الدفع)$/ }).click();
   await expect(page.locator("[data-booking-step=payment]")).toBeVisible();
 }

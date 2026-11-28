@@ -32,6 +32,10 @@ import { hotelImageUrl, mealLabel } from "../lib/live-hotels";
 import { readHotelSummary, type RoomsHotelSummary } from "../lib/rooms-route";
 import { readStayQuery, stayQuery } from "../lib/stay-query";
 import { BookingDraftForm, type BookingStage } from "./booking-draft-form";
+// The original booking flow's cancellation card and policy sections, shown with what the API supplies (nothing yet).
+import { CancellationPolicyCard } from "@/features/demo/cancellation-policy-card";
+import { HotelPolicySections } from "@/features/demo/hotel-policy-sections";
+import "@/features/demo/workspace.css";
 import type { ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
 import { CatalogShell } from "./catalog-shell";
 import styles from "./hotel-rooms-page.module.css";
@@ -582,6 +586,8 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
   const [reached, setReached] = useState<BookingStage>(1);
   const [draftCreated, setDraftCreated] = useState(false);
   const [confirmView, setConfirmView] = useState<ConfirmationView>("draft");
+  // Step 3's acknowledgement: that the information shown was reviewed, not that any terms were accepted.
+  const [policyReviewed, setPolicyReviewed] = useState(false);
   const stageHeading = useRef<HTMLHeadingElement>(null);
   // The Result step opens only when the backend reports something other than a draft.
   const shown: BookingStage = draftCreated && confirmView !== "draft" ? 5 : draftCreated ? 4 : stage;
@@ -679,19 +685,27 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
           )}
 
           {shown === 3 && (
-            <section className={styles.stepCard} data-booking-step="policy" aria-labelledby={`${ackId}-policy`}>
+            <section className={styles.policyStep} data-booking-step="policy" aria-labelledby={`${ackId}-policy`}>
               <p className={styles.stepEyebrow}>{t("03 · CANCELLATION POLICY", "٠٣ · سياسة الإلغاء")}</p>
-              <h3 id={`${ackId}-policy`} ref={stageHeading} tabIndex={-1}>{t("Cancellation Policy", "سياسة الإلغاء")}</h3>
-              {/* The price check doesn't include cancellation terms yet. When the API sends them, they belong here. */}
-              <div className={styles.policyUnavailable} data-policy="not-provided">
-                <h4>{t("Not provided for this rate", "غير متوفرة لهذا السعر")}</h4>
-                <p>{t("The supplier's cancellation terms aren't included in this price check, so no deadline or fee is shown. Ask Royal Vacation for the terms before you confirm.", "لا تتضمن نتيجة التحقق من السعر شروط الإلغاء لدى المورد، لذلك لا يُعرض موعد نهائي أو رسوم. اطلب الشروط من رويال فاكيشن قبل التأكيد.")}</p>
-                <Link to="/contact">{t("Contact Royal Vacation", "تواصل مع رويال فاكيشن")}</Link>
+              <h3 id={`${ackId}-policy`} ref={stageHeading} tabIndex={-1} className={styles.policyTitle}>{t("Cancellation Policy", "سياسة الإلغاء")}</h3>
+              <p className={styles.note}>{t("Review the conditions supplied for your selected room and rate.", "راجع الشروط المقدمة للغرفة والسعر المحددين.")}</p>
+              {/* The price check doesn't include cancellation terms, hotel norms or rate terms yet: each card says
+                  so instead of guessing. When the API supplies them, they belong in these same cards. */}
+              <div data-policy="not-provided">
+                <CancellationPolicyCard roomName={roomName ?? t("Room type not provided", "لم يُذكر نوع الغرفة")} rateName={step.rate.meal_name ? mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en") : t("Meals not provided", "لم تُذكر الوجبات")} />
               </div>
-              <div className={styles.stepActions}>
-                <button type="button" className="button button--outline" onClick={() => go(2)}>{t("Back to guest details", "العودة إلى بيانات الضيوف")}</button>
-                <button type="button" className="button button--primary" disabled={expired} onClick={() => go(4)}>{t("Continue to Payment Details", "المتابعة إلى بيانات الدفع")}</button>
-              </div>
+              <HotelPolicySections />
+              <section className="workspace-card policy-acknowledgement" data-policy-acknowledgement>
+                <label className="choice-label">
+                  <input type="checkbox" checked={policyReviewed} onChange={(event) => setPolicyReviewed(event.target.checked)} />
+                  {t("I have reviewed the cancellation and stay information shown above, including what wasn't supplied.", "راجعت معلومات الإلغاء والإقامة الموضحة أعلاه، بما في ذلك ما لم يُقدَّم.")}
+                </label>
+                <p className={styles.note}>{t("This isn't an acceptance of cancellation terms: none were supplied. Ask Royal Vacation for them before you confirm.", "هذا ليس قبولًا لشروط إلغاء، فلم تُقدَّم أي شروط. اطلبها من رويال فاكيشن قبل التأكيد.")} <Link to="/contact">{t("Contact Royal Vacation", "تواصل مع رويال فاكيشن")}</Link></p>
+                <div className={styles.stepActions}>
+                  <button type="button" className="button button--outline" onClick={() => go(2)}>{t("Back to guest details", "العودة إلى بيانات الضيوف")}</button>
+                  <button type="button" className="button button--primary" disabled={expired || !policyReviewed} onClick={() => go(4)}>{t("Continue to Payment Details", "المتابعة إلى بيانات الدفع")}</button>
+                </div>
+              </section>
             </section>
           )}
 

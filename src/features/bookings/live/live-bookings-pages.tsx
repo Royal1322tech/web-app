@@ -1,17 +1,18 @@
 import { formatMoney } from "@/lib/money";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { BackLink } from "@/components/ui/back-link";
-import { Icon } from "@/components/ui/icon";
 import { SystemState } from "@/components/ui/system-state";
 import { Workspace } from "@/features/demo/shared";
 import { useLocale } from "@/features/localization/locale-provider";
 import { useB2BResource } from "@/lib/api/use-b2b-resource";
-import { formatCalendarDate } from "@/lib/format-date";
 import { bookingStatusLabel, classifyBookingError, getBooking, listBookings, statusesFor, type BookingFailure, type BookingScope, type BookingStatus, type LiveBooking } from "./b2b-bookings";
 import { confirmationView, type ConfirmationView } from "./b2b-booking-confirm";
 import { BookingConfirmPanel } from "./booking-confirm-panel";
 import { BookingTicketsSection } from "@/features/support/live-support-pages";
 import styles from "@/features/customers/customers.module.css";
+import live from "./live-bookings.module.css";
+import { bookingAcceptsTickets } from "@/features/support/b2b-support";
+import { LiveBookingCard, LiveStatusBadge, NoPhoto, bookingDate, bookingIsConfirmed, bookingNights, bookingTotal } from "./live-booking-ui";
 
 const failureText: Record<BookingFailure | "signed_out", [string, string]> = {
   signed_out: ["Your session has ended. Sign in again.", "انتهت جلستك. سجّل الدخول مرة أخرى."],
@@ -21,8 +22,6 @@ const failureText: Record<BookingFailure | "signed_out", [string, string]> = {
   network: ["We couldn't reach the server. Check your connection and try again.", "تعذر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى."],
   unavailable: ["Bookings can't be loaded right now. Please try again later.", "تعذر تحميل الحجوزات حاليًا. يرجى المحاولة لاحقًا."],
 };
-const date = (value: string | null, locale: "en" | "ar") => (value && /^\d{4}-\d{2}-\d{2}/.test(value) ? formatCalendarDate(value.slice(0, 10), locale) : null);
-const money = (booking: Pick<LiveBooking, "customer_total" | "currency">) => (booking.customer_total ? formatMoney(booking.customer_total, booking.currency) : null);
 
 const confirmationLabel: Partial<Record<ConfirmationView, [string, string]>> = {
   wallet_held: ["Wallet held", "المبلغ محجوز"], preparing: ["Preparing confirmation", "جارٍ تجهيز التأكيد"],
@@ -45,7 +44,7 @@ const isScope = (value: string | null): value is BookingScope => value === "mine
 
 /** Real bookings (API builds): the employee's own, their incomplete ones, and the company's. */
 export function LiveBookingsPage() {
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   const [params, setParams] = useSearchParams();
   const scope: BookingScope = isScope(params.get("view")) ? (params.get("view") as BookingScope) : "mine";
   const rawStatus = params.get("status") ?? "";
@@ -62,7 +61,6 @@ export function LiveBookingsPage() {
     setParams(query);
   };
   const { state, retry } = useB2BResource(`${scope}:${status}:${page}`, (token, signal) => listBookings(scope, status, page, { token, signal }), classifyBookingError);
-  const lang = locale === "ar" ? "ar" : "en";
   const current = scopes.find((item) => item.scope === scope)!;
 
   return (
@@ -99,23 +97,14 @@ export function LiveBookingsPage() {
         {state.status === "done" && state.data.items.length > 0 && (
           <>
             <p className={styles.muted}>{t(`${state.data.total} ${state.data.total === 1 ? "booking" : "bookings"}`, `${state.data.total} حجز`)}</p>
-            <ul className={styles.list} aria-label={t("Bookings", "الحجوزات")} data-bookings-state="list">
+            <ul className={live.list} aria-label={t("Bookings", "الحجوزات")} data-bookings-state="list">
               {state.data.items.map((booking) => (
                 <li key={booking.booking_id}>
-                  <Link className={styles.row} to={`/bookings/${encodeURIComponent(booking.booking_id)}`}>
-                    <span>
-                      <b><bdi dir="ltr">{booking.booking_no}</bdi> · <span data-booking-state={booking.status}>{bookingStateText(booking, t)}</span></b>
-                      <small>
-                        {[booking.customer ? `${booking.customer.first_name} ${booking.customer.last_name}` : null,
-                          [date(booking.check_in, lang), date(booking.check_out, lang)].filter(Boolean).join(" – ") || null,
-                          money(booking)].filter(Boolean).join(" · ")}
-                      </small>
-                      {/* Says only what the backend reports: a draft isn't confirmed; confirming needs the draft's price check (see details). */}
-                      {booking.status === "draft" && booking.can_resume_draft === true && !booking.confirmation_state && <small className={styles.badge} data-resumable>{t("Draft · not confirmed yet", "مسودة · لم تُؤكد بعد")}</small>}
-                      {booking.status === "draft" && booking.can_resume_draft === false && !booking.confirmation_state && <small className={styles.muted} data-resumable="false">{t("This draft can't be continued. Search again to book.", "لا يمكن متابعة هذه المسودة. ابحث مرة أخرى للحجز.")}</small>}
-                    </span>
-                    <Icon name="arrowRight" aria-hidden="true" />
-                  </Link>
+                  <LiveBookingCard booking={booking} state={bookingStateText(booking, t)}>
+                    {/* Says only what the backend reports: a draft isn't confirmed; confirming needs the draft's price check (see details). */}
+                    {booking.status === "draft" && booking.can_resume_draft === true && !booking.confirmation_state && <p className={live.cardNote} data-resumable>{t("Draft · not confirmed yet", "مسودة · لم تُؤكد بعد")}</p>}
+                    {booking.status === "draft" && booking.can_resume_draft === false && !booking.confirmation_state && <p className={live.cardNote} data-resumable="false">{t("This draft can't be continued. Search again to book.", "لا يمكن متابعة هذه المسودة. ابحث مرة أخرى للحجز.")}</p>}
+                  </LiveBookingCard>
                 </li>
               ))}
             </ul>
@@ -133,7 +122,8 @@ export function LiveBookingsPage() {
   );
 }
 
-/** One company booking with its guests (API builds). Read-only: no cancel, payment or voucher actions. */
+/** One company booking with its guests (API builds), in the original details layout. Only the actions the
+ *  API supports are offered; modifying and cancelling aren't available online, and the page says so. */
 export function LiveBookingDetailPage() {
   const { t, locale } = useLocale();
   const { id = "" } = useParams();
@@ -150,50 +140,95 @@ export function LiveBookingDetailPage() {
             <SystemState title={t("Booking couldn't be shown", "تعذر عرض الحجز")} description={t(...failureText[state.failure])} onRetry={["signed_out", "forbidden", "not_found"].includes(state.failure) ? undefined : retry} />
           </div>
         )}
-        {state.status === "done" && (
-          <>
-            <section className={styles.card} aria-labelledby="booking-summary">
-              <h2 id="booking-summary"><bdi dir="ltr">{state.data.booking_no}</bdi></h2>
-              <dl className={styles.facts}>
-                <div><dt>{t("Status", "الحالة")}</dt><dd data-booking-status={state.data.status}>{bookingStateText(state.data, t)}</dd></div>
-                {state.data.order_no && <div><dt>{t("Order number", "رقم الطلب")}</dt><dd><bdi dir="ltr">{state.data.order_no}</bdi></dd></div>}
-                {state.data.check_in && <div><dt>{t("Check-in", "الوصول")}</dt><dd>{date(state.data.check_in, lang)}</dd></div>}
-                {state.data.check_out && <div><dt>{t("Check-out", "المغادرة")}</dt><dd>{date(state.data.check_out, lang)}</dd></div>}
-                {state.data.rooms_count !== null && <div><dt>{t("Rooms", "الغرف")}</dt><dd>{state.data.rooms_count}</dd></div>}
-                {money(state.data) && <div><dt>{t("Customer total", "إجمالي العميل")}</dt><dd><bdi dir="ltr">{money(state.data)}</bdi></dd></div>}
-                {state.data.customer && (
-                  <div><dt>{t("Customer", "العميل")}</dt><dd><Link to={`/customers/${encodeURIComponent(state.data.customer.id)}`}><bdi>{state.data.customer.first_name} {state.data.customer.last_name}</bdi></Link></dd></div>
+        {state.status === "done" && (() => {
+          const booking = state.data;
+          const lead = booking.guests.find((guest) => guest.is_lead);
+          const adults = booking.guests.filter((guest) => guest.guest_type !== "child").length;
+          const children = booking.guests.length - adults;
+          const nights = bookingNights(booking);
+          const total = bookingTotal(booking);
+          const confirmed = bookingIsConfirmed(booking);
+          const path = `/bookings/${encodeURIComponent(booking.booking_id)}`;
+          return (
+            <div className={live.layout}>
+              <div className={live.main}>
+                <section className={live.panel} aria-labelledby="booking-summary">
+                  <LiveStatusBadge status={booking.status}><span data-booking-status={booking.status}>{bookingStateText(booking, t)}</span></LiveStatusBadge>
+                  <h2 id="booking-summary"><bdi dir="ltr">{booking.booking_no}</bdi></h2>
+                  <dl className={live.lines}>
+                    <div><dt>{t("Lead guest", "الضيف الرئيسي")}</dt><dd>{lead ? <bdi>{lead.first_name} {lead.last_name}</bdi> : t("Not provided", "غير متوفر")}</dd></div>
+                    {booking.customer && <div><dt>{t("Customer", "العميل")}</dt><dd><Link to={`/customers/${encodeURIComponent(booking.customer.id)}`}><bdi>{booking.customer.first_name} {booking.customer.last_name}</bdi></Link></dd></div>}
+                    {booking.order_no && <div><dt>{t("Order number", "رقم الطلب")}</dt><dd><bdi dir="ltr">{booking.order_no}</bdi></dd></div>}
+                    <div><dt>{t("Special requests", "الطلبات الخاصة")}</dt><dd>{t("Not provided", "غير متوفرة")}</dd></div>
+                  </dl>
+                  {booking.status === "draft" && !booking.confirmation_state && <p className={styles.muted}>{t("This is a booking draft: it isn't a confirmed reservation, and no payment has been taken.", "هذه مسودة حجز: ليست حجزًا مؤكدًا، ولم يتم أي دفع.")}</p>}
+                  {/* Voucher, invoice and support follow a confirmed booking, as in the original design. */}
+                  {(confirmed || bookingAcceptsTickets(booking)) && (
+                    <div className={live.actions}>
+                      {confirmed && <Link className="button button--primary" to={`${path}/voucher`}>{t("View voucher", "عرض القسيمة")}</Link>}
+                      {confirmed && <Link className="button button--outline" to={`${path}/invoice`}>{t("View invoice", "عرض الفاتورة")}</Link>}
+                      {bookingAcceptsTickets(booking) && <Link className="button button--outline" to={`${path}/tickets/new`}>{t("Report an issue", "الإبلاغ عن مشكلة")}</Link>}
+                    </div>
+                  )}
+                  <div className={live.unsupported} data-unsupported="modify-cancel">
+                    <strong>{t("Modify or cancel booking", "تعديل الحجز أو إلغاؤه")}</strong>
+                    <span>{t("Changes and cancellations can't be made online yet. Contact Royal Vacation to modify or cancel this booking.", "لا يمكن إجراء التعديلات أو الإلغاء عبر الإنترنت بعد. تواصل مع رويال فاكيشن لتعديل هذا الحجز أو إلغائه.")}</span>
+                    <Link to="/contact">{t("Contact Royal Vacation", "تواصل مع رويال فاكيشن")}</Link>
+                  </div>
+                </section>
+                {booking.status === "draft" && (booking.can_resume_draft !== false || booking.confirmation_state) && (
+                  <BookingConfirmPanel
+                    bookingId={booking.booking_id}
+                    agencyPurchasePrice={booking.agency_purchase_price}
+                    customerTotal={booking.customer_total}
+                    currency={booking.currency}
+                    initial={{ booking_id: booking.booking_id, status: booking.status, confirmation_state: booking.confirmation_state, confirmed_at: booking.confirmed_at }}
+                  />
                 )}
-              </dl>
-              {state.data.status === "draft" && !state.data.confirmation_state && <p className={styles.muted}>{t("This is a booking draft: it isn't a confirmed reservation, and no payment has been taken.", "هذه مسودة حجز: ليست حجزًا مؤكدًا، ولم يتم أي دفع.")}</p>}
-            </section>
-            {state.data.status === "draft" && (state.data.can_resume_draft !== false || state.data.confirmation_state) && (
-              <BookingConfirmPanel
-                bookingId={state.data.booking_id}
-                agencyPurchasePrice={state.data.agency_purchase_price}
-                customerTotal={state.data.customer_total}
-                currency={state.data.currency}
-                initial={{ booking_id: state.data.booking_id, status: state.data.status, confirmation_state: state.data.confirmation_state, confirmed_at: state.data.confirmed_at }}
-              />
-            )}
-            <section className={styles.card} aria-labelledby="booking-guests">
-              <h2 id="booking-guests">{t("Guests", "الضيوف")}</h2>
-              {state.data.guests.length === 0 ? <p className={styles.muted}>{t("No guests recorded.", "لا يوجد ضيوف مسجلون.")}</p> : (
-                <ul className={styles.list}>
-                  {state.data.guests.map((guest, index) => (
-                    <li key={`${guest.first_name}-${guest.last_name}-${index}`} className={styles.row}>
-                      <span>
-                        <b><bdi>{guest.first_name} {guest.last_name}</bdi></b>
-                        <small>{[guest.guest_type === "child" ? t("Child", "طفل") : t("Adult", "بالغ"), guest.is_lead ? t("Lead guest", "الضيف الرئيسي") : null, guest.nationality_code].filter(Boolean).join(" · ")}</small>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-            <BookingTicketsSection booking={state.data} />
-          </>
-        )}
+                <section className={live.panel} aria-labelledby="booking-guests">
+                  <h3 id="booking-guests">{t("Guests", "الضيوف")}</h3>
+                  {booking.guests.length === 0 ? <p className={styles.muted}>{t("No guests recorded.", "لا يوجد ضيوف مسجلون.")}</p> : (
+                    <ul className={styles.list}>
+                      {booking.guests.map((guest, index) => (
+                        <li key={`${guest.first_name}-${guest.last_name}-${index}`} className={styles.row}>
+                          <span>
+                            <b><bdi>{guest.first_name} {guest.last_name}</bdi></b>
+                            <small>{[guest.guest_type === "child" ? t("Child", "طفل") : t("Adult", "بالغ"), guest.is_lead ? t("Lead guest", "الضيف الرئيسي") : null, guest.nationality_code].filter(Boolean).join(" · ")}</small>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                <BookingTicketsSection booking={booking} />
+                <section className={live.panel} aria-labelledby="booking-timeline" data-booking-timeline>
+                  <h3 id="booking-timeline">{t("Booking timeline", "الجدول الزمني للحجز")}</h3>
+                  {/* Only the times the backend records. */}
+                  <ol className={live.timeline}>
+                    {booking.created_at && <li><strong>{t("Booking created", "تم إنشاء الحجز")}</strong><small><bdi dir="ltr">{booking.created_at.slice(0, 16).replace("T", " ")} UTC</bdi></small></li>}
+                    {booking.confirmed_at && <li><strong>{t("Confirmed by the supplier", "أكده المورد")}</strong><small><bdi dir="ltr">{booking.confirmed_at.slice(0, 16).replace("T", " ")} UTC</bdi></small></li>}
+                    <li><strong>{t("Current status", "الحالة الحالية")}</strong><small>{bookingStateText(booking, t)}</small></li>
+                  </ol>
+                </section>
+              </div>
+              <aside className={live.aside} aria-label={t("Your stay", "إقامتك")}>
+                <div className={live.cover}><NoPhoto /></div>
+                <p className={live.eyebrow}>{t("YOUR STAY", "إقامتك")}</p>
+                <p className={live.asideTitle}>{t("Hotel booking", "حجز فندقي")}</p>
+                <p className={styles.muted}>{t("Hotel name, address and room aren't included in the booking record.", "لا يتضمن سجل الحجز اسم الفندق وعنوانه والغرفة.")}</p>
+                <dl className={live.asideFacts}>
+                  <div><dt>{t("Check-in", "الوصول")}</dt><dd>{bookingDate(booking.check_in, lang) ?? t("Not provided", "غير متوفر")}</dd></div>
+                  <div><dt>{t("Check-out", "المغادرة")}</dt><dd>{bookingDate(booking.check_out, lang) ?? t("Not provided", "غير متوفر")}</dd></div>
+                  <div><dt>{t("Rooms / nights", "الغرف / الليالي")}</dt><dd><bdi dir="ltr">{booking.rooms_count ?? "—"} / {nights ?? "—"}</bdi></dd></div>
+                  <div><dt>{t("Adults / children", "البالغون / الأطفال")}</dt><dd><bdi dir="ltr">{booking.guests.length ? `${adults} / ${children}` : "—"}</bdi></dd></div>
+                  {booking.agency_purchase_price && <div><dt>{t("Agency price", "سعر الوكالة")}</dt><dd><bdi dir="ltr">{formatMoney(booking.agency_purchase_price, booking.currency)}</bdi></dd></div>}
+                  <div className={live.asideTotal}><dt>{t("Customer total", "إجمالي العميل")}</dt><dd>{total ? <bdi dir="ltr">{total}</bdi> : t("Not provided", "غير متوفر")}</dd></div>
+                </dl>
+                <div className={live.terms}><strong>{t("Cancellation terms", "شروط الإلغاء")}</strong><span>{t("Not supplied", "غير متوفرة")}</span></div>
+              </aside>
+            </div>
+          );
+        })()}
       </div>
     </Workspace>
   );

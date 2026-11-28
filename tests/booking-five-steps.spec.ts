@@ -53,7 +53,10 @@ const current = (page: Page) => progress(page).locator("[aria-current=step]");
 const button = (page: Page, en: string, ar: string) => page.getByRole("button", { name: new RegExp(`^(${en}|${ar})$`) });
 const toGuests = (page: Page) => button(page, "Continue to guest details", "المتابعة إلى بيانات الضيوف").click();
 const toPolicy = (page: Page) => button(page, "Continue to cancellation policy", "المتابعة إلى سياسة الإلغاء").click();
-const toPayment = (page: Page) => button(page, "Continue to Payment Details", "المتابعة إلى بيانات الدفع").click();
+async function toPayment(page: Page) {
+  await page.locator("[data-policy-acknowledgement] input[type=checkbox]").check();
+  await button(page, "Continue to Payment Details", "المتابعة إلى بيانات الدفع").click();
+}
 async function fillGuest(page: Page) {
   await page.locator("[data-customer-picker]").getByRole("radio", { name: "Nour Adel" }).check();
   await page.locator("[data-draft-contact] input[type=tel]").fill("+201000000001");
@@ -86,8 +89,14 @@ test.describe("five booking steps (mocked API)", () => {
 
     // 3. Cancellation policy: the API doesn't send one, so none is invented.
     await expect(current(page)).toContainText("Cancellation Policy");
-    await expect(page.locator("[data-policy=not-provided]")).toContainText("Not provided for this rate");
+    await expect(page.locator("[data-policy=not-provided]")).toContainText("Cancellation schedule not supplied for this offer.");
+    await expect(page.locator("[data-booking-step=policy]")).toContainText("Hotel Norms");
+    await expect(page.locator("[data-booking-step=policy]")).toContainText("Terms & Conditions");
     await expect(page.locator("[data-booking-step=policy]")).not.toContainText(/free cancellation|non-refundable|refundable until/i);
+    // Continuing needs the review acknowledgement, which isn't an acceptance of terms (none were supplied).
+    const continueToPayment = button(page, "Continue to Payment Details", "المتابعة إلى بيانات الدفع");
+    await expect(continueToPayment).toBeDisabled();
+    await expect(page.locator("[data-policy-acknowledgement]")).toContainText("This isn't an acceptance of cancellation terms");
 
     // Back to an earlier step: the details are still there.
     await progress(page).getByRole("button", { name: /Guest details/ }).click();
@@ -98,7 +107,12 @@ test.describe("five booking steps (mocked API)", () => {
 
     // 4. Payment details: the company wallet (the only method the API supports) and the checked prices.
     await expect(current(page)).toContainText("Payment Details");
-    await expect(page.locator("[data-payment-method=wallet]")).toContainText("Company wallet");
+    await expect(page.locator("[data-payment-method=wallet]")).toContainText("Agency Credit · Company wallet");
+    await expect(page.locator("[data-payment-method=wallet] input")).toBeChecked();
+    for (const method of ["instapay", "fawry", "card"]) {
+      await expect(page.locator(`[data-payment-method=${method}] input`)).toBeDisabled();
+      await expect(page.locator(`[data-payment-method=${method}]`)).toContainText("Not available yet");
+    }
     await expect(page.locator("[data-payment-unavailable]")).toBeVisible();
     await expect(page.locator("[data-price=agency-preview]")).toContainText("USD 103.00");
     await expect(page.locator("[data-price=customer-preview]")).toContainText("USD 108.15");
@@ -195,15 +209,32 @@ test.describe("Points in the account navigation", () => {
         await expect(group.getByRole("link", { name: points, exact: true })).toHaveAttribute("href", "/points");
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
       }
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await openHeaderTools(page);
-      await page.getByRole("button", { name: locale === "ar" ? "قائمة الحساب" : "Account menu", exact: true }).click();
-      const menu = page.getByRole("region", { name: locale === "ar" ? "قائمة الحساب" : "Account menu", exact: true }).getByRole("group", { name: finance });
-      await expect(menu.getByRole("link").nth(0)).toHaveText(wallet);
-      await expect(menu.getByRole("link").nth(1)).toHaveText(points);
-      await menu.getByRole("link", { name: points, exact: true }).click();
-      await expect(page).toHaveURL(/\/points$/);
-      await expect(page.locator("h1")).toBeVisible();
+      // Phones: the workspace navigation is a scrolling strip; Points is reachable and works there too.
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto("/tickets");
+        const link = page.getByRole("navigation", { name: locale === "ar" ? "التنقل في مساحة العمل" : "Workspace navigation", exact: true }).getByRole("link", { name: points, exact: true });
+        await link.scrollIntoViewIfNeeded();
+        await expect(link, `${width}px`).toBeVisible();
+        await link.click();
+        await expect(page).toHaveURL(/\/points$/);
+      }
+      // The account menu, on desktop, tablet and phone (inside the mobile menu there).
+      for (const width of [1440, 1024, 768, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto("/tickets");
+        await openHeaderTools(page);
+        await page.getByRole("button", { name: locale === "ar" ? "قائمة الحساب" : "Account menu", exact: true }).click();
+        const menu = page.getByRole("region", { name: locale === "ar" ? "قائمة الحساب" : "Account menu", exact: true }).getByRole("group", { name: finance });
+        await expect(menu.getByRole("link").nth(0), `${width}px`).toHaveText(wallet);
+        await expect(menu.getByRole("link").nth(1), `${width}px`).toHaveText(points);
+        const link = menu.getByRole("link", { name: points, exact: true });
+        await link.scrollIntoViewIfNeeded();
+        await expect(link, `${width}px`).toBeVisible();
+        await link.click();
+        await expect(page).toHaveURL(/\/points$/);
+        await expect(page.locator("h1")).toBeVisible();
+      }
     });
   }
 });

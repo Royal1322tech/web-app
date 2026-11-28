@@ -245,7 +245,15 @@
 .policyUnavailable p { margin: 0; color: #34485f; line-height: 1.55; }
 .policyUnavailable a { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--weight-bold); }
 
-.paymentMethod { display: grid; grid-template-columns: 24px minmax(0, 1fr) 20px; align-items: center; gap: 12px; padding: 16px; border: 1px solid var(--teal, #0f6f74); border-radius: 12px; background: color-mix(in srgb, var(--teal, #0f6f74) 7%, white); box-shadow: 0 0 0 1px var(--teal, #0f6f74); }
+.paymentMethods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--border); border-radius: 14px; }
+.paymentMethods legend { padding: 0 8px; color: var(--rv-navy); font-weight: var(--weight-semibold); }
+.paymentMethod { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) 20px; align-items: center; gap: 12px; min-width: 0; min-height: 76px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.paymentMethod > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.paymentMethod[data-supported] { border-color: var(--teal, #0f6f74); background: color-mix(in srgb, var(--teal, #0f6f74) 7%, white); box-shadow: 0 0 0 1px var(--teal, #0f6f74); }
+.paymentMethod[aria-disabled] { background: #f7f9fb; color: var(--muted); cursor: not-allowed; }
+.paymentMethod[aria-disabled] > svg { color: #8a97a5; }
+.paymentMethod:focus-within { outline: 3px solid color-mix(in srgb, var(--teal, #0f6f74) 35%, transparent); outline-offset: 2px; }
+.paymentSoon { justify-self: start; padding: 2px 8px; border-radius: 999px; background: #eef2f6; color: #4f5d6b; font-size: 11.5px; font-style: normal; font-weight: var(--weight-bold); }
 .paymentMethod > svg { width: 24px; height: 24px; color: var(--royal, #0b4a8b); }
 .paymentMethod span { display: grid; gap: 4px; min-width: 0; }
 .paymentMethod strong { color: var(--rv-navy); }
@@ -270,6 +278,18 @@
 .sidebarPolicy { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid #dce6ee; border-radius: 10px; background: #f4f8fa; font-size: var(--font-size-sm); }
 .sidebarPolicy span { color: var(--muted); }
 .draftDoneGroup .stepEyebrow { margin: 0; }
+
+.requiredMark, .requiredNote span { color: #a3341f; font-weight: var(--weight-bold); }
+.requiredNote { margin: 0; color: var(--muted); font-size: var(--font-size-xs); }
+.requestsUnavailable { display: grid; gap: 4px; padding: 12px 14px; border: 1px dashed #c9d6e3; border-radius: 10px; background: #f7f9fb; }
+.requestsUnavailable strong { color: var(--rv-navy); font-size: var(--font-size-sm); }
+.requestsUnavailable p { margin: 0; color: #4f5d6b; font-size: var(--font-size-sm); line-height: 1.5; }
+.policyStep { display: grid; gap: var(--space-3); min-width: 0; }
+.policyTitle { margin: 0; color: var(--rv-navy); font-size: var(--font-size-lg); font-weight: var(--weight-bold); outline: none; }
+.policyStep :global(.policy-acknowledgement) { display: grid; gap: var(--space-3); margin: 0; padding: clamp(16px, 2.4vw, 22px); }
+.policyStep :global(.choice-label) { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; font-weight: var(--weight-semibold); line-height: 1.5; }
+.policyStep :global(.choice-label input) { flex: none; width: 20px; height: 20px; margin-block-start: 2px; }
+@media (max-width: 620px) { .paymentMethods { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
 
 /* Tablets: the summary moves under the steps. */
 @media (max-width: 1023px) {

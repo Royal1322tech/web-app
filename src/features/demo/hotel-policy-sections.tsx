@@ -30,7 +30,8 @@ export function HotelPolicySections({
   rate,
 }: {
   hotel?: HotelListing;
-  rate: SampleRoomRate;
+  /** Omitted when no rate terms are supplied (e.g. a live price check). */
+  rate?: SampleRoomRate;
 }) {
   const { locale, t } = useLocale();
   const hotelPolicies = hotel?.policies;
@@ -61,7 +62,7 @@ export function HotelPolicySections({
     norms.push({ label: t("Property restriction", "قيود العقار"), value: restriction[locale] });
   }
 
-  const terms = [...(rate.terms ?? []), ...(hotelPolicies?.terms ?? [])];
+  const terms = [...(rate?.terms ?? []), ...(hotelPolicies?.terms ?? [])];
 
   return (
     <div className="policy-accordion-list">

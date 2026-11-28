@@ -225,8 +225,11 @@ export const router = createBrowserRouter([
       },
       {
         path: "bookings/:id/voucher",
+        // Real sign-in: the booking record in the voucher layout (the API has no supplier voucher); the example otherwise.
         lazy: async () => ({
-          Component: (await import("@/features/demo/checkout")).VoucherPage,
+          Component: apiAuthEnabled
+            ? (await import("@/features/bookings/live/live-booking-documents")).LiveVoucherPage
+            : (await import("@/features/demo/checkout")).VoucherPage,
         }),
       },
       // Booking-linked support tickets: the real support API with real sign-in; the frontend demo otherwise.
@@ -243,7 +246,8 @@ export const router = createBrowserRouter([
       {
         path: "bookings/:id/invoice",
         handle: { workspace: true },
-        lazy: async () => ({ Component: (await import("@/features/demo/invoices")).InvoiceDetailPage }),
+        // Real sign-in: the booking's own amount in the invoice layout (no invoice API); the example otherwise.
+        lazy: async () => ({ Component: apiAuthEnabled ? (await import("@/features/bookings/live/live-booking-documents")).LiveInvoicePage : (await import("@/features/demo/invoices")).InvoiceDetailPage }),
       },
       {
         Component: Outlet,
