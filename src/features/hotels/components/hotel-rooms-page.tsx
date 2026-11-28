@@ -1,6 +1,6 @@
 import { formatMoney } from "@/lib/money";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { BackLink } from "@/components/ui/back-link";
 import { Icon } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
@@ -29,7 +29,10 @@ import { apiHotelSearchEnabled } from "../hotel-search-config";
 import { findDestination } from "../data/destinations";
 import { destinationName } from "../lib/destination-name";
 import { hotelImageUrl, mealLabel } from "../lib/live-hotels";
-import { readHotelSummary, type RoomsHotelSummary } from "../lib/rooms-route";
+import { readHotelSummary, readSimilarHotels, roomsPath, type RoomsHotelSummary } from "../lib/rooms-route";
+import { HotelSearchForm } from "@/features/home/components/hotel-search-form";
+import { CollapsibleSearch } from "./collapsible-search";
+import { AlternativeDates, HotelsYouMayLike, LiveHotelIntro, PriceByDate } from "./live-hotel-details";
 import { readStayQuery, stayQuery } from "../lib/stay-query";
 import { BookingDraftForm, type BookingStage } from "./booking-draft-form";
 // The original booking flow's cancellation card and policy sections, shown with what the API supplies (nothing yet).
@@ -59,6 +62,10 @@ export function HotelRoomsPage() {
   const currency = isB2BSearchCurrency(preferences.currency) ? preferences.currency : "USD";
   const request = criteria ? toRoomsRequest(criteria, { language: locale === "ar" ? "ar" : "en", currency }) : null;
   const summary = isHotelHid(hid) ? readHotelSummary(location.state, hid) : null;
+  const similar = isHotelHid(hid) ? readSimilarHotels(location.state, hid) : null;
+  const navigate = useNavigate();
+  // The hotel's discovery sections show while rooms are listed; the booking steps take the page after.
+  const [browsing, setBrowsing] = useState(true);
   const backToResults = criteria ? `/search?${stayQuery(criteria)}` : "/search";
   // Room names from the real rooms reply, offered on the Reduce Price request.
   const [roomNames, setRoomNames] = useState<string[]>([]);
@@ -81,7 +88,17 @@ export function HotelRoomsPage() {
           />
         ) : (
           <>
-            <HotelHeader title={title} summary={summary} criteria={criteria} request={request} />
+            {/* New dates or guests for this hotel: the same rooms request, for the new stay (the hotel details are kept). */}
+            <CollapsibleSearch criteria={criteria} showDestination={false}>
+              {(close) => <HotelSearchForm compact fixedDestination initialValues={criteria} onSearch={(next) => { close(); navigate(roomsPath(hid, stayQuery({ ...next, destination: criteria.destination })), { state: location.state }); }} />}
+            </CollapsibleSearch>
+            <LiveHotelIntro title={title} summary={summary} criteria={criteria} request={request} />
+            <section className={styles.roomsBoards} aria-labelledby="rooms-boards">
+              <div className={styles.roomsBoardsHeading}>
+                <span aria-hidden="true"><Icon name="bed" /></span>
+                <div><h2 id="rooms-boards">{t("Rooms & Boards", "الغرف والوجبات")}</h2><p>{t("Live rates for your stay. Prices are confirmed by the price check when you choose a room.", "أسعار مباشرة لإقامتك. تتأكد الأسعار بالتحقق من السعر عند اختيار غرفة.")}</p></div>
+              </div>
+              {browsing && <AlternativeDates />}
             {/* Keyed by the request: new dates, guests, language or currency start again and drop every token. */}
             <RoomsFlow
               key={`${hid}:${JSON.stringify(request)}`}
@@ -89,6 +106,7 @@ export function HotelRoomsPage() {
               request={request}
               searchHref={backToResults}
               onRoomNames={setRoomNames}
+              onBrowsing={setBrowsing}
               // Reduce Price sits on each rate: the existing request form, with this hotel, stay and room.
               reducePrice={(rate) => {
                 // The rate's current price, only when verified (otherwise it's on request); never derived.
@@ -96,6 +114,9 @@ export function HotelRoomsPage() {
                 return { to: `/hotels/rooms/${hid}/reduce-price?${stayQuery(criteria)}`, state: { ...(summary ? { hotel: summary } : {}), ...(rate.room_name ? { room: rate.room_name } : {}), rooms: roomNames, currentPrice: current ? { amount: current.amount, currency: current.currency } : null } };
               }}
             />
+            </section>
+            {browsing && <PriceByDate />}
+            {browsing && <HotelsYouMayLike similar={similar} query={stayQuery(criteria)} />}
           </>
         )}
       </div>
@@ -176,7 +197,7 @@ function useNow(active: boolean) {
 
 type ReducePriceLink = (rate: RoomRate) => { to: string; state: unknown };
 
-function RoomsFlow({ hid, request: initialRequest, searchHref, onRoomNames, reducePrice }: { hid: number; request: RoomsRequest; searchHref: string; onRoomNames?: (names: string[]) => void; reducePrice?: ReducePriceLink }) {
+function RoomsFlow({ hid, request: initialRequest, searchHref, onRoomNames, onBrowsing, reducePrice }: { hid: number; request: RoomsRequest; searchHref: string; onRoomNames?: (names: string[]) => void; onBrowsing?: (browsing: boolean) => void; reducePrice?: ReducePriceLink }) {
   const { t } = useLocale();
   // The parent keys this component by the request, so the first value is the one to keep.
   const [request] = useState(initialRequest);
@@ -215,6 +236,7 @@ function RoomsFlow({ hid, request: initialRequest, searchHref, onRoomNames, redu
   useEffect(() => () => controller.current?.abort(), []);
 
   useEffect(() => { if (flow.step === "review") reviewHeading.current?.focus(); }, [flow.step]);
+  useEffect(() => { onBrowsing?.(flow.step === "rooms"); }, [flow.step, onBrowsing]);
 
   /** Drops every token and loads fresh rates. */
   function refreshRooms() {
@@ -398,11 +420,16 @@ function RatesList({ rooms, now, onSelect, onRefresh, searchHref, reducePrice }:
   onRefresh: () => void;
   searchHref: string;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const remaining = Math.max(0, Math.round((rooms.expiresAt - now) / 1000));
   const expired = remaining === 0;
-  const rates = rooms.value.rooms;
-  if (!rates.length) {
+  const all = rooms.value.rooms;
+  // Board preference: the boards these rates actually have; none chosen shows every rate.
+  const [boards, setBoards] = useState<string[]>([]);
+  const boardOf = (rate: RoomRate) => rate.meal_name ?? "";
+  const boardOptions = [...new Set(all.map(boardOf))];
+  const rates = boards.length ? all.filter((rate) => boards.includes(boardOf(rate))) : all;
+  if (!all.length) {
     return (
       <div data-rooms-state="empty">
         <Notice
@@ -428,6 +455,21 @@ function RatesList({ rooms, now, onSelect, onRefresh, searchHref, reducePrice }:
         )}
       </div>
       <p className={styles.note}>{t("Prices are provisional until the price check.", "الأسعار مبدئية حتى التحقق من السعر.")}</p>
+      {boardOptions.length > 1 && (
+        <details className={styles.boardPreference} data-board-preference>
+          <summary>{t("Board preference", "تفضيل الوجبات")}{boards.length > 0 && <> · {boards.length}</>}</summary>
+          <fieldset>
+            <legend className="sr-only">{t("Show rates with these boards", "اعرض الأسعار بهذه الوجبات")}</legend>
+            {boardOptions.map((board) => (
+              <label key={board || "none"}>
+                <input type="checkbox" checked={boards.includes(board)} onChange={(event) => setBoards((current) => event.target.checked ? [...current, board] : current.filter((value) => value !== board))} />
+                <span>{board ? mealLabel(board, locale === "ar" ? "ar" : "en") : t("Board not specified", "لم تُحدد الوجبات")}</span>
+              </label>
+            ))}
+            {boards.length > 0 && <button type="button" className="button button--ghost" onClick={() => setBoards([])}>{t("Show all boards", "عرض كل الوجبات")}</button>}
+          </fieldset>
+        </details>
+      )}
       <ul className={styles.rates}>
         {rates.map((rate) => (
           <li key={rate.rate_index}>

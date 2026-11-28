@@ -7,6 +7,7 @@ import { LiveHotelCard, LiveHotelCardSkeleton } from "@/features/hotels/componen
 import { searchFailureMessages } from "@/features/hotels/components/search-failure-messages";
 import { useDefaultHotelSearch } from "@/features/hotels/lib/default-hotel-search";
 import { stayQuery } from "@/features/hotels/lib/stay-query";
+import { roomsActionFor } from "@/features/hotels/lib/rooms-route";
 import type { HotelSearchCriteria } from "../schemas/hotel-search.schema";
 import { HotelCarousel } from "./featured-deals";
 import { HotelCollectionShell, type CollectionItem } from "./hotel-collection";
@@ -69,7 +70,7 @@ export function LiveFeaturedHotels() {
   }
 
   const slides = state.status === "done"
-    ? hotels.map((hotel, index) => ({ key: `live-${hotel.result_index ?? "x"}-${index}`, node: <LiveHotelCard hotel={hotel} result={state.result} variant="compact" eager={index < 2} /> }))
+    ? hotels.map((hotel, index) => ({ key: `live-${hotel.result_index ?? "x"}-${index}`, node: <LiveHotelCard hotel={hotel} result={state.result} variant="compact" eager={index < 2} rooms={roomsActionFor(hotel, stayQuery(criteria), state.result)} /> }))
     : Array.from({ length: 4 }, (_, index) => ({ key: `skeleton-${index}`, node: <LiveHotelCardSkeleton variant="compact" /> }));
 
   return (
@@ -115,7 +116,7 @@ export function LiveHotelCollection() {
   const strip = more.length ? more : hotels.slice(0, STRIP_COUNT);
 
   const items: CollectionItem[] = state.status === "done"
-    ? strip.map((hotel, index) => ({ key: `strip-${hotel.result_index ?? "x"}-${index}`, render: () => <LiveHotelCard hotel={hotel} result={state.result} variant="compact" /> }))
+    ? strip.map((hotel, index) => ({ key: `strip-${hotel.result_index ?? "x"}-${index}`, render: () => <LiveHotelCard hotel={hotel} result={state.result} variant="compact" rooms={roomsActionFor(hotel, stayQuery(criteria), state.result)} /> }))
     : state.status === "loading"
       ? Array.from({ length: 4 }, (_, index) => ({ key: `skeleton-${index}`, render: () => <LiveHotelCardSkeleton variant="compact" /> }))
       : [];

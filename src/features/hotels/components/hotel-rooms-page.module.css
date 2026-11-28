@@ -307,3 +307,17 @@
   .stepActions > :last-child { order: -1; margin-inline-start: 0; }
   .stepActions :global(.button) { width: 100%; justify-content: center; }
 }
+
+/* ---------- Hotel details layout: Rooms & Boards ---------- */
+.roomsBoards { display: grid; gap: var(--space-4); min-width: 0; }
+.roomsBoardsHeading { display: flex; align-items: center; gap: 12px; }
+.roomsBoardsHeading > span { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #eaf2fb; color: var(--royal, #0b4a8b); }
+.roomsBoardsHeading svg { width: 22px; height: 22px; }
+.roomsBoardsHeading h2 { margin: 0; color: var(--rv-navy); font-size: 22px; font-weight: 800; }
+.roomsBoardsHeading p { margin: 2px 0 0; color: var(--muted); font-size: var(--font-size-sm); }
+.boardPreference summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--rv-navy); font-weight: var(--weight-bold); cursor: pointer; }
+.boardPreference fieldset { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.boardPreference label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); cursor: pointer; }
+.boardPreference label:has(input:checked) { border-color: var(--primary); background: #eef4fb; color: var(--primary); font-weight: var(--weight-semibold); }
+.boardPreference input { width: 18px; height: 18px; }
+.boardPreference :global(.button) { min-height: 44px; }

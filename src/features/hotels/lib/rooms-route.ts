@@ -1,3 +1,6 @@
+import type { B2BHotel, B2BHotelSearchResult } from "../api/b2b-hotel-search";
+import type { RoomsAction } from "../components/live-hotel-card";
+
 /** Hotel details carried to the rooms page from the search results, for display only. */
 export interface RoomsHotelSummary {
   hid: number;
@@ -24,4 +27,38 @@ export function readHotelSummary(state: unknown, hid: number): RoomsHotelSummary
     stars: typeof value.stars === "number" && value.stars > 0 && value.stars <= 5 ? value.stars : null,
     image: text(value.image),
   };
+}
+
+/*
+ * "Hotels you may like": the other hotels from the same search page, carried to the rooms page in
+ * router state (no extra request, no recommendation endpoint exists). Display only; their own rooms
+ * are loaded when one is opened.
+ */
+export interface SimilarHotels {
+  hotels: B2BHotel[];
+  flags: Pick<B2BHotelSearchResult, "pricingVerified" | "bookingEnabled" | "currency">;
+}
+const SIMILAR_COUNT = 8;
+
+/** "View rooms" only for a hotel with a real hid. The URL carries the search criteria, never tokens. */
+export function roomsActionFor(hotel: B2BHotel, query: string, page?: Pick<B2BHotelSearchResult, "hotels" | "pricingVerified" | "bookingEnabled" | "currency">): RoomsAction {
+  if (!hotel.hid) return "unavailable";
+  const summary: RoomsHotelSummary = { hid: hotel.hid, name: hotel.name, address: hotel.address, stars: hotel.stars, image: hotel.image };
+  const similar: SimilarHotels | undefined = page && {
+    hotels: page.hotels.filter((other) => other.hid && other.hid !== hotel.hid).slice(0, SIMILAR_COUNT),
+    flags: { pricingVerified: page.pricingVerified, bookingEnabled: page.bookingEnabled, currency: page.currency },
+  };
+  return { href: roomsPath(hotel.hid, query), state: similar ? { hotel: summary, similar } : { hotel: summary } };
+}
+
+/** The similar hotels from router state, kept only when they have the expected shape. */
+export function readSimilarHotels(state: unknown, hid: number): SimilarHotels | null {
+  if (!state || typeof state !== "object" || !("similar" in state)) return null;
+  const similar = (state as { similar: unknown }).similar as Partial<SimilarHotels> | null;
+  if (!similar || !Array.isArray(similar.hotels) || !similar.flags || typeof similar.flags !== "object") return null;
+  const hotels = similar.hotels.filter((hotel): hotel is B2BHotel =>
+    !!hotel && typeof hotel === "object" && typeof hotel.hid === "number" && hotel.hid > 0 && hotel.hid !== hid && Array.isArray(hotel.rooms));
+  if (!hotels.length) return null;
+  const flags = similar.flags;
+  return { hotels, flags: { pricingVerified: flags.pricingVerified === true, bookingEnabled: flags.bookingEnabled === true, currency: typeof flags.currency === "string" ? flags.currency : null } };
 }

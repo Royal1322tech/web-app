@@ -1,0 +1,54 @@
+/* The original hotel details layout for a live hotel. */
+.intro { display: grid; gap: var(--space-5); min-width: 0; }
+.gallery { display: grid; gap: 6px; min-width: 0; }
+.mainImage { position: relative; overflow: hidden; margin: 0; aspect-ratio: 16 / 7; border-radius: 28px; background: var(--subtle, #eef3f7); }
+.mainImage img { width: 100%; height: 100%; object-fit: cover; }
+.mainImage figcaption { position: absolute; inset-block-end: 14px; inset-inline-start: 14px; padding: 2px 10px; border-radius: 999px; background: rgb(2 20 60 / .7); color: #fff; font-size: 12px; font-weight: 700; }
+.mainImage.noPhoto { aspect-ratio: auto; height: clamp(160px, 22vw, 280px); }
+.noPhoto { display: grid; place-content: center; justify-items: center; gap: 8px; background: repeating-linear-gradient(135deg, #f1f4f8 0 12px, #e9eef4 12px 24px); color: var(--muted); }
+.noPhoto span { display: grid; place-items: center; width: 56px; height: 56px; border: 1px solid #e2d3b6; border-radius: 50%; background: #fff; color: #b7731e; }
+.noPhoto svg { width: 26px; height: 26px; }
+.noPhoto small { font-weight: 700; }
+.galleryNote { margin: 0; color: var(--muted); font-size: var(--font-size-xs); }
+
+.titleRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: var(--space-5); align-items: start; }
+.titleBlock { display: grid; gap: var(--space-2); min-width: 0; }
+.stars { margin: 0; color: #b7791f; letter-spacing: 2px; }
+.title { margin: 0; color: var(--navy); font-size: clamp(26px, 4vw, 40px); line-height: 1.15; overflow-wrap: anywhere; }
+.address { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: #34485f; }
+.address svg { flex: none; width: 18px; height: 18px; margin-block-start: 2px; color: var(--teal, #0f6f74); }
+.facilities { display: flex; align-items: flex-start; gap: 8px; margin-block-start: var(--space-2); padding: 12px 14px; border-radius: 12px; background: var(--subtle, #eef3f7); color: #34485f; font-size: var(--font-size-sm); }
+.facilities svg { flex: none; width: 16px; height: 16px; margin-block-start: 2px; }
+.sideCard { display: grid; gap: var(--space-3); min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.times { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #f4f8fa; font-size: var(--font-size-sm); }
+.times > div, .stay > div { display: flex; justify-content: space-between; gap: 12px; }
+.times dt, .stay dt { color: var(--muted); }
+.times dd, .stay dd { margin: 0; color: var(--navy); font-weight: 700; text-align: end; }
+.stay { display: grid; gap: 8px; margin: 0; font-size: var(--font-size-sm); }
+
+.overview { display: grid; gap: var(--space-2); }
+.overview h2, .priceByDate h2, .mayLike h2 { margin: 0; color: var(--navy); font-size: 22px; font-weight: 800; }
+.overview summary, .alternative summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; color: var(--navy); font-weight: 700; cursor: pointer; }
+.overview p, .alternative p { margin: 0; color: #34485f; line-height: 1.6; }
+.alternative { padding: 4px 16px 12px; border: 1px solid var(--border); border-radius: 14px; background: #f5f8fc; }
+.alternative summary { justify-content: center; }
+.alternative summary svg { width: 18px; height: 18px; }
+.alternative summary span { color: var(--muted); font-size: var(--font-size-sm); font-weight: 500; }
+
+.priceByDate { display: grid; gap: var(--space-3); }
+.chartEmpty { position: relative; display: grid; place-items: center; min-height: 180px; padding: 24px; border: 1px dashed #c9d6e3; border-radius: 14px; background: linear-gradient(#fff, #f7f9fb); text-align: center; }
+.chartEmpty p { max-width: 60ch; margin: 0; color: #4f5d6b; line-height: 1.6; }
+.chartAxis { position: absolute; inset: 24px 24px 24px 56px; border-block-end: 1px solid #dce6ee; border-inline-start: 1px solid #dce6ee; pointer-events: none; }
+
+.mayLike { display: grid; gap: var(--space-3); }
+.mayLikeNote { margin: -6px 0 0; color: var(--muted); font-size: var(--font-size-sm); }
+.mayLikeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.mayLikeGrid > li { min-width: 0; }
+
+@media (max-width: 1023px) {
+  .titleRow { grid-template-columns: minmax(0, 1fr); }
+  .mainImage { aspect-ratio: 16 / 9; border-radius: 20px; }
+}
+@media (max-width: 599px) {
+  .mainImage { aspect-ratio: 4 / 3; border-radius: 16px; }
+}

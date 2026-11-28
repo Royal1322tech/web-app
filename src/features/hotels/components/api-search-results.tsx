@@ -24,9 +24,9 @@ import { findDestination } from "../data/destinations";
 import { destinationName } from "../lib/destination-name";
 import { emptyLiveFilters, filterLiveHotels, toB2BSearchFilters, type LiveFilters } from "../lib/live-filters";
 import { LiveHotelFilters } from "./live-hotel-filters";
-import { LiveHotelCard, LiveHotelCardSkeleton, type RoomsAction } from "./live-hotel-card";
+import { LiveHotelCard, LiveHotelCardSkeleton } from "./live-hotel-card";
 import { stayQuery } from "../lib/stay-query";
-import { roomsPath, type RoomsHotelSummary } from "../lib/rooms-route";
+import { roomsActionFor } from "../lib/rooms-route";
 import { searchFailureMessages } from "./search-failure-messages";
 import styles from "./api-search-results.module.css";
 
@@ -281,16 +281,9 @@ function HotelList({ result, filters, sort, roomsQuery, server }: { result: B2BH
     <ul className={styles.list} aria-label={t("Hotels", "الفنادق")}>
       {shown.map((hotel, index) => (
         <li key={`${result.page}-${hotel.result_index ?? "x"}-${index}`}>
-          <LiveHotelCard hotel={hotel} result={result} variant="row" eager={index < 2} rooms={roomsActionFor(hotel, roomsQuery)} />
+          <LiveHotelCard hotel={hotel} result={result} variant="row" eager={index < 2} rooms={roomsActionFor(hotel, roomsQuery, result)} />
         </li>
       ))}
     </ul>
   );
-}
-
-/** "View rooms" only for a hotel with a real hid. The URL carries the search criteria, never tokens. */
-function roomsActionFor(hotel: B2BHotelSearchResult["hotels"][number], query: string): RoomsAction {
-  if (!hotel.hid) return "unavailable";
-  const summary: RoomsHotelSummary = { hid: hotel.hid, name: hotel.name, address: hotel.address, stars: hotel.stars, image: hotel.image };
-  return { href: roomsPath(hotel.hid, query), state: { hotel: summary } };
 }
