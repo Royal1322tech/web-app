@@ -131,7 +131,7 @@ export function HotelMapSearch({ validateStay }: { validateStay: () => HotelSear
       )}
       {stayError && <p className={styles.error} role="alert" data-map-search-state="stay">{t("Choose your check-in and check-out dates above first.", "اختر تاريخي الوصول والمغادرة أعلاه أولًا.")}</p>}
       {search.status === "loading" && <p className={styles.note} role="status" aria-busy="true">{t("Finding hotels in this area…", "جارٍ البحث عن فنادق في هذه المنطقة…")}</p>}
-      {search.status === "error" && <p className={styles.error} role="alert" data-map-search-state={search.failure}>{t(...failureText[search.failure])}</p>}
+      {search.status === "error" && <p className={styles.error} role="alert" data-map-search-state={search.failure}>{t(failureText[search.failure][0], failureText[search.failure][1])}</p>}
 
       {shown && (
         <section className={styles.results} aria-label={t(`Hotels in ${shown.area.name_en}`, `فنادق في ${shown.area.name_ar}`)} data-map-results>
