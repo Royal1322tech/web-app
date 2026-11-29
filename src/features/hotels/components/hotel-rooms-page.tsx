@@ -318,13 +318,8 @@ function RoomsFlow({ hid, request: initialRequest, searchHref, onRoomNames, onHo
     }
   }
 
-  const currentStep = flow.step === "rooms" ? 1 : flow.step === "review" ? 3 : 2;
-
   return (
     <div className={styles.flow}>
-      {/* After the price check the five booking steps take over (see Review). */}
-      {flow.step !== "review" && <Steps current={currentStep} />}
-
       {flow.step === "rooms" && rooms.status === "loading" && <RatesSkeleton />}
 
       {flow.step === "rooms" && rooms.status === "error" && (
@@ -378,26 +373,6 @@ function RoomsFlow({ hid, request: initialRequest, searchHref, onRoomNames, onHo
         />
       )}
     </div>
-  );
-}
-
-function Steps({ current }: { current: 1 | 2 | 3 }) {
-  const { t } = useLocale();
-  // The real flow: choose a rate, the supplier's price check, then review with guest details, the draft and confirmation.
-  const steps: Text[] = [["Choose a room", "اختر غرفة"], ["Price check", "التحقق من السعر"], ["Review & confirm", "المراجعة والتأكيد"]];
-  return (
-    <ol className={styles.steps} aria-label={t("Progress", "التقدم")}>
-      {steps.map((label, index) => {
-        const position = index + 1;
-        const state = position < current ? "done" : position === current ? "current" : "next";
-        return (
-          <li key={label[0]} data-state={state} aria-current={state === "current" ? "step" : undefined}>
-            <span className={styles.stepMark} aria-hidden="true">{state === "done" ? <Icon name="check" /> : position}</span>
-            <span>{t(...label)}</span>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 
