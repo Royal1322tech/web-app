@@ -4,11 +4,14 @@ import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.s
 
 /*
  * Search on map (backend PR "hotel catalogue, name suggestions, curated areas and area map API").
- * GET  /api/v1/b2b/hotel-areas?city=  → { sandbox_only, data: [{ city, city_name_en, city_name_ar, slug,
- *      name_en, name_ar, latitude, longitude, radius_km }] }  (sandbox: sandbox-available areas only)
- * POST /api/v1/b2b/hotels/map { area, checkin, checkout, residency, language, guests }
- *      → { area, data: { hotels: [{ hid, name, stars, latitude, longitude, image, address }], total,
+ * GET  /api/v1/b2b/hotel-areas?city=  → { sandbox_only, defaults: { city: slug }, data: [{ city,
+ *      city_name_en, city_name_ar, slug, name_en, name_ar, latitude, longitude, radius_km, is_default }] }
+ *      (sandbox: sandbox-available areas only)
+ * POST /api/v1/b2b/hotels/map { area? | destination, checkin, checkout, residency, language, guests }
+ *      → { area | null, reference: { type: area|city, slug, city, name_en, name_ar, latitude, longitude,
+ *      radius_km }, data: { hotels: [{ hid, name, stars, latitude, longitude, image, address }], total,
  *      located, without_location, truncated } }. One supplier search, no prices, at most 200 hotels.
+ *      422 DESTINATION_NOT_MAPPABLE for destinations without a centre (regions) or outside the sandbox.
  * The user's own location is NEVER part of any request: distances are computed in the browser.
  */
 const areaSchema = z.object({
@@ -21,8 +24,21 @@ const areaSchema = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
   radius_km: z.number().positive().max(50),
+  is_default: z.boolean().catch(false).optional().transform((value) => value === true),
 });
 export type HotelArea = z.infer<typeof areaSchema>;
+
+const referenceSchema = z.object({
+  type: z.enum(["area", "city"]),
+  slug: z.string().trim().min(1),
+  city: z.string().trim().min(1),
+  name_en: z.string().trim().min(1),
+  name_ar: z.string().trim().min(1),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  radius_km: z.number().positive().max(50),
+});
+export type MapReference = z.infer<typeof referenceSchema>;
 
 const mapHotelSchema = z.object({
   hid: z.number().int().positive(),
@@ -37,7 +53,8 @@ export type MapHotel = z.infer<typeof mapHotelSchema>;
 
 const count = z.number().int().nonnegative().catch(0);
 const mapSchema = z.object({
-  area: areaSchema,
+  area: areaSchema.nullable().optional().catch(null).transform((value) => value ?? null),
+  reference: referenceSchema,
   data: z.object({
     hotels: z.array(z.unknown()).transform((items) => items.flatMap((item) => { const parsed = mapHotelSchema.safeParse(item); return parsed.success ? [parsed.data] : []; })),
     total: count,
@@ -50,20 +67,28 @@ export type AreaMapResult = z.infer<typeof mapSchema>;
 
 interface CallOptions { token: string; signal?: AbortSignal; locale?: "en" | "ar" }
 
-export function fetchHotelAreas(options: CallOptions): Promise<HotelArea[]> {
-  return apiRequest("api/v1/b2b/hotel-areas", {
+export function fetchHotelAreas(city: string | null, options: CallOptions): Promise<{ areas: HotelArea[]; defaultArea: string | null }> {
+  const query = city ? `?${new URLSearchParams({ city })}` : "";
+  return apiRequest(`api/v1/b2b/hotel-areas${query}`, {
     ...options,
     parse: (value) => {
-      const data = z.object({ data: z.array(z.unknown()) }).parse(value).data;
-      return data.flatMap((item) => { const parsed = areaSchema.safeParse(item); return parsed.success ? [parsed.data] : []; });
+      const body = z.object({ data: z.array(z.unknown()), defaults: z.record(z.string(), z.string()).optional().catch({}) }).parse(value);
+      const areas = body.data.flatMap((item) => { const parsed = areaSchema.safeParse(item); return parsed.success ? [parsed.data] : []; });
+      const preferred = city ? body.defaults?.[city] : undefined;
+      const defaultArea = areas.find((area) => area.slug === preferred)?.slug ?? areas.find((area) => area.is_default)?.slug ?? null;
+      return { areas, defaultArea };
     },
   });
 }
 
-/** The map request body: the stay from the search form plus the area. Never any user coordinates. */
-export function toAreaMapRequest(area: string, criteria: HotelSearchCriteria, language: "en" | "ar") {
+/** What the map is centred on: a curated area, or the searched destination (city mode). */
+export type MapTarget = { area: string; destination?: string } | { destination: string };
+
+/** The map request body: the stay from the search plus the target. Never any user coordinates. */
+export function toMapRequest(target: MapTarget, criteria: HotelSearchCriteria, language: "en" | "ar") {
   return {
-    area,
+    ...("area" in target ? { area: target.area } : {}),
+    ...(target.destination ? { destination: target.destination } : {}),
     checkin: criteria.checkIn,
     checkout: criteria.checkOut,
     residency: (criteria.nationality ?? "EG").toLowerCase(),
@@ -72,6 +97,6 @@ export function toAreaMapRequest(area: string, criteria: HotelSearchCriteria, la
   };
 }
 
-export function fetchAreaMap(body: ReturnType<typeof toAreaMapRequest>, options: CallOptions): Promise<AreaMapResult> {
+export function fetchAreaMap(body: ReturnType<typeof toMapRequest>, options: CallOptions): Promise<AreaMapResult> {
   return apiRequest("api/v1/b2b/hotels/map", { method: "POST", body, timeoutMs: 60000, ...options, parse: (value) => mapSchema.parse(value) });
 }

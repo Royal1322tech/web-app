@@ -2,12 +2,11 @@ import { Icon } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
 import styles from "../home.module.css";
 
-export type SearchMode = "destination" | "name" | "map";
+export type SearchMode = "destination" | "name";
 
-const LABELS: Record<SearchMode, { en: string; ar: string; icon: "pin" | "building" | "globe" }> = {
+const LABELS: Record<SearchMode, { en: string; ar: string; icon: "pin" | "building" }> = {
   destination: { en: "Search by destination", ar: "البحث بالوجهة", icon: "pin" },
   name: { en: "Hotel name", ar: "اسم الفندق", icon: "building" },
-  map: { en: "Map", ar: "الخريطة", icon: "globe" },
 };
 
 /** The search modes under the hotel search form. Each mode keeps the form's dates, nationality and guests. */

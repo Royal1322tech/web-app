@@ -18,11 +18,18 @@ import { eventDistanceKm, sortByEventDistance } from "../lib/event-proximity";
 import type { GeoPoint } from "../lib/geo";
 import { apiHotelSearchEnabled } from "../hotel-search-config";
 import { ApiSearchResults } from "./api-search-results";
+import { MAP_VIEW_PARAMS, ResultsMapView } from "./results-map-view";
+import { destinationName } from "../lib/destination-name";
 import styles from "../hotels.module.css";
 export function SearchResults() {
   const [query, setQuery] = useSearchParams();
   if (apiHotelSearchEnabled) {
-    return <ApiSearchResultsContent key={query.toString()} query={query} onSearch={(criteria) => setQuery(stayQuery(criteria))} />;
+    // The map view's own parameters (view, area, near) don't start a new search.
+    const stay = new URLSearchParams(query);
+    for (const key of MAP_VIEW_PARAMS) stay.delete(key);
+    const mapOpen = query.get("view") === "map";
+    const openMap = () => { const next = new URLSearchParams(query); next.set("view", "map"); setQuery(next); };
+    return <ApiSearchResultsContent key={stay.toString()} query={query} mapOpen={mapOpen} onViewMap={openMap} onSearch={(criteria) => setQuery(stayQuery(criteria))} />;
   }
   return (
     <SearchResultsContent
@@ -34,8 +41,8 @@ export function SearchResults() {
   );
 }
 /** API mode: the same page heading and search form, with live results instead of the sample catalogue. */
-function ApiSearchResultsContent({ query, onSearch }: { query: Pick<URLSearchParams, "get">; onSearch: (criteria: HotelSearchCriteria) => void }) {
-  const { t } = useLocale();
+function ApiSearchResultsContent({ query, mapOpen, onViewMap, onSearch }: { query: Pick<URLSearchParams, "get">; mapOpen: boolean; onViewMap: () => void; onSearch: (criteria: HotelSearchCriteria) => void }) {
+  const { t, locale } = useLocale();
   const [criteria] = useState(() => readStayQuery(query));
   return (
     <CatalogShell title={t("Search", "بحث")}>
@@ -43,9 +50,11 @@ function ApiSearchResultsContent({ query, onSearch }: { query: Pick<URLSearchPar
       <CollapsibleSearch criteria={criteria}>
         {(close) => <HotelSearchForm compact initialValues={criteria} onSearch={(next) => { close(); onSearch(next); }} />}
       </CollapsibleSearch>
-      <section id="api-hotel-results" aria-label={t("Hotel results", "نتائج الفنادق")}>
-        <ApiSearchResults criteria={criteria} />
+      {/* The list stays mounted under the map view, so Back returns to it without a new search. */}
+      <section id="api-hotel-results" aria-label={t("Hotel results", "نتائج الفنادق")} hidden={mapOpen && !!criteria}>
+        <ApiSearchResults criteria={criteria} onViewMap={criteria ? onViewMap : undefined} />
       </section>
+      {mapOpen && criteria && <ResultsMapView criteria={criteria} destinationName={destinationName(criteria.destination, locale) ?? criteria.destination} />}
     </CatalogShell>
   );
 }
