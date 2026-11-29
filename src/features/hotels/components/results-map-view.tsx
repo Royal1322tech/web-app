@@ -343,7 +343,7 @@ function LocationFilter({ areas, selected, near, cityName, onChoose, onRemove, o
       {expanded && (
         <ul id={listId} role="listbox" className={styles.options} aria-label={t(`Areas in ${cityName}`, `مناطق ${cityName}`)} onMouseDown={(event) => event.preventDefault()}>
           {options.map((area, index) => (
-            <li key={area.slug} id={`${listId}-${index}`} role="option" aria-selected={index === activeIndex} data-area-option={area.slug} onClick={() => choose(area)}>
+            <li key={area.slug} id={`${listId}-${index}`} role="option" aria-selected={index === activeIndex} data-area-option={area.slug} onClick={() => choose(area)} onKeyDown={(event) => { if (event.key === "Enter") choose(area); }}>
               <bdi>{t(area.name_en, area.name_ar)}</bdi>
             </li>
           ))}
