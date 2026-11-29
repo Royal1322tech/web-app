@@ -131,7 +131,8 @@ test.describe("View on map (results page)", () => {
     await expect(cards(page).nth(0).getByRole("link", { name: "View location" })).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=25.201,55.279");
     await expect(page.locator(".leaflet-marker-icon.hotel-map-marker")).toHaveCount(2);
     await expect(page.locator('.leaflet-marker-icon[title="Near Fountain Hotel"]')).toHaveText(`${km(DOWNTOWN, NEAR)} km`);
-    await expect(page.locator(".leaflet-marker-icon.hotel-map-marker")).not.toContainText("$");
+    // Every pin is a distance only: no price, no currency.
+    for (const label of await page.locator(".leaflet-marker-icon.hotel-map-marker").allTextContents()) expect(label).toMatch(/^\d+\.\d km$/);
 
     await page.locator("#map-sort").selectOption("supplier");
     await expect(cards(page).nth(0)).toContainText("Far Tower Hotel");
