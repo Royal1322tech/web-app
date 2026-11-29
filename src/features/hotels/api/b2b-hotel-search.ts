@@ -109,7 +109,7 @@ export function toB2BHotelSearchRequest(
 /*
  * Success reply, as confirmed by the backend team (2026-11-14):
  * {success: true, code: "HOTEL_SEARCH_PREVIEW", message, data: {hotels: [{result_index, name, address,
- *  stars, image, rooms: [{room_name, meal_name, has_breakfast, bedding_type, selling_price,
+ *  stars, image, latitude, longitude, rooms: [{room_name, meal_name, has_breakfast, bedding_type, selling_price,
  *  booking_enabled}], pricing_status, booking_enabled}], total, page, per_page, currency,
  *  supplier_currency, pricing_verified, booking_enabled}}
  *
@@ -141,6 +141,12 @@ const hotelSchema = z.object({
   address: text,
   stars: z.number().min(0).max(5).nullable().catch(null),
   image: z.string().trim().min(1).nullable().catch(null),
+  /**
+   * Hotel coordinates for "View location" (backend release adds them; nullable). Missing, out of
+   * range or a wrong type becomes null, so this still parses replies from an older backend.
+   */
+  latitude: z.number().min(-90).max(90).nullable().optional().catch(null).transform((value) => value ?? null),
+  longitude: z.number().min(-180).max(180).nullable().optional().catch(null).transform((value) => value ?? null),
   rooms: z.array(z.unknown()).catch([]).transform((rooms) => rooms.flatMap((room) => {
     const parsed = roomSchema.safeParse(room);
     return parsed.success ? [parsed.data] : [];

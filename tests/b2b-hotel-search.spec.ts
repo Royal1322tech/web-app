@@ -155,9 +155,9 @@ test.describe("B2B hotel search: mapping (no browser)", () => {
   test("accepts only the known envelope and never reads hotel fields; classifies failures", () => {
     const parsed = parseB2BHotelSearch(preview({ total: 88, hotels: [hotel(0), { result_index: 1, name: 42, stars: "five", rooms: "x", image: "" }] }).json);
     expect(parsed).toMatchObject({ total: 88, page: 1, perPage: 20, currency: "USD", pricingVerified: false, bookingEnabled: false });
-    expect(parsed.hotels[0]).toEqual({ result_index: 0, hid: null, name: "Test Hotel 1", address: "1 Test Street", stars: 4, image: null, rooms: [{ room_name: "Junior Suite", meal_name: "breakfast", has_breakfast: true, bedding_type: null, selling_price: null, booking_enabled: false }], pricing_status: "unverified", booking_enabled: false });
+    expect(parsed.hotels[0]).toEqual({ result_index: 0, hid: null, name: "Test Hotel 1", address: "1 Test Street", stars: 4, image: null, latitude: null, longitude: null, rooms: [{ room_name: "Junior Suite", meal_name: "breakfast", has_breakfast: true, bedding_type: null, selling_price: null, booking_enabled: false }], pricing_status: "unverified", booking_enabled: false });
     // A malformed record keeps its place; each bad field becomes null rather than a guess.
-    expect(parsed.hotels[1]).toEqual({ result_index: 1, hid: null, name: null, address: null, stars: null, image: null, rooms: [], pricing_status: null, booking_enabled: null });
+    expect(parsed.hotels[1]).toEqual({ result_index: 1, hid: null, name: null, address: null, stars: null, image: null, latitude: null, longitude: null, rooms: [], pricing_status: null, booking_enabled: null });
     expect(parsed).not.toHaveProperty("supplierCurrency");
     // A positive integer hid is read; anything else becomes null and is never derived from result_index.
     const withHid = parseB2BHotelSearch(preview({ total: 3, hotels: [hotel(0, { hid: 8675779 }), hotel(1, { hid: "8675779" }), hotel(2, { hid: 0 })] }).json);
@@ -433,7 +433,9 @@ test.describe("B2B hotel search: hotel cards (mocked API)", () => {
       // One concise state per card, and no development-stage banner above the results.
       await expect(card.getByText("Price on request")).toBeVisible();
       await expect(card.getByText(/Booking unavailable|aren't verified/)).toHaveCount(0);
-      await expect(card.locator("a, button")).toHaveCount(0); // no details link and no booking action
+      // No details link and no booking action. The only control is "View location" (disabled: no coordinates here).
+      await expect(card.locator("a:not([data-view-location-action]), button:not([data-view-location-action])")).toHaveCount(0);
+      await expect(card.locator("[data-view-location-action]")).toBeDisabled();
     }
     await expect(page.getByText(/Availability preview|prices aren't verified/)).toHaveCount(0); // no development-stage banner
     await expect(cards.getByText(/\b(reviews?|guest rating|amenities|discount)\b/i)).toHaveCount(0);
@@ -457,7 +459,8 @@ test.describe("B2B hotel search: hotel cards (mocked API)", () => {
     await expect(card("No amount").getByText("Price on request")).toBeVisible();
     await expect(card("No amount").getByText("Bookable · contact us to book")).toHaveCount(0);
     await expect(page.getByText("Availability preview")).toHaveCount(0);
-    await expect(page.locator("[data-live-hotel] a, [data-live-hotel] button")).toHaveCount(0);
+    // No link or button besides "View location".
+    await expect(page.locator("[data-live-hotel] a:not([data-view-location-action]), [data-live-hotel] button:not([data-view-location-action])")).toHaveCount(0);
   });
 
   test("with pricing_verified false, even a numeric selling price is not shown", async ({ page }) => {

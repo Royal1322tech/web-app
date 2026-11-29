@@ -1,0 +1,7 @@
+.wrap { display: flex; min-width: 0; }
+.wrap[data-view-location="unavailable"] { cursor: not-allowed; }
+.button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: var(--space-2); min-height: 44px; }
+.button svg { flex: none; width: 16px; height: 16px; }
+/* A map pin is not directional: never mirror it in right-to-left layouts. */
+:global([dir="rtl"]) .button svg { rotate: none; transform: none; }
+.button:disabled { pointer-events: none; }

@@ -83,8 +83,15 @@ const rateSchema = z.object({
 });
 export type RoomRate = z.infer<typeof rateSchema>;
 
+/** Hotel coordinates from the rooms reply (cache-only on the backend; nullable, may be absent on older backends). */
+const roomsHotelSchema = z.object({
+  latitude: z.number().min(-90).max(90).nullable().optional().catch(null).transform((value) => value ?? null),
+  longitude: z.number().min(-180).max(180).nullable().optional().catch(null).transform((value) => value ?? null),
+});
+
 const roomsSchema = z.object({
   hotel_hid: z.number().int().positive(),
+  hotel: roomsHotelSchema.nullable().optional().catch(null).transform((value) => value ?? null),
   rooms_token: token,
   expires_in_seconds: lifetime,
   total: z.number().int().nonnegative(),

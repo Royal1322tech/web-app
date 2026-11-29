@@ -281,7 +281,7 @@ function HotelList({ result, filters, sort, roomsQuery, server }: { result: B2BH
     <ul className={styles.list} aria-label={t("Hotels", "الفنادق")}>
       {shown.map((hotel, index) => (
         <li key={`${result.page}-${hotel.result_index ?? "x"}-${index}`}>
-          <LiveHotelCard hotel={hotel} result={result} variant="row" eager={index < 2} rooms={roomsActionFor(hotel, roomsQuery, result)} />
+          <LiveHotelCard hotel={hotel} result={result} variant="row" eager={index < 2} rooms={roomsActionFor(hotel, roomsQuery, result)} showLocation />
         </li>
       ))}
     </ul>

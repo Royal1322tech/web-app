@@ -5,6 +5,7 @@ import { useLocale } from "@/features/localization/locale-provider";
 import type { B2BHotel, B2BHotelSearchResult } from "../api/b2b-hotel-search";
 import { bookingAllowed, breakfastAvailability, hotelImageUrl, mealLabel, roomOptions, verifiedPrice } from "../lib/live-hotels";
 import styles from "./live-hotel-card.module.css";
+import { ViewLocationButton } from "./view-location-button";
 
 type ResultFlags = Pick<B2BHotelSearchResult, "pricingVerified" | "bookingEnabled" | "currency">;
 
@@ -16,9 +17,11 @@ type ResultFlags = Pick<B2BHotelSearchResult, "pricingVerified" | "bookingEnable
 /** The rooms action: a link when the hotel has a real hid, a short note when it doesn't. */
 export type RoomsAction = { href: string; state: unknown } | "unavailable";
 
-export function LiveHotelCard({ hotel, result, variant = "full", eager = false, rooms }: {
+export function LiveHotelCard({ hotel, result, variant = "full", eager = false, rooms, showLocation = false }: {
   /** Shown on the results page only. */
   rooms?: RoomsAction;
+  /** "View location" next to the rooms action; opt-in, search results only (not Home, not similar hotels). */
+  showLocation?: boolean;
   hotel: B2BHotel;
   result: ResultFlags;
   /** "row": the results list (horizontal when the card has room, stacked otherwise). */
@@ -102,15 +105,18 @@ export function LiveHotelCard({ hotel, result, variant = "full", eager = false, 
           <span className={styles.status} data-bookable><Icon name="check" />{t("Bookable · contact us to book", "قابل للحجز · تواصل معنا للحجز")}</span>
         )}
       </footer>
-      {rooms && (
+      {(rooms || showLocation) && (
         <div className={styles.roomsAction}>
-          {rooms === "unavailable" ? (
-            <p className={styles.roomsUnavailable}>{t("Room rates aren't available for this hotel yet.", "أسعار الغرف غير متاحة لهذا الفندق بعد.")}</p>
-          ) : (
-            <Link to={rooms.href} state={rooms.state} className="button button--primary" aria-describedby={titleId}>
-              {t("View rooms", "عرض الغرف")}<Icon name="arrowRight" />
-            </Link>
-          )}
+          <div className={styles.actions}>
+            {rooms === "unavailable" ? (
+              <p className={styles.roomsUnavailable}>{t("Room rates aren't available for this hotel yet.", "أسعار الغرف غير متاحة لهذا الفندق بعد.")}</p>
+            ) : rooms ? (
+              <Link to={rooms.href} state={rooms.state} className="button button--primary" aria-describedby={titleId}>
+                {t("View rooms", "عرض الغرف")}<Icon name="arrowRight" />
+              </Link>
+            ) : null}
+            {showLocation && <ViewLocationButton coordinates={{ latitude: hotel.latitude, longitude: hotel.longitude }} />}
+          </div>
         </div>
       )}
     </article>
