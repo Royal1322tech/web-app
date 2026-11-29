@@ -30,6 +30,7 @@ import { findDestination } from "../data/destinations";
 import { destinationName } from "../lib/destination-name";
 import { hotelImageUrl, mealLabel } from "../lib/live-hotels";
 import { readHotelSummary, readSimilarHotels, roomsPath, type RoomsHotelSummary } from "../lib/rooms-route";
+import type { HotelCoordinates } from "../lib/map-link";
 import { HotelSearchForm } from "@/features/home/components/hotel-search-form";
 import { CollapsibleSearch } from "./collapsible-search";
 import { AlternativeDates, HotelsYouMayLike, LiveHotelIntro, PriceByDate } from "./live-hotel-details";
@@ -69,6 +70,12 @@ export function HotelRoomsPage() {
   const backToResults = criteria ? `/search?${stayQuery(criteria)}` : "/search";
   // Room names from the real rooms reply, offered on the Reduce Price request.
   const [roomNames, setRoomNames] = useState<string[]>([]);
+  // "View location": the search card's coordinates first (router state); on a refresh or a direct link,
+  // the rooms reply's cache-only hotel coordinates.
+  const [backendLocation, setBackendLocation] = useState<HotelCoordinates | null>(null);
+  const hotelLocation = summary && summary.latitude !== null && summary.longitude !== null
+    ? { latitude: summary.latitude, longitude: summary.longitude }
+    : backendLocation;
 
   if (!apiHotelSearchEnabled) return <Navigate to="/search" replace />;
 
@@ -92,7 +99,7 @@ export function HotelRoomsPage() {
             <CollapsibleSearch criteria={criteria} showDestination={false}>
               {(close) => <HotelSearchForm compact fixedDestination initialValues={criteria} onSearch={(next) => { close(); navigate(roomsPath(hid, stayQuery({ ...next, destination: criteria.destination })), { state: location.state }); }} />}
             </CollapsibleSearch>
-            <LiveHotelIntro title={title} summary={summary} criteria={criteria} request={request} />
+            <LiveHotelIntro title={title} summary={summary} criteria={criteria} request={request} location={hotelLocation} />
             <section className={styles.roomsBoards} aria-labelledby="rooms-boards">
               <div className={styles.roomsBoardsHeading}>
                 <span aria-hidden="true"><Icon name="bed" /></span>
@@ -106,6 +113,7 @@ export function HotelRoomsPage() {
               request={request}
               searchHref={backToResults}
               onRoomNames={setRoomNames}
+              onHotelLocation={setBackendLocation}
               onBrowsing={setBrowsing}
               // Reduce Price sits on each rate: the existing request form, with this hotel, stay and room.
               reducePrice={(rate) => {
@@ -197,7 +205,7 @@ function useNow(active: boolean) {
 
 type ReducePriceLink = (rate: RoomRate) => { to: string; state: unknown };
 
-function RoomsFlow({ hid, request: initialRequest, searchHref, onRoomNames, onBrowsing, reducePrice }: { hid: number; request: RoomsRequest; searchHref: string; onRoomNames?: (names: string[]) => void; onBrowsing?: (browsing: boolean) => void; reducePrice?: ReducePriceLink }) {
+function RoomsFlow({ hid, request: initialRequest, searchHref, onRoomNames, onHotelLocation, onBrowsing, reducePrice }: { hid: number; request: RoomsRequest; searchHref: string; onHotelLocation?: (location: HotelCoordinates | null) => void; onRoomNames?: (names: string[]) => void; onBrowsing?: (browsing: boolean) => void; reducePrice?: ReducePriceLink }) {
   const { t } = useLocale();
   // The parent keys this component by the request, so the first value is the one to keep.
   const [request] = useState(initialRequest);
@@ -226,11 +234,12 @@ function RoomsFlow({ hid, request: initialRequest, searchHref, onRoomNames, onBr
           if (result.hotel_hid !== hid) throw new Error("Rooms reply for another hotel.");
           setSettled({ attempt, state: { status: "done", rooms: hold(result) } });
           onRoomNames?.([...new Set(result.rooms.map((rate) => rate.room_name?.trim()).filter((name): name is string => !!name))]);
+          onHotelLocation?.(result.hotel);
         })
         .catch((error: unknown) => { if (!local.signal.aborted) setSettled({ attempt, state: { status: "error", failure: classifyRoomsError(error), retryAt: roomsRetryAt(error) } }); });
     }, 0);
     return () => { clearTimeout(timer); local.abort(); };
-  }, [hid, request, roomsAttempt, onRoomNames]);
+  }, [hid, request, roomsAttempt, onRoomNames, onHotelLocation]);
 
   // Leaving the page cancels whatever is in flight.
   useEffect(() => () => controller.current?.abort(), []);

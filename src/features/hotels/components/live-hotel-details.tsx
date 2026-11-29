@@ -6,6 +6,8 @@ import { findDestination } from "../data/destinations";
 import { destinationName } from "../lib/destination-name";
 import { hotelImageUrl } from "../lib/live-hotels";
 import { roomsActionFor, type RoomsHotelSummary, type SimilarHotels } from "../lib/rooms-route";
+import type { HotelCoordinates } from "../lib/map-link";
+import { ViewLocationButton } from "./view-location-button";
 import type { readStayQuery } from "../lib/stay-query";
 import { LiveHotelCard } from "./live-hotel-card";
 import styles from "./live-hotel-details.module.css";
@@ -19,7 +21,7 @@ import styles from "./live-hotel-details.module.css";
  */
 type Criteria = NonNullable<ReturnType<typeof readStayQuery>>;
 
-export function LiveHotelIntro({ title, summary, criteria, request }: { title: string; summary: RoomsHotelSummary | null; criteria: Criteria; request: RoomsRequest }) {
+export function LiveHotelIntro({ title, summary, criteria, request, location }: { title: string; summary: RoomsHotelSummary | null; criteria: Criteria; request: RoomsRequest; location?: HotelCoordinates | null }) {
   const { t, locale } = useLocale();
   const [imageFailed, setImageFailed] = useState(false);
   const image = imageFailed ? null : hotelImageUrl(summary?.image ?? null);
@@ -54,6 +56,9 @@ export function LiveHotelIntro({ title, summary, criteria, request }: { title: s
           {(summary?.address || criteria.destination) && (
             <p className={styles.address}><Icon name="pin" /><bdi>{summary?.address ?? (place ? t(place.name.en, place.name.ar) : destinationName(criteria.destination, locale))}</bdi></p>
           )}
+          <div className={styles.locationAction} data-hotel-location>
+            <ViewLocationButton coordinates={location ?? null} />
+          </div>
           <div className={styles.facilities} data-facilities="not-provided">
             <Icon name="info" aria-hidden="true" />
             <span>{t("Facilities and amenities aren't provided for this hotel yet.", "لم تُقدَّم المرافق والخدمات لهذا الفندق بعد.")}</span>

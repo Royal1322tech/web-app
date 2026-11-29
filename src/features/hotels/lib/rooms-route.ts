@@ -1,5 +1,6 @@
 import type { B2BHotel, B2BHotelSearchResult } from "../api/b2b-hotel-search";
 import type { RoomsAction } from "../components/live-hotel-card";
+import { readCoordinate } from "./map-link";
 
 /** Hotel details carried to the rooms page from the search results, for display only. */
 export interface RoomsHotelSummary {
@@ -8,6 +9,9 @@ export interface RoomsHotelSummary {
   address: string | null;
   stars: number | null;
   image: string | null;
+  /** From the search card, for "View location"; null when the card had none. */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export const roomsPath = (hid: number, stayQuery: string) => `/hotels/rooms/${hid}?${stayQuery}`;
@@ -26,6 +30,8 @@ export function readHotelSummary(state: unknown, hid: number): RoomsHotelSummary
     address: text(value.address),
     stars: typeof value.stars === "number" && value.stars > 0 && value.stars <= 5 ? value.stars : null,
     image: text(value.image),
+    latitude: readCoordinate(value.latitude, 90),
+    longitude: readCoordinate(value.longitude, 180),
   };
 }
 
@@ -43,7 +49,7 @@ const SIMILAR_COUNT = 8;
 /** "View rooms" only for a hotel with a real hid. The URL carries the search criteria, never tokens. */
 export function roomsActionFor(hotel: B2BHotel, query: string, page?: Pick<B2BHotelSearchResult, "hotels" | "pricingVerified" | "bookingEnabled" | "currency">): RoomsAction {
   if (!hotel.hid) return "unavailable";
-  const summary: RoomsHotelSummary = { hid: hotel.hid, name: hotel.name, address: hotel.address, stars: hotel.stars, image: hotel.image };
+  const summary: RoomsHotelSummary = { hid: hotel.hid, name: hotel.name, address: hotel.address, stars: hotel.stars, image: hotel.image, latitude: hotel.latitude, longitude: hotel.longitude };
   const similar: SimilarHotels | undefined = page && {
     hotels: page.hotels.filter((other) => other.hid && other.hid !== hotel.hid).slice(0, SIMILAR_COUNT),
     flags: { pricingVerified: page.pricingVerified, bookingEnabled: page.bookingEnabled, currency: page.currency },
