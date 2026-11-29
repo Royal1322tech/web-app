@@ -20,6 +20,11 @@ import { DestinationAutocomplete } from "@/features/hotels/components/destinatio
 import { RoomSelector } from "./room-selector";
 import { adjustedCheckOut, isCalendarDay, minCheckOut, nightsBetween, stayDateIssue, useLocalToday } from "@/lib/stay-dates";
 import { DatePicker } from "@/components/ui/date-picker";
+import { HotelNameSearch } from "@/features/hotels/components/hotel-name-search";
+import { citySlug, type HotelSuggestion } from "@/features/hotels/api/b2b-hotel-suggest";
+import { roomsPath, type RoomsHotelSummary } from "@/features/hotels/lib/rooms-route";
+import { stayQuery } from "@/features/hotels/lib/stay-query";
+import { SearchModeSwitch, type SearchMode } from "./search-mode-switch";
 import styles from "../home.module.css";
 
 export function HotelSearchForm({
@@ -40,6 +45,10 @@ export function HotelSearchForm({
   const countryNames = new Intl.DisplayNames([locale], { type: "region" });
   const navigate = useNavigate();
   const [notice, setNotice] = useState(false);
+  // Extra search modes (API builds, full search form only). Every mode keeps the dates, nationality and guests.
+  const searchModes: readonly SearchMode[] = apiHotelSearchEnabled && !compact && !fixedDestination && !onSearch ? ["destination", "name"] : [];
+  const [mode, setMode] = useState<SearchMode>("destination");
+  const [nameError, setNameError] = useState<string | null>(null);
   const form = useForm<HotelSearchFormValues, unknown, HotelSearchCriteria>({
     resolver: zodResolver(hotelSearchSchema),
     defaultValues: {
@@ -85,6 +94,29 @@ export function HotelSearchForm({
       setValue("nationality", preferences.nationality, { shouldDirty: false });
     }
   }, [currentNationality, initialValues?.nationality, preferences.nationality, updateNationalityPreference, setValue]);
+
+  /**
+   * Hotel name mode: checks the stay with the same schema as the search (the destination isn't
+   * needed here), shows any date or guest errors on the form, then opens the hotel's rooms page.
+   */
+  function openHotel(hotel: HotelSuggestion) {
+    const values = form.getValues();
+    const parsed = hotelSearchSchema.safeParse({ ...values, destination: values.destination || citySlug(hotel.city) || "hotel" });
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const field = issue.path.join(".");
+        if (field && field !== "destination") form.setError(field as Parameters<typeof form.setError>[0], { type: "manual", message: issue.message });
+      }
+      setNameError(t("Choose your check-in and check-out dates above first.", "اختر تاريخي الوصول والمغادرة أعلاه أولًا."));
+      document.getElementById(parsed.error.issues.some((issue) => issue.path[0] === "checkOut") && !parsed.error.issues.some((issue) => issue.path[0] === "checkIn") ? "check-out" : "check-in")?.focus();
+      return;
+    }
+    setNameError(null);
+    const criteria = parsed.data;
+    const query = stayQuery({ ...criteria, nationality: criteria.nationality ?? preferences.nationality });
+    const summary: RoomsHotelSummary = { hid: hotel.hid, name: hotel.name, address: hotel.address, stars: hotel.stars, image: hotel.image, latitude: hotel.latitude, longitude: hotel.longitude };
+    navigate(roomsPath(hotel.hid, query), { state: { hotel: summary } });
+  }
 
   return (
     <section
@@ -272,6 +304,23 @@ export function HotelSearchForm({
             </button>
           </form>
         </FormProvider>
+        {searchModes.length > 0 && (
+          <>
+            <SearchModeSwitch modes={searchModes} value={mode} onChange={(next) => { setMode(next); setNameError(null); }} />
+            {mode === "name" && (
+              <div className={styles.modePanel} data-search-mode-panel="name">
+                <div className={styles.searchField}>
+                  <label htmlFor="hotel-name">
+                    <Icon name="building" />
+                    {t("Hotel name", "اسم الفندق")}
+                  </label>
+                  <HotelNameSearch onSelect={openHotel} error={nameError ?? undefined} />
+                </div>
+                <p className={styles.modeHint}>{t("Uses the dates, nationality and guests above, then opens the hotel's rooms.", "يستخدم التواريخ والجنسية والنزلاء أعلاه، ثم يفتح غرف الفندق.")}</p>
+              </div>
+            )}
+          </>
+        )}
         <div role="status" className={styles.searchNotice}>
           {notice && !apiHotelSearchEnabled &&
             t(

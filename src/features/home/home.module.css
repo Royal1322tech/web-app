@@ -1837,3 +1837,54 @@
   .searchSection :is(.searchField input, .searchField select, .guestTrigger, .searchField :global(.rv-date-picker__trigger)) { transition: none; }
   .searchSection .searchForm > .primaryButton:hover { transform: none; }
 }
+
+/* Search modes under the hotel search form (destination | hotel name | map). */
+.searchModes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+.searchModes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 15px;
+  border: 1px solid #d6dbde;
+  border-radius: 12px;
+  background: white;
+  color: var(--brand);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.searchModes button svg {
+  width: 16px;
+  height: 16px;
+}
+.searchModes button[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: white;
+}
+.searchModes button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.modePanel {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 12px;
+  padding: 20px 18px;
+  border: 1px solid #d6dbde;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 6px 18px #123c4a05;
+}
+.modeHint {
+  margin: 0;
+  color: #5b6b78;
+  font-size: 13px;
+}
