@@ -21,6 +21,7 @@ import { RoomSelector } from "./room-selector";
 import { adjustedCheckOut, isCalendarDay, minCheckOut, nightsBetween, stayDateIssue, useLocalToday } from "@/lib/stay-dates";
 import { DatePicker } from "@/components/ui/date-picker";
 import { HotelNameSearch } from "@/features/hotels/components/hotel-name-search";
+import { HotelMapSearch } from "@/features/hotels/components/hotel-map-search";
 import { citySlug, type HotelSuggestion } from "@/features/hotels/api/b2b-hotel-suggest";
 import { roomsPath, type RoomsHotelSummary } from "@/features/hotels/lib/rooms-route";
 import { stayQuery } from "@/features/hotels/lib/stay-query";
@@ -46,7 +47,7 @@ export function HotelSearchForm({
   const navigate = useNavigate();
   const [notice, setNotice] = useState(false);
   // Extra search modes (API builds, full search form only). Every mode keeps the dates, nationality and guests.
-  const searchModes: readonly SearchMode[] = apiHotelSearchEnabled && !compact && !fixedDestination && !onSearch ? ["destination", "name"] : [];
+  const searchModes: readonly SearchMode[] = apiHotelSearchEnabled && !compact && !fixedDestination && !onSearch ? ["destination", "name", "map"] : [];
   const [mode, setMode] = useState<SearchMode>("destination");
   const [nameError, setNameError] = useState<string | null>(null);
   const form = useForm<HotelSearchFormValues, unknown, HotelSearchCriteria>({
@@ -96,26 +97,32 @@ export function HotelSearchForm({
   }, [currentNationality, initialValues?.nationality, preferences.nationality, updateNationalityPreference, setValue]);
 
   /**
-   * Hotel name mode: checks the stay with the same schema as the search (the destination isn't
-   * needed here), shows any date or guest errors on the form, then opens the hotel's rooms page.
+   * Hotel name and map modes: checks the stay with the same schema as the search (no destination
+   * needed), shows any date or guest errors on the form, and returns the criteria, or null.
    */
-  function openHotel(hotel: HotelSuggestion) {
+  function validateStay(destination: string): HotelSearchCriteria | null {
     const values = form.getValues();
-    const parsed = hotelSearchSchema.safeParse({ ...values, destination: values.destination || citySlug(hotel.city) || "hotel" });
-    if (!parsed.success) {
-      for (const issue of parsed.error.issues) {
-        const field = issue.path.join(".");
-        if (field && field !== "destination") form.setError(field as Parameters<typeof form.setError>[0], { type: "manual", message: issue.message });
-      }
+    const parsed = hotelSearchSchema.safeParse({ ...values, destination: values.destination || destination });
+    if (parsed.success) return { ...parsed.data, nationality: parsed.data.nationality ?? preferences.nationality };
+    for (const issue of parsed.error.issues) {
+      const field = issue.path.join(".");
+      if (field && field !== "destination") form.setError(field as Parameters<typeof form.setError>[0], { type: "manual", message: issue.message });
+    }
+    const dateIssue = (name: string) => parsed.error.issues.some((issue) => issue.path[0] === name);
+    document.getElementById(dateIssue("checkOut") && !dateIssue("checkIn") ? "check-out" : "check-in")?.focus();
+    return null;
+  }
+
+  /** Hotel name mode: opens the chosen hotel's rooms page with the stay and a display summary. */
+  function openHotel(hotel: HotelSuggestion) {
+    const criteria = validateStay(citySlug(hotel.city) || "hotel");
+    if (!criteria) {
       setNameError(t("Choose your check-in and check-out dates above first.", "اختر تاريخي الوصول والمغادرة أعلاه أولًا."));
-      document.getElementById(parsed.error.issues.some((issue) => issue.path[0] === "checkOut") && !parsed.error.issues.some((issue) => issue.path[0] === "checkIn") ? "check-out" : "check-in")?.focus();
       return;
     }
     setNameError(null);
-    const criteria = parsed.data;
-    const query = stayQuery({ ...criteria, nationality: criteria.nationality ?? preferences.nationality });
     const summary: RoomsHotelSummary = { hid: hotel.hid, name: hotel.name, address: hotel.address, stars: hotel.stars, image: hotel.image, latitude: hotel.latitude, longitude: hotel.longitude };
-    navigate(roomsPath(hotel.hid, query), { state: { hotel: summary } });
+    navigate(roomsPath(hotel.hid, stayQuery(criteria)), { state: { hotel: summary } });
   }
 
   return (
@@ -317,6 +324,12 @@ export function HotelSearchForm({
                   <HotelNameSearch onSelect={openHotel} error={nameError ?? undefined} />
                 </div>
                 <p className={styles.modeHint}>{t("Uses the dates, nationality and guests above, then opens the hotel's rooms.", "يستخدم التواريخ والجنسية والنزلاء أعلاه، ثم يفتح غرف الفندق.")}</p>
+              </div>
+            )}
+            {mode === "map" && (
+              <div className={styles.modePanel} data-search-mode-panel="map">
+                <p className={styles.modeHint}>{t("Pick a city and an area. Hotels use the dates, nationality and guests above.", "اختر مدينة ومنطقة. تُستخدم التواريخ والجنسية والنزلاء أعلاه.")}</p>
+                <HotelMapSearch validateStay={() => validateStay("map")} />
               </div>
             )}
           </>

@@ -1,0 +1,4 @@
+/* Search on map (API build). The demo map styles in hotel-map-view.css are reused, not changed. */
+.hotel-area-map__canvas { cursor: grab; }
+.hotel-map-event--user span { background: var(--navy, #123c4a); }
+.hotel-area-map__caption { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--font-size-sm); }
