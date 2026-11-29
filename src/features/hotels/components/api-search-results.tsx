@@ -34,7 +34,7 @@ import styles from "./api-search-results.module.css";
  * Results from the company (B2B) hotel search, sent with the signed-in company's token. Every hotel
  * on the loaded page is shown as returned. Sample hotels are never shown, including after a failure.
  */
-export function ApiSearchResults({ criteria }: { criteria?: HotelSearchCriteria }) {
+export function ApiSearchResults({ criteria, onViewMap }: { criteria?: HotelSearchCriteria; onViewMap?: () => void }) {
   const { t, locale } = useLocale();
   const preferences = useTravelPreferences();
   const currency = isB2BSearchCurrency(preferences.currency) ? preferences.currency : "USD";
@@ -51,7 +51,7 @@ export function ApiSearchResults({ criteria }: { criteria?: HotelSearchCriteria 
     return <SystemState title={t("Check your search", "راجع بيانات البحث")} description={t("Choose a destination from the list and a nationality, then search again.", "اختر وجهة من القائمة وجنسية، ثم ابحث مرة أخرى.")} />;
   }
   // Keyed by the search body: changed criteria start again at page 1 with no filters.
-  return <SearchRun key={requestKey} base={request} destinationName={destinationName(criteria.destination, locale) ?? criteria.destination} roomsQuery={stayQuery(criteria)} />;
+  return <SearchRun key={requestKey} base={request} destinationName={destinationName(criteria.destination, locale) ?? criteria.destination} roomsQuery={stayQuery(criteria)} onViewMap={onViewMap} />;
 }
 
 /** Waits until the value has been stable for `delay` ms, so typing or quick clicks send one search. */
@@ -66,7 +66,7 @@ function useSettled<T>(value: T, delay: number): T {
 
 const emptyPages: ReadonlyMap<number, B2BHotelSearchResult> = new Map();
 
-function SearchRun({ base, destinationName, roomsQuery }: { base: B2BHotelSearchRequest; destinationName: string; roomsQuery: string }) {
+function SearchRun({ base, destinationName, roomsQuery, onViewMap }: { base: B2BHotelSearchRequest; destinationName: string; roomsQuery: string; onViewMap?: () => void }) {
   const { t } = useLocale();
   const server = serverSearchFilters;
   const [filters, setFilters] = useState<LiveFilters>(emptyLiveFilters);
@@ -169,6 +169,11 @@ function SearchRun({ base, destinationName, roomsQuery }: { base: B2BHotelSearch
         {/* The currency the API priced the results in (never relabelled or converted here). */}
         {first.currency && <p className={styles.pageOf} data-results-currency={first.currency}>{t("Prices in", "الأسعار بعملة")} <bdi dir="ltr">{first.currency}</bdi></p>}
       </div>
+      {onViewMap && (
+        <button type="button" className={`button button--outline ${styles.viewMap}`} onClick={onViewMap} data-view-on-map>
+          <Icon name="pin" />{t("View on map", "عرض على الخريطة")}
+        </button>
+      )}
     </div>
   );
 

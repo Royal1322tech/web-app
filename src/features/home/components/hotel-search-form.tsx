@@ -21,7 +21,6 @@ import { RoomSelector } from "./room-selector";
 import { adjustedCheckOut, isCalendarDay, minCheckOut, nightsBetween, stayDateIssue, useLocalToday } from "@/lib/stay-dates";
 import { DatePicker } from "@/components/ui/date-picker";
 import { HotelNameSearch } from "@/features/hotels/components/hotel-name-search";
-import { HotelMapSearch } from "@/features/hotels/components/hotel-map-search";
 import { citySlug, type HotelSuggestion } from "@/features/hotels/api/b2b-hotel-suggest";
 import { roomsPath, type RoomsHotelSummary } from "@/features/hotels/lib/rooms-route";
 import { stayQuery } from "@/features/hotels/lib/stay-query";
@@ -47,7 +46,7 @@ export function HotelSearchForm({
   const navigate = useNavigate();
   const [notice, setNotice] = useState(false);
   // Extra search modes (API builds, full search form only). Every mode keeps the dates, nationality and guests.
-  const searchModes: readonly SearchMode[] = apiHotelSearchEnabled && !compact && !fixedDestination && !onSearch ? ["destination", "name", "map"] : [];
+  const searchModes: readonly SearchMode[] = apiHotelSearchEnabled && !compact && !fixedDestination && !onSearch ? ["destination", "name"] : [];
   const [mode, setMode] = useState<SearchMode>("destination");
   const [nameError, setNameError] = useState<string | null>(null);
   const form = useForm<HotelSearchFormValues, unknown, HotelSearchCriteria>({
@@ -97,7 +96,7 @@ export function HotelSearchForm({
   }, [currentNationality, initialValues?.nationality, preferences.nationality, updateNationalityPreference, setValue]);
 
   /**
-   * Hotel name and map modes: checks the stay with the same schema as the search (no destination
+   * Hotel name mode: checks the stay with the same schema as the search (no destination
    * needed), shows any date or guest errors on the form, and returns the criteria, or null.
    */
   function validateStay(destination: string): HotelSearchCriteria | null {
@@ -324,12 +323,6 @@ export function HotelSearchForm({
                   <HotelNameSearch onSelect={openHotel} error={nameError ?? undefined} />
                 </div>
                 <p className={styles.modeHint}>{t("Uses the dates, nationality and guests above, then opens the hotel's rooms.", "يستخدم التواريخ والجنسية والنزلاء أعلاه، ثم يفتح غرف الفندق.")}</p>
-              </div>
-            )}
-            {mode === "map" && (
-              <div className={styles.modePanel} data-search-mode-panel="map">
-                <p className={styles.modeHint}>{t("Pick a city and an area. Hotels use the dates, nationality and guests above.", "اختر مدينة ومنطقة. تُستخدم التواريخ والجنسية والنزلاء أعلاه.")}</p>
-                <HotelMapSearch validateStay={() => validateStay("map")} />
               </div>
             )}
           </>

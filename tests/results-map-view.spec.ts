@@ -1,0 +1,273 @@
+import { expect, test, type Page, type Request } from "@playwright/test";
+import { toMapRequest } from "../src/features/hotels/api/b2b-hotel-map";
+import { haversineKm } from "../src/features/hotels/lib/geo";
+
+/*
+ * "View on map" on the search results page, against MOCKED replies on the API build (port 4176,
+ * api.royal.test). Map tiles are answered locally. Nothing reaches staging or OpenStreetMap.
+ */
+const APP = "http://127.0.0.1:4176";
+const COMPANY = "8f14e45f-ceea-467a-9575-3c4b1f0b5c1a";
+const TOKEN = "12|mocked-sanctum-token";
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Accept, Authorization, Content-Type, X-Locale", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+const profile = { message: "ok", data: { user: { id: 7, name: "Laila Hassan", email: "laila@example.com" }, company: { id: COMPANY, name: "Nile Gate Tours", legal_name: "Nile Gate Tours LLC", display_name: "Nile Gate Tours", status: "approved", account_currency: "USD", preferred_locale: "en", country_code: "EG", city: "Alexandria", address: "1 Corniche Road", business_type: "travel_agency", registration_no: "CR-1", tax_no: null, employee_count: 12 }, membership: { role_code: "company_admin", status: "active" } } };
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+const ROOMS = JSON.stringify([{ adults: 2, childAges: [] }]);
+const stay = (destination: string) => new URLSearchParams({ destination, nationality: "EG", checkIn: "2030-12-06", checkOut: "2030-12-09", rooms: ROOMS }).toString();
+
+// A distinctive user position, so it can be searched for in every request.
+const USER = { latitude: 25.123456, longitude: 55.654321 };
+
+const area = (slug: string, name_en: string, name_ar: string, latitude: number, longitude: number, radius_km: number, is_default = false) =>
+  ({ city: "dubai", city_name_en: "Dubai", city_name_ar: "دبي", slug, name_en, name_ar, latitude, longitude, radius_km, is_default });
+const DOWNTOWN = area("downtown-dubai", "Downtown Dubai", "وسط مدينة دبي", 25.1972, 55.2744, 3, true);
+const BUSINESS_BAY = area("business-bay", "Business Bay", "الخليج التجاري", 25.185, 55.265, 2.5);
+const DEIRA = area("deira", "Deira", "ديرة", 25.2711, 55.3075, 3);
+const DUBAI_CITY = { type: "city", slug: "dubai", city: "dubai", name_en: "Dubai", name_ar: "دبي", latitude: 25.2048, longitude: 55.2708, radius_km: 10 };
+const PARIS_CITY = { type: "city", slug: "paris", city: "paris", name_en: "Paris", name_ar: "باريس", latitude: 48.8566, longitude: 2.3522, radius_km: 10 };
+const asReference = (value: ReturnType<typeof area>) => ({ type: "area", slug: value.slug, city: value.city, name_en: value.name_en, name_ar: value.name_ar, latitude: value.latitude, longitude: value.longitude, radius_km: value.radius_km });
+
+// Far: listed first by the supplier. Near: closest to the Downtown centre.
+const FAR = { hid: 9001, name: "Far Tower Hotel", stars: 4, latitude: 25.215, longitude: 55.29, image: null, address: "1 Far Street" };
+const NEAR = { hid: 9002, name: "Near Fountain Hotel", stars: 5, latitude: 25.201, longitude: 55.279, image: null, address: "2 Near Street" };
+const BAY = { hid: 9101, name: "Bay Canal Hotel", stars: 4, latitude: 25.186, longitude: 55.266, image: null, address: "3 Canal Street" };
+const PARIS_HOTEL = { hid: 9201, name: "Seine Hotel", stars: 3, latitude: 48.86, longitude: 2.35, image: null, address: "4 Rue Test" };
+
+type MapReply = (body: Record<string, unknown>) => unknown;
+const defaultMap: MapReply = (body) => {
+  if (body.area === "downtown-dubai") return { area: DOWNTOWN, reference: asReference(DOWNTOWN), data: { hotels: [FAR, NEAR], total: 5, located: 2, without_location: 3, truncated: false } };
+  if (body.area === "business-bay") return { area: BUSINESS_BAY, reference: asReference(BUSINESS_BAY), data: { hotels: [BAY], total: 1, located: 1, without_location: 0, truncated: false } };
+  if (body.destination === "paris") return { area: null, reference: PARIS_CITY, data: { hotels: [PARIS_HOTEL], total: 2, located: 1, without_location: 1, truncated: false } };
+  return { area: null, reference: DUBAI_CITY, data: { hotels: [FAR, NEAR, BAY], total: 9, located: 3, without_location: 6, truncated: false } };
+};
+
+const listHotel = (index: number) => ({ result_index: index, hid: 7000 + index, name: `List Hotel ${index + 1}`, address: `${index + 1} List Street`, stars: 4, image: null,
+  rooms: [{ room_name: "Junior Suite", meal_name: "breakfast", has_breakfast: true, bedding_type: null, selling_price: null, booking_enabled: false }], pricing_status: "unverified", booking_enabled: false });
+const searchReply = { success: true, code: "HOTEL_SEARCH_PREVIEW", message: "preview", data: { hotels: [listHotel(0), listHotel(1)], total: 2, page: 1, per_page: 20, currency: "USD", pricing_verified: false, booking_enabled: false } };
+
+async function mock(page: Page, { map = defaultMap, mapStatus = 200 }: { map?: MapReply; mapStatus?: number } = {}, locale: "en" | "ar" = "en") {
+  const maps: Request[] = [];
+  const searches: Request[] = [];
+  const all: Request[] = [];
+  const unexpected: string[] = [];
+  page.on("request", (request) => all.push(request));
+  await page.addInitScript(({ token, companyId, locale }) => {
+    if (!sessionStorage.getItem("royal-travel.b2b-session.v1")) sessionStorage.setItem("royal-travel.b2b-session.v1", JSON.stringify({ token, expiresAt: Date.now() + 3_600_000, companyId }));
+    localStorage.setItem("royal-vacation.locale", locale);
+  }, { token: TOKEN, companyId: COMPANY, locale });
+  await page.route("https://tile.openstreetmap.org/**", (route) => route.fulfill({ status: 200, contentType: "image/png", body: PNG }));
+  await page.route("https://api.royal.test/**", async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const url = new URL(request.url());
+    const path = url.pathname;
+    if (path === "/api/v1/b2b/me") return route.fulfill({ status: 200, headers: cors, json: profile });
+    if (path === "/api/v1/foundation-check") return route.fulfill({ status: 200, headers: cors, json: { locale, direction: locale === "ar" ? "rtl" : "ltr" } });
+    if (path === "/api/v1/b2b/destinations") return route.fulfill({ status: 200, headers: cors, json: { success: true, code: "OK", data: [] } });
+    if (path === "/api/v1/b2b/hotels/search") { searches.push(request); return route.fulfill({ status: 200, headers: cors, json: searchReply }); }
+    if (request.method() === "GET" && path === "/api/v1/b2b/hotel-areas") {
+      const dubai = url.searchParams.get("city") === "dubai";
+      return route.fulfill({ status: 200, headers: cors, json: { success: true, code: "OK", sandbox_only: true, defaults: dubai ? { dubai: "downtown-dubai" } : {}, data: dubai ? [DOWNTOWN, BUSINESS_BAY, DEIRA] : [] } });
+    }
+    if (request.method() === "POST" && path === "/api/v1/b2b/hotels/map") {
+      maps.push(request);
+      if (mapStatus !== 200) return route.fulfill({ status: mapStatus, headers: cors, json: { success: false, code: "DESTINATION_NOT_MAPPABLE", message: "The map is not available for this destination." } });
+      return route.fulfill({ status: 200, headers: cors, json: { success: true, code: "HOTEL_AREA_MAP", ...(map(request.postDataJSON()) as object) } });
+    }
+    const match = /^\/api\/v1\/b2b\/hotels\/(\d+)\/rooms$/.exec(path);
+    if (request.method() === "POST" && match) return route.fulfill({ status: 200, headers: cors, json: { hotel_hid: Number(match[1]), rooms_token: "rooms-token-A", expires_in_seconds: 900, total: 0, rooms: [], hotel: { latitude: null, longitude: null } } });
+    unexpected.push(`${request.method()} ${path}`);
+    return route.fulfill({ status: 500, headers: cors, json: {} });
+  });
+  return { maps, searches, all, unexpected };
+}
+
+const cards = (page: Page) => page.locator("[data-map-list] [data-map-card]");
+const km = (from: { latitude: number; longitude: number }, to: { latitude: number; longitude: number }) => haversineKm(from, to).toFixed(1);
+
+async function openMapFromResults(page: Page, destination = "dubai") {
+  await page.goto(`${APP}/search?${stay(destination)}`);
+  await page.locator("[data-view-on-map]").click();
+  await expect(page.locator("[data-results-map]")).toBeVisible();
+}
+
+test.describe("View on map (results page)", () => {
+  test("helpers: the map body has the stay and the target only", () => {
+    const criteria = { destination: "dubai", nationality: "EG", checkIn: "2030-12-06", checkOut: "2030-12-09", rooms: [{ adults: 2, childAges: [7] }] };
+    expect(toMapRequest({ destination: "dubai" }, criteria, "en")).toEqual({ destination: "dubai", checkin: "2030-12-06", checkout: "2030-12-09", residency: "eg", language: "en", guests: [{ adults: 2, children: [7] }] });
+    expect(toMapRequest({ area: "deira", destination: "dubai" }, criteria, "ar")).toMatchObject({ area: "deira", destination: "dubai", language: "ar" });
+  });
+
+  test("the button next to the count opens the map for the same search; Back returns to the list without a new search", async ({ page }) => {
+    const api = await mock(page);
+    await page.goto(`${APP}/search?${stay("dubai")}`);
+    await expect(page.getByRole("heading", { name: "2 hotels in Dubai" })).toBeVisible();
+    await page.locator("[data-view-on-map]").click();
+
+    await expect(page).toHaveURL(/view=map/);
+    const url = new URL(page.url());
+    for (const [key, value] of new URLSearchParams(stay("dubai"))) expect(url.searchParams.get(key)).toBe(value);
+    await expect(cards(page)).toHaveCount(2);
+    expect(api.maps[0].postDataJSON()).toEqual({ area: "downtown-dubai", destination: "dubai", checkin: "2030-12-06", checkout: "2030-12-09", residency: "eg", language: "en", guests: [{ adults: 2, children: [] }] });
+    await expect(page.locator("#api-hotel-results")).toBeHidden();
+
+    await page.goBack();
+    await expect(page.locator("[data-results-map]")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "2 hotels in Dubai" })).toBeVisible();
+    expect(api.searches).toHaveLength(1);
+    expect(api.unexpected).toEqual([]);
+  });
+
+  test("default area chip, distances from its centre, count, nearest first, distance pins and sort", async ({ page }) => {
+    await mock(page);
+    await openMapFromResults(page);
+    await expect(page.locator("[data-location-chip='downtown-dubai']")).toContainText("Downtown Dubai");
+    await expect(page.locator("[data-distance-reference=area]")).toContainText("Distances from the centre of Downtown Dubai");
+    await expect(page.locator("[data-distance-reference=area]")).toContainText("Straight-line, approximate");
+    await expect(page.locator("[data-map-count]")).toHaveText("5 hotels, 3 without location yet");
+    await expect(page.locator("[data-map-partial]")).toContainText("3 hotels have no location yet");
+    await expect(cards(page).nth(0)).toContainText("Near Fountain Hotel");
+    await expect(cards(page).nth(0)).toContainText(`${km(DOWNTOWN, NEAR)} km from the centre of Downtown Dubai`);
+    await expect(cards(page).nth(0).getByRole("link", { name: "View location" })).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=25.201,55.279");
+    await expect(page.locator(".leaflet-marker-icon.hotel-map-marker")).toHaveCount(2);
+    await expect(page.locator('.leaflet-marker-icon[title="Near Fountain Hotel"]')).toHaveText(`${km(DOWNTOWN, NEAR)} km`);
+    // Every pin is a distance only: no price, no currency.
+    for (const label of await page.locator(".leaflet-marker-icon.hotel-map-marker").allTextContents()) expect(label).toMatch(/^\d+\.\d km$/);
+
+    await page.locator("#map-sort").selectOption("supplier");
+    await expect(cards(page).nth(0)).toContainText("Far Tower Hotel");
+  });
+
+  test("typing an area of this city changes the hotels and distances", async ({ page }) => {
+    const api = await mock(page);
+    await openMapFromResults(page);
+    await page.locator("#map-location").fill("busi");
+    await page.locator("[data-area-option='business-bay']").click();
+
+    await expect(page).toHaveURL(/area=business-bay/);
+    await expect(page.locator("[data-location-chip='business-bay']")).toBeVisible();
+    await expect(page.locator("[data-location-chip='downtown-dubai']")).toHaveCount(0);
+    await expect(cards(page)).toHaveCount(1);
+    await expect(cards(page).nth(0)).toContainText(`${km(BUSINESS_BAY, BAY)} km from the centre of Business Bay`);
+    expect(api.maps.at(-1)!.postDataJSON()).toMatchObject({ area: "business-bay", destination: "dubai" });
+
+    // Arabic names match too; only this city's areas are offered.
+    await page.locator("#map-location").fill("ديرة");
+    await expect(page.locator("[data-area-option]")).toHaveText(["Deira"]);
+  });
+
+  test("removing the chip shows the city; current location measures from the user and is never sent", async ({ page, context }) => {
+    await context.grantPermissions(["geolocation"], { origin: APP });
+    await context.setGeolocation(USER);
+    const api = await mock(page);
+    await openMapFromResults(page);
+    await page.getByRole("button", { name: "Remove Downtown Dubai" }).click();
+
+    await expect(page.locator("[data-distance-reference=city]")).toContainText("Distances from the city centre");
+    await expect(cards(page)).toHaveCount(3);
+    expect(Object.keys(api.maps.at(-1)!.postDataJSON())).not.toContain("area");
+    await expect(page).toHaveURL(/area=none/);
+
+    const mapCalls = api.maps.length;
+    await page.locator("[data-use-my-location]").click();
+    await expect(page.locator("[data-distance-reference=user]")).toContainText("Distances from your location");
+    await expect(page.locator("[data-location-chip='me']")).toBeVisible();
+    await expect(cards(page).filter({ hasText: "Near Fountain Hotel" })).toContainText(`${km(USER, NEAR)} km from your location`);
+    await expect(page.locator(".leaflet-marker-icon[title='Your location']")).toHaveCount(1);
+    await expect(page).toHaveURL(/near=me/);
+    expect(api.maps.length).toBe(mapCalls); // the same city map: nothing new is requested
+
+    // Neither the URL nor any request (API, tiles, assets) carries the user's coordinates.
+    const needles = ["25.123456", "55.654321", "25.12345", "55.65432"];
+    expect(needles.some((needle) => page.url().includes(needle))).toBe(false);
+    for (const request of api.all) {
+      const text = `${request.url()} ${request.postData() ?? ""}`;
+      for (const needle of needles) expect(text, request.url()).not.toContain(needle);
+    }
+  });
+
+  test("denied geolocation falls back to the city centre with a short message", async ({ page, context }) => {
+    await context.clearPermissions();
+    await mock(page);
+    await openMapFromResults(page);
+    await page.locator("[data-use-my-location]").click();
+    await expect(page.locator("[data-geo-state]")).toContainText("distances are from the city centre");
+    await expect(page.locator("[data-distance-reference=city]")).toBeVisible();
+  });
+
+  test("a city without curated areas uses the city centre (no chip)", async ({ page }) => {
+    const api = await mock(page);
+    await openMapFromResults(page, "paris");
+    await expect(page.locator("[data-location-chip]")).toHaveCount(0);
+    await expect(page.locator("[data-location-city]")).toHaveText("All of Paris");
+    await expect(page.locator("#map-location")).toHaveCount(0);
+    await expect(page.locator("[data-distance-reference=city]")).toBeVisible();
+    await expect(cards(page).nth(0)).toContainText(`${km(PARIS_CITY, PARIS_HOTEL)} km from the city centre`);
+    expect(api.maps[0].postDataJSON()).toMatchObject({ destination: "paris" });
+    expect(Object.keys(api.maps[0].postDataJSON())).not.toContain("area");
+    await expect(page.locator("[data-use-my-location]")).toBeVisible();
+  });
+
+  test("split layout; card hover highlights its pin and a pin click highlights and scrolls to its card", async ({ page }) => {
+    await mock(page);
+    await openMapFromResults(page);
+    const list = await page.locator("[data-map-list-pane]").boundingBox();
+    const map = await page.locator("[data-map-pane]").boundingBox();
+    expect(list && map && list.x < map.x && map.width > list.width).toBe(true);
+    await expect(page.locator("[data-map-pane]")).toHaveCSS("position", "sticky");
+
+    await cards(page).filter({ hasText: "Far Tower Hotel" }).hover();
+    await expect(page.locator('.leaflet-marker-icon[title="Far Tower Hotel"]')).toHaveClass(/hotel-map-marker--active/);
+
+    await page.locator('.leaflet-marker-icon[title="Near Fountain Hotel"]').click();
+    await expect(cards(page).filter({ hasText: "Near Fountain Hotel" })).toHaveAttribute("data-active", "true");
+    const popup = page.locator("[data-area-map-popup='9002']");
+    await expect(popup).toContainText("★★★★★");
+    await expect(popup).toContainText(`${km(DOWNTOWN, NEAR)} km from the centre of Downtown Dubai`);
+    await popup.getByRole("link", { name: "View rooms" }).click();
+    await expect(page).toHaveURL(/\/hotels\/rooms\/9002\?/);
+    expect(new URL(page.url()).searchParams.get("checkIn")).toBe("2030-12-06");
+    await expect(page.locator("[data-hotel-intro] [data-hotel-location] a")).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=25.201,55.279");
+  });
+
+  test("mobile: a List | Map toggle shows one pane at a time", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mock(page);
+    await openMapFromResults(page);
+    await expect(page.locator("[data-pane-button=list]")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("[data-map-list-pane]")).toBeVisible();
+    await expect(page.locator("[data-map-pane]")).toBeHidden();
+    await page.locator("[data-pane-button=map]").click();
+    await expect(page.locator("[data-map-pane]")).toBeVisible();
+    await expect(page.locator("[data-map-list-pane]")).toBeHidden();
+    await expect(page.locator(".leaflet-marker-icon.hotel-map-marker")).toHaveCount(2);
+  });
+
+  test("no hotel with a location still shows the map, the reference and an explanation", async ({ page }) => {
+    await mock(page, { map: () => ({ area: DOWNTOWN, reference: asReference(DOWNTOWN), data: { hotels: [], total: 4, located: 0, without_location: 4, truncated: false } }) });
+    await openMapFromResults(page);
+    await expect(page.locator("[data-area-map]")).toBeVisible();
+    await expect(page.locator(".leaflet-marker-icon.hotel-map-event--reference")).toHaveCount(1);
+    await expect(page.locator("path.leaflet-interactive")).toHaveCount(1); // the area circle
+    await expect(page.locator("[data-map-partial]")).toContainText("4 hotels have no location yet");
+    await expect(page.locator("[data-map-count]")).toHaveText("4 hotels, 4 without location yet");
+  });
+
+  test("a destination that can't be mapped is explained", async ({ page }) => {
+    await mock(page, { mapStatus: 422 });
+    await openMapFromResults(page);
+    await expect(page.locator("[data-map-state=not_mappable]")).toBeVisible();
+  });
+
+  test("Arabic (RTL): button, chip, area names and distance wording", async ({ page }) => {
+    await mock(page, {}, "ar");
+    await page.goto(`${APP}/search?${stay("dubai")}`);
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await page.getByRole("button", { name: "عرض على الخريطة" }).click();
+    await expect(page.locator("[data-location-chip='downtown-dubai']")).toContainText("وسط مدينة دبي");
+    await expect(page.locator("[data-distance-reference=area]")).toContainText("المسافات من وسط وسط مدينة دبي");
+    await expect(page.locator("[data-distance-reference=area]")).toContainText("مسافة مباشرة تقريبية");
+    await expect(cards(page).first().getByRole("link", { name: /عرض الغرف/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "استخدم موقعي الحالي" })).toBeVisible();
+  });
+});

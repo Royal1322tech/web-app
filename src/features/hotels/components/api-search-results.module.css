@@ -3,6 +3,8 @@
 .note { margin: 0; color: var(--muted); font-size: var(--font-size-md); }
 
 .summary { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-6); padding-block-end: var(--space-4); border-block-end: 1px solid var(--border); }
+.viewMap { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.viewMap svg { width: 16px; height: 16px; }
 .count { margin: 0; color: var(--navy); font-size: clamp(20px, 2.4vw, 26px); font-weight: var(--weight-heavy); line-height: 1.25; }
 .pageOf { margin: 4px 0 0; color: var(--muted); font-size: var(--font-size-md); }
 .loadingText { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--font-size-md); }
