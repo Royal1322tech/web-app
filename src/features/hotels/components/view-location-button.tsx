@@ -18,7 +18,7 @@ export function ViewLocationButton({ coordinates, className }: { coordinates: Ho
     const reason = t("Location unavailable", "الموقع غير متاح");
     return (
       <span className={wrap} title={reason} data-view-location="unavailable">
-        <button type="button" className={`button button--outline ${styles.button}`} disabled aria-label={`${label}: ${reason}`}>
+        <button type="button" data-view-location-action className={`button button--outline ${styles.button}`} disabled aria-label={`${label}: ${reason}`}>
           <Icon name="pin" />{label}
         </button>
       </span>
@@ -27,7 +27,7 @@ export function ViewLocationButton({ coordinates, className }: { coordinates: Ho
 
   return (
     <span className={wrap} data-view-location="available">
-      <a href={href} target="_blank" rel="noopener noreferrer" className={`button button--outline ${styles.button}`}>
+      <a data-view-location-action href={href} target="_blank" rel="noopener noreferrer" className={`button button--outline ${styles.button}`}>
         <Icon name="pin" />{label}
       </a>
     </span>

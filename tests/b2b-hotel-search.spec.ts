@@ -433,7 +433,9 @@ test.describe("B2B hotel search: hotel cards (mocked API)", () => {
       // One concise state per card, and no development-stage banner above the results.
       await expect(card.getByText("Price on request")).toBeVisible();
       await expect(card.getByText(/Booking unavailable|aren't verified/)).toHaveCount(0);
-      await expect(card.locator("a, button")).toHaveCount(0); // no details link and no booking action
+      // No details link and no booking action. The only control is "View location" (disabled: no coordinates here).
+      await expect(card.locator("a:not([data-view-location-action]), button:not([data-view-location-action])")).toHaveCount(0);
+      await expect(card.locator("[data-view-location-action]")).toBeDisabled();
     }
     await expect(page.getByText(/Availability preview|prices aren't verified/)).toHaveCount(0); // no development-stage banner
     await expect(cards.getByText(/\b(reviews?|guest rating|amenities|discount)\b/i)).toHaveCount(0);
@@ -457,7 +459,8 @@ test.describe("B2B hotel search: hotel cards (mocked API)", () => {
     await expect(card("No amount").getByText("Price on request")).toBeVisible();
     await expect(card("No amount").getByText("Bookable · contact us to book")).toHaveCount(0);
     await expect(page.getByText("Availability preview")).toHaveCount(0);
-    await expect(page.locator("[data-live-hotel] a, [data-live-hotel] button")).toHaveCount(0);
+    // No link or button besides "View location".
+    await expect(page.locator("[data-live-hotel] a:not([data-view-location-action]), [data-live-hotel] button:not([data-view-location-action])")).toHaveCount(0);
   });
 
   test("with pricing_verified false, even a numeric selling price is not shown", async ({ page }) => {
