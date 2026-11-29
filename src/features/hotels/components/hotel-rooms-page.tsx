@@ -112,6 +112,7 @@ export function HotelRoomsPage() {
               hid={hid}
               request={request}
               searchHref={backToResults}
+              summary={summary}
               onRoomNames={setRoomNames}
               onHotelLocation={setBackendLocation}
               onBrowsing={setBrowsing}
@@ -205,7 +206,7 @@ function useNow(active: boolean) {
 
 type ReducePriceLink = (rate: RoomRate) => { to: string; state: unknown };
 
-function RoomsFlow({ hid, request: initialRequest, searchHref, onRoomNames, onHotelLocation, onBrowsing, reducePrice }: { hid: number; request: RoomsRequest; searchHref: string; onHotelLocation?: (location: HotelCoordinates | null) => void; onRoomNames?: (names: string[]) => void; onBrowsing?: (browsing: boolean) => void; reducePrice?: ReducePriceLink }) {
+function RoomsFlow({ hid, request: initialRequest, searchHref, summary, onRoomNames, onHotelLocation, onBrowsing, reducePrice }: { hid: number; request: RoomsRequest; searchHref: string; summary?: RoomsHotelSummary | null; onHotelLocation?: (location: HotelCoordinates | null) => void; onRoomNames?: (names: string[]) => void; onBrowsing?: (browsing: boolean) => void; reducePrice?: ReducePriceLink }) {
   const { t } = useLocale();
   // The parent keys this component by the request, so the first value is the one to keep.
   const [request] = useState(initialRequest);
@@ -370,6 +371,7 @@ function RoomsFlow({ hid, request: initialRequest, searchHref, onRoomNames, onHo
           onRefresh={refreshRooms}
           searchHref={searchHref}
           request={request}
+          summary={summary}
         />
       )}
     </div>
@@ -588,8 +590,9 @@ function BookingProgress({ current, reached, locked, onGo }: { current: BookingS
   );
 }
 
-function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, searchHref, request }: {
+function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, searchHref, request, summary }: {
   request: RoomsRequest;
+  summary?: RoomsHotelSummary | null;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   step: Extract<Step, { step: "review" }>;
   now: number;
@@ -608,6 +611,8 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
   const expired = remaining === 0;
   const changed = review.price_changed;
   const roomName = review.room_name ?? step.selection.value.room_name ?? step.rate.room_name;
+  const hotelImage = hotelImageUrl(summary?.image ?? null);
+  const hotelStars = summary?.stars ? Math.round(summary.stars) : null;
   const [stage, setStage] = useState<BookingStage>(1);
   const [reached, setReached] = useState<BookingStage>(1);
   const [draftCreated, setDraftCreated] = useState(false);
@@ -670,6 +675,15 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
             <section className={styles.stepCard} data-booking-step="summary" aria-labelledby={`${ackId}-summary`}>
               <p className={styles.stepEyebrow}>{t("01 · BOOKING SUMMARY", "٠١ · ملخص الحجز")}</p>
               <h3 id={`${ackId}-summary`} ref={stageHeading} tabIndex={-1}>{t("Check the room and price", "تحقق من الغرفة والسعر")}</h3>
+              {summary?.name && (
+                <div className={styles.summaryHotel}>
+                  {hotelImage ? <img src={hotelImage} alt="" referrerPolicy="no-referrer" /> : <span className={styles.summaryHotelNoImage} aria-hidden="true"><Icon name="building" /></span>}
+                  <div>
+                    <p className={styles.summaryHotelName}><bdi>{summary.name}</bdi>{hotelStars ? <span className={styles.summaryHotelStars} aria-label={t(`${hotelStars}-star hotel`, `فندق ${hotelStars} نجوم`)}>{"★".repeat(hotelStars)}</span> : null}</p>
+                    {summary.address && <p className={styles.summaryHotelAddress}><Icon name="pin" /><bdi>{summary.address}</bdi></p>}
+                  </div>
+                </div>
+              )}
               {changed && (
                 <div className={styles.changed} role="alert">
                   <p className={styles.changedLead}><Icon name="info" />{t("The supplier returned a new price for this room.", "أعاد المورد سعرًا جديدًا لهذه الغرفة.")}</p>
@@ -749,11 +763,22 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
               onCreated={onCreated}
               onConfirmView={setConfirmView}
               prices={{ customer: latest.amount, agency: latest.agencyAmount ?? null, currency: latest.currency }}
+              stay={{ roomName: roomName ?? null, checkin: request.checkin, checkout: request.checkout }}
             />
           )}
         </div>
 
         <aside className={styles.bookingSidebar} aria-label={t("Your booking", "حجزك")}>
+          {summary?.name && (
+            <div className={styles.sidebarHotel}>
+              {hotelImage ? <img src={hotelImage} alt="" referrerPolicy="no-referrer" /> : <span className={styles.sidebarHotelNoImage} aria-hidden="true"><Icon name="building" /></span>}
+              <div>
+                <p className={styles.sidebarHotelName}><bdi>{summary.name}</bdi></p>
+                {hotelStars ? <span className={styles.sidebarHotelStars} aria-label={t(`${hotelStars}-star hotel`, `فندق ${hotelStars} نجوم`)}>{"★".repeat(hotelStars)}</span> : null}
+                {summary.address && <p className={styles.sidebarHotelAddress}><Icon name="pin" /><bdi>{summary.address}</bdi></p>}
+              </div>
+            </div>
+          )}
           <p className={styles.stepEyebrow}>{t("YOUR SELECTED STAY", "إقامتك المختارة")}</p>
           <p className={styles.sidebarRoom}><bdi>{roomName ?? t("Room type not provided", "لم يُذكر نوع الغرفة")}</bdi></p>
           {step.rate.meal_name && <p className={styles.summaryMeta}><bdi>{mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en")}</bdi></p>}

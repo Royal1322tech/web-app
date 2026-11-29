@@ -4,7 +4,9 @@ import { BackLink } from "@/components/ui/back-link";
 import { Icon } from "@/components/ui/icon";
 import { SystemState } from "@/components/ui/system-state";
 import { b2bSession } from "@/features/auth/b2b-session";
-import { getBooking, classifyBookingError, type LiveBooking } from "@/features/bookings/live/b2b-bookings";
+import { getBooking, classifyBookingError, bookingStatusLabel, type LiveBooking } from "@/features/bookings/live/b2b-bookings";
+import { NoPhoto, bookingDate, bookingNights } from "@/features/bookings/live/live-booking-ui";
+import { FormField } from "@/components/ui/form-field";
 import { Workspace } from "@/features/demo/shared";
 import { useLocale } from "@/features/localization/locale-provider";
 import { ApiError } from "@/lib/api/client";
@@ -32,6 +34,8 @@ import {
 } from "./b2b-support";
 import styles from "@/features/customers/customers.module.css";
 import support from "./support.module.css";
+import "../tickets/tickets.css";
+import "@/components/ui/file-field.css";
 
 type Text = [string, string];
 const failureText: Record<SupportFailure | "signed_out", Text> = {
@@ -146,6 +150,7 @@ export function LiveNewTicketPage() {
   const formId = useId();
   const booking = useB2BResource(`ticket-booking:${id}`, (token, signal) => getBooking(id, { token, signal }), classifyBookingError);
   const categories = useB2BResource<string[], SupportFailure>("ticket-categories", (token, signal) => fetchTicketCategories({ token, signal }), classifySupportError);
+  const lang = locale === "ar" ? "ar" : "en";
   const [values, setValues] = useState({ category: "", subject: "", description: "" });
   const [errors, setErrors] = useState<Partial<Record<"category" | "subject" | "description", string>>>({});
   const [failure, setFailure] = useState<SupportFailure | null>(null);
@@ -192,45 +197,76 @@ export function LiveNewTicketPage() {
     }
   }
 
-  const ready = booking.state.status === "done" && categories.state.status === "done";
   const eligible = booking.state.status === "done" && bookingAcceptsTickets(booking.state.data);
+  const categoriesReady = categories.state.status === "done";
   return (
     <Workspace title={t("New Support Ticket", "تذكرة دعم جديدة")} trail={[{ to: "/bookings", label: t("My Bookings", "حجوزاتي") }, { to: `/bookings/${encodeURIComponent(id)}`, label: t("Booking details", "تفاصيل الحجز") }]}>
       <div className={styles.page} data-live-new-ticket>
         <BackLink to={`/bookings/${encodeURIComponent(id)}`}>{t("Back to booking", "العودة إلى الحجز")}</BackLink>
-        {(booking.state.status === "loading" || categories.state.status === "loading") && <p className={styles.muted} role="status">{t("Loading…", "جارٍ التحميل…")}</p>}
+        {booking.state.status === "loading" && <p className={styles.muted} role="status">{t("Loading…", "جارٍ التحميل…")}</p>}
         {booking.state.status === "error" && <div role="alert"><SystemState title={t("Booking couldn't be loaded", "تعذر تحميل الحجز")} description={t("This booking wasn't found for your company, or it can't be loaded right now.", "لم يُعثر على هذا الحجز لشركتك، أو تعذر تحميله حاليًا.")} onRetry={booking.retry} /></div>}
-        {categories.state.status === "error" && <ResourceError failure={categories.state.failure} retry={categories.retry} title={t("Ticket categories couldn't be loaded", "تعذر تحميل فئات التذاكر")} />}
-        {ready && !eligible && (
+        {booking.state.status === "done" && !eligible && (
           <div data-ticket-eligible="false"><SystemState title={t("Tickets aren't available for this booking yet", "التذاكر غير متاحة لهذا الحجز بعد")} description={t("Support tickets can be opened once the supplier has confirmed the booking.", "يمكن فتح تذاكر الدعم بعد أن يؤكد المورد الحجز.")} /></div>
         )}
-        {ready && eligible && categories.state.status === "done" && booking.state.status === "done" && (
-          <form className={styles.card} noValidate onSubmit={submit} aria-busy={busy} data-ticket-form>
-            <p className={styles.muted}>{t("Booking", "الحجز")}: <bdi dir="ltr">{booking.state.data.booking_no}</bdi></p>
-            <label className={styles.field}>
-              <span>{t("Category", "الفئة")}</span>
-              <select id={`${formId}-category`} className="input" value={values.category} disabled={busy} aria-invalid={!!errors.category} onChange={(event) => setValues({ ...values, category: event.target.value })}>
-                <option value="">{t("Choose a category", "اختر الفئة")}</option>
-                {categories.state.data.map((category) => <option key={category} value={category}>{ticketCategoryLabel(category, t)}</option>)}
-              </select>
-              {errors.category && <span className="field-error" role="alert">{errors.category}</span>}
-            </label>
-            <label className={styles.field}>
-              <span>{t("Subject", "الموضوع")}</span>
-              <input id={`${formId}-subject`} className="input" maxLength={SUBJECT_MAX} value={values.subject} disabled={busy} aria-invalid={!!errors.subject} onChange={(event) => setValues({ ...values, subject: event.target.value })} />
-              {errors.subject && <span className="field-error" role="alert">{errors.subject}</span>}
-            </label>
-            <label className={styles.field}>
-              <span>{t("Description", "الوصف")}</span>
-              <textarea id={`${formId}-description`} className={`input ${support.textarea}`} rows={6} maxLength={BODY_MAX} value={values.description} disabled={busy} aria-invalid={!!errors.description} onChange={(event) => setValues({ ...values, description: event.target.value })} />
-              <small className={styles.muted}>{values.description.length}/{BODY_MAX}</small>
-              {errors.description && <span className="field-error" role="alert">{errors.description}</span>}
-            </label>
-            {failure && failure !== "validation" && <p className="field-error" role="alert" data-ticket-failure={failure}>{failure === "conflict" ? t("This booking can't have a ticket, or this exact request was already sent with different details.", "لا يمكن فتح تذكرة لهذا الحجز، أو أُرسل الطلب نفسه سابقًا ببيانات مختلفة.") : t(...failureText[failure])}</p>}
-            <div className={styles.actions}>
-              <button type="submit" className="button button--primary" disabled={busy}>{busy ? t("Sending…", "جارٍ الإرسال…") : t("Open ticket", "فتح التذكرة")}</button>
+        {booking.state.status === "done" && eligible && (
+          <div className="ticket-layout">
+            <div className="ticket-layout__main">
+              <form className="workspace-card ticket-form" noValidate onSubmit={submit} aria-busy={busy} data-ticket-form>
+                <div className="ticket-form__header">
+                  <h2>{t("Describe the issue", "صف المشكلة")}</h2>
+                  <p>
+                    {t("This ticket is linked automatically to booking", "تُربط هذه التذكرة تلقائيًا بالحجز")} <bdi dir="ltr">{booking.state.data.booking_no}</bdi>.{" "}
+                    <span className="ticket-required-note">{t("Fields marked * are required.", "الحقول المميزة بـ * مطلوبة.")}</span>
+                  </p>
+                </div>
+                {/* The form stays usable even when categories fail to load: only the category field and
+                    submission are blocked, with an inline retry, instead of hiding the whole page. */}
+                {categories.state.status === "error" && (
+                  <p className="field-error" role="alert" data-categories-failure={categories.state.failure}>
+                    {t(...failureText[categories.state.failure])}{" "}
+                    <button type="button" className="button button--outline" onClick={categories.retry}>{t("Retry", "إعادة المحاولة")}</button>
+                  </p>
+                )}
+                <FormField id={`${formId}-category`} label={t("Issue category", "فئة المشكلة")} required error={errors.category}>
+                  <select id={`${formId}-category`} className="input" value={values.category} disabled={busy || !categoriesReady} aria-invalid={!!errors.category} onChange={(event) => setValues({ ...values, category: event.target.value })}>
+                    <option value="">{categories.state.status === "loading" ? t("Loading categories…", "جارٍ تحميل الفئات…") : t("Select a category", "اختر الفئة")}</option>
+                    {categories.state.status === "done" && categories.state.data.map((category) => <option key={category} value={category}>{ticketCategoryLabel(category, t)}</option>)}
+                  </select>
+                </FormField>
+                <FormField id={`${formId}-subject`} label={t("Subject", "الموضوع")} required error={errors.subject}>
+                  <input id={`${formId}-subject`} className="input" maxLength={SUBJECT_MAX} value={values.subject} disabled={busy} aria-invalid={!!errors.subject} onChange={(event) => setValues({ ...values, subject: event.target.value })} />
+                </FormField>
+                <FormField id={`${formId}-description`} label={t("Description", "الوصف")} required error={errors.description}>
+                  <textarea id={`${formId}-description`} className={`input ${support.textarea}`} rows={6} maxLength={BODY_MAX} value={values.description} disabled={busy} aria-invalid={!!errors.description} onChange={(event) => setValues({ ...values, description: event.target.value })} />
+                </FormField>
+                <FormField id={`${formId}-file`} label={t("Supporting file (optional)", "ملف داعم (اختياري)")}>
+                  <div className="file-field" data-file-unavailable>
+                    <input id={`${formId}-file`} type="file" disabled aria-describedby={`${formId}-file-help`} />
+                    <span className="file-field__icon" aria-hidden="true"><Icon name="upload" /></span>
+                    <span className="file-field__copy"><b>{t("Attachments aren't available yet", "المرفقات غير متاحة بعد")}</b><small id={`${formId}-file-help`}>{t("Uploading a file with a ticket isn't supported by the support API yet.", "رفع ملف مع التذكرة غير مدعوم في واجهة الدعم بعد.")}</small></span>
+                  </div>
+                </FormField>
+                {failure && failure !== "validation" && <p className="field-error" role="alert" data-ticket-failure={failure}>{failure === "conflict" ? t("This booking can't have a ticket, or this exact request was already sent with different details.", "لا يمكن فتح تذكرة لهذا الحجز، أو أُرسل الطلب نفسه سابقًا ببيانات مختلفة.") : t(...failureText[failure])}</p>}
+                <div className="ticket-form__actions ticket-form__actions--footer">
+                  <button type="submit" className="button button--primary" disabled={busy || !categoriesReady}>{busy ? t("Sending…", "جارٍ الإرسال…") : t("Create ticket", "إنشاء التذكرة")}</button>
+                  <Link className="button button--outline" to={`/bookings/${encodeURIComponent(id)}`}>{t("Back to booking", "العودة إلى الحجز")}</Link>
+                </div>
+              </form>
             </div>
-          </form>
+            <section className="workspace-card ticket-booking" aria-labelledby={`${formId}-booking-heading`}>
+              <NoPhoto />
+              <div className="ticket-booking__body">
+                <p className="ticket-booking__type"><Icon name="building" />{t("Hotel booking", "حجز فندقي")}</p>
+                <h2 id={`${formId}-booking-heading`}>{t("Booking for this ticket", "الحجز الخاص بهذه التذكرة")}</h2>
+                <dl className="ticket-booking__facts">
+                  <div><dt>{t("Booking reference", "مرجع الحجز")}</dt><dd><bdi dir="ltr">{booking.state.data.booking_no}</bdi></dd></div>
+                  <div><dt>{t("Stay", "الإقامة")}</dt><dd><bdi>{bookingDate(booking.state.data.check_in, lang) ?? t("Not provided", "غير متوفر")}</bdi> – <bdi>{bookingDate(booking.state.data.check_out, lang) ?? t("Not provided", "غير متوفر")}</bdi>{bookingNights(booking.state.data) && <> · {t(`${bookingNights(booking.state.data)} nights`, `${bookingNights(booking.state.data)} ليالٍ`)}</>}</dd></div>
+                  <div><dt>{t("Booking status", "حالة الحجز")}</dt><dd>{bookingStatusLabel(booking.state.data.status, t)}</dd></div>
+                </dl>
+                <Link className="button button--outline ticket-booking__link" to={`/bookings/${encodeURIComponent(id)}`}>{t("View booking details", "عرض تفاصيل الحجز")}</Link>
+              </div>
+            </section>
+          </div>
         )}
       </div>
     </Workspace>

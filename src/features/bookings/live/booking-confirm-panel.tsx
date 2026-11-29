@@ -2,6 +2,7 @@ import { formatMoney } from "@/lib/money";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { b2bSession } from "@/features/auth/b2b-session";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
 import { ApiError } from "@/lib/api/client";
 import {
@@ -32,6 +33,12 @@ const viewText: Record<ConfirmationView, { title: Text; text: Text }> = {
   confirmed: { title: ["Booking confirmed", "تم تأكيد الحجز"], text: ["The supplier confirmed this booking.", "أكد المورد هذا الحجز."] },
   failed: { title: ["Booking not confirmed", "لم يتم تأكيد الحجز"], text: ["The confirmation expired or failed before the supplier finished it.", "انتهت صلاحية التأكيد أو فشل قبل أن يُكمله المورد."] },
   other: { title: ["Status updated", "تم تحديث الحالة"], text: ["See the booking details for its current status.", "اطّلع على تفاصيل الحجز لمعرفة حالته الحالية."] },
+};
+
+/** A status-appropriate icon only; it carries no logic of its own. */
+const viewIcon: Record<ConfirmationView, IconName> = {
+  draft: "clock", wallet_held: "lock", preparing: "hourglass", processing: "hourglass",
+  manual_review: "shield", uncertain: "info", confirmed: "check", failed: "close", other: "info",
 };
 
 const failureText: Record<ConfirmFailure, Text> = {
@@ -149,7 +156,7 @@ export function BookingConfirmPanel({ bookingId, agencyPurchasePrice, customerTo
   const canConfirm = view === "draft" && usd && !!agencyPurchasePrice && !expired;
   return (
     <section className={styles.panel} aria-labelledby={`${id}-title`} data-confirm-view={view} aria-busy={!!busy}>
-      <h3 id={`${id}-title`}>{t(...copy.title)}</h3>
+      <h3 id={`${id}-title`} className={styles.titleRow}><span className={styles.viewIcon} data-view={view} aria-hidden="true"><Icon name={viewIcon[view]} /></span>{t(...copy.title)}</h3>
       <p role="status" aria-live="polite">{t(...copy.text)}{view === "confirmed" && state?.confirmed_at && <> <bdi dir="ltr">{state.confirmed_at.slice(0, 16).replace("T", " ")} UTC</bdi></>}</p>
 
       {view === "draft" && (

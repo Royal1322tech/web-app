@@ -258,18 +258,43 @@ test.describe("support tickets (mocked API)", () => {
     await page.goto(`${APP}/bookings/${confirmed.booking_id}/tickets/new`);
     const form = page.locator("[data-ticket-form]");
     // Categories come from the API; unknown values are shown readably but sent unchanged.
-    await expect(form.getByLabel("Category").locator("option")).toHaveText(["Choose a category", "Booking issue", "Room issue", "new issue"]);
-    await form.getByRole("button", { name: "Open ticket" }).click();
+    await expect(form.getByLabel("Issue category").locator("option")).toHaveText(["Select a category", "Booking issue", "Room issue", "new issue"]);
+    await form.getByRole("button", { name: "Create ticket" }).click();
     await expect(form.getByText("Choose a category.")).toBeVisible();
     expect(posts).toHaveLength(0);
-    await form.getByLabel("Category").selectOption("room_issue");
+    await form.getByLabel("Issue category").selectOption("room_issue");
     await form.getByLabel("Subject").fill("AC not working");
     await form.getByLabel("Description").fill("Please assist with the room issue.");
-    await form.getByRole("button", { name: "Open ticket" }).dblclick();
+    await form.getByRole("button", { name: "Create ticket" }).dblclick();
     await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET}$`));
     expect(posts).toHaveLength(1);
     expect(posts[0].postDataJSON()).toEqual({ category: "room_issue", subject: "AC not working", description: "Please assist with the room issue." });
     expect(posts[0].headers()["idempotency-key"]).toMatch(/^ticket_[a-f0-9]{32}$/);
+  });
+
+  test("categories failing to load keeps the form visible, with an inline retry; submission stays blocked", async ({ page }) => {
+    let fail = true;
+    const posts: Request[] = [];
+    await signedIn(page, (request, url) => {
+      if (url.pathname === "/api/v1/b2b/tickets/categories") return fail ? { status: 404, json: { message: "x" } } : { json: ["room_issue"] };
+      if (url.pathname === `/api/v1/b2b/bookings/${confirmed.booking_id}`) return { json: { data: { ...confirmed, guests: [] } } };
+      if (url.pathname === `/api/v1/b2b/bookings/${confirmed.booking_id}/tickets` && request.method() === "POST") { posts.push(request); return { status: 201, json: ticket() }; }
+      return undefined;
+    });
+    await page.goto(`${APP}/bookings/${confirmed.booking_id}/tickets/new`);
+    const form = page.locator("[data-ticket-form]");
+    await expect(form).toBeVisible();
+    await expect(page.locator("[data-categories-failure]")).toBeVisible();
+    await expect(form.getByLabel("Subject")).toBeEnabled();
+    await expect(form.getByLabel("Issue category")).toBeDisabled();
+    const submit = form.getByRole("button", { name: "Create ticket" });
+    await expect(submit).toBeDisabled();
+    fail = false;
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.locator("[data-categories-failure]")).toHaveCount(0);
+    await expect(form.getByLabel("Issue category")).toBeEnabled();
+    await expect(submit).toBeEnabled();
+    expect(posts).toHaveLength(0);
   });
 
   test("a booking that isn't confirmed can't have a ticket", async ({ page }) => {

@@ -9,6 +9,7 @@ import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
 import { BookingConfirmPanel } from "@/features/bookings/live/booking-confirm-panel";
 import type { ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
 import { formatMoney } from "@/lib/money";
+import { formatCalendarDate } from "@/lib/format-date";
 import { paymentMethods } from "@/features/demo/payment-methods";
 import {
   GUEST_NAME_MAX,
@@ -58,7 +59,7 @@ const MESSAGES: Record<Exclude<DraftFailure, "validation" | "signed_out">, Text>
  * reused only when the exact same submission is retried, and replaced as soon as anything in it
  * changes. A draft is never presented as a reservation or payment.
  */
-export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresAt, expired, onRefresh, stage, onStage, onCreated, onConfirmView, prices }: {
+export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresAt, expired, onRefresh, stage, onStage, onCreated, onConfirmView, prices, stay }: {
   reviewToken: string;
   occupancy: RoomsRequest["guests"];
   /** The stay's nationality (search residency), sent as each guest's nationality_code. */
@@ -74,6 +75,8 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
   onConfirmView: (view: ConfirmationView) => void;
   /** The confirmed prices from the price check, exactly as sent (null when not provided). */
   prices: { customer: string; agency: string | null; currency: string };
+  /** Display only, for the payment step's booking review; no business logic depends on it. */
+  stay?: { roomName: string | null; checkin: string; checkout: string };
 }) {
   const { t, locale } = useLocale();
   const b2b = useB2BSession();
@@ -279,6 +282,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
     }
   }
 
+  const leadName = [names[lead]?.first, names[lead]?.last].filter(Boolean).join(" ");
   const rooms = [...new Set(slots.map((slot) => slot.room))];
   const failureNote = (
     <div role="alert">
@@ -376,7 +380,14 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
     {stage === 4 && (
       <section className={styles.stepCard} data-booking-step="payment" aria-labelledby={`${formId}-payment`} aria-busy={busy}>
         <p className={styles.stepEyebrow}>{t("04 · PAYMENT DETAILS", "٠٤ · بيانات الدفع")}</p>
-        <h3 id={`${formId}-payment`} ref={paymentRef} tabIndex={-1} data-step-heading>{t("Choose a payment method", "اختر طريقة الدفع")}</h3>
+        <h3 id={`${formId}-payment`} ref={paymentRef} tabIndex={-1} data-step-heading>{t("Review your booking", "راجع حجزك")}</h3>
+        <dl className={styles.reviewDetails}>
+          {stay?.roomName && <div><dt>{t("Room", "الغرفة")}</dt><dd><bdi>{stay.roomName}</bdi></dd></div>}
+          {stay && <div><dt>{t("Dates", "التواريخ")}</dt><dd><bdi dir="ltr">{formatCalendarDate(stay.checkin, locale)} – {formatCalendarDate(stay.checkout, locale)}</bdi></dd></div>}
+          <div><dt>{t("Lead guest", "الضيف الرئيسي")}</dt><dd>{leadName ? <bdi>{leadName}</bdi> : t("Not entered yet", "لم يُدخل بعد")}</dd></div>
+          <div><dt>{t("Contact", "التواصل")}</dt><dd><bdi dir="ltr">{[contactValue.email, contactValue.phone].filter(Boolean).join(" · ") || t("Not entered yet", "لم يُدخل بعد")}</bdi></dd></div>
+        </dl>
+        <p className={styles.stepEyebrow}>{t("PAYMENT METHOD", "طريقة الدفع")}</p>
         {/* The original method cards. Only Agency Credit (the company wallet, charged at confirmation) is
             supported by the API; the others are shown as not available yet and can't be chosen. */}
         <fieldset className={styles.paymentMethods}>

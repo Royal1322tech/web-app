@@ -68,9 +68,20 @@ test.describe("live booking pages in the original layout (mocked API)", () => {
     await expect(detail.getByRole("link", { name: "View voucher" })).toHaveAttribute("href", `/bookings/${CONFIRMED.booking_id}/voucher`);
     await expect(detail.getByRole("link", { name: "View invoice" })).toHaveAttribute("href", `/bookings/${CONFIRMED.booking_id}/invoice`);
     await expect(detail.getByRole("link", { name: "Report an issue" })).toHaveAttribute("href", `/bookings/${CONFIRMED.booking_id}/tickets/new`);
-    // No pretend buttons: there's no modify or cancel API.
-    await expect(detail.getByRole("button", { name: /cancel|modify/i })).toHaveCount(0);
+    // Cancel has no API yet: a plain link to support, not a pretend button.
+    await expect(detail.getByRole("link", { name: "Cancel booking" })).toHaveAttribute("href", "/contact");
     await expect(detail.locator("[data-unsupported=modify-cancel]")).toContainText("can't be made online yet");
+    // Modify opens the real "Modify your stay" modal (local demo layout), prefilled from the booking's
+    // own dates; there's no modification API yet, so Save stays disabled with a clear explanation.
+    await detail.getByRole("button", { name: "Modify booking" }).click();
+    const dialog = page.locator(".workspace-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("#check-in")).toHaveAttribute("data-value", "2030-12-06");
+    await expect(dialog.locator("#check-out")).toHaveAttribute("data-value", "2030-12-09");
+    const save = dialog.getByRole("button", { name: "Save changes" });
+    await expect(save).toBeDisabled();
+    await dialog.getByRole("button", { name: "Keep booking" }).click();
+    await expect(dialog).toBeHidden();
     await expect(detail.locator("[data-booking-timeline]")).toContainText("Confirmed by the supplier");
     await expect(detail.getByRole("complementary", { name: "Your stay" })).toContainText("1 / 3");
     await expect(detail.getByRole("complementary", { name: "Your stay" })).toContainText("1 / 1");

@@ -1,6 +1,13 @@
 /* Booking confirmation panel: shared by the draft result and the booking details. */
 .panel { display: grid; gap: var(--space-3, 12px); min-width: 0; padding: clamp(16px, 2.4vw, 24px); border: 1px solid var(--border); border-radius: 14px; background: var(--surface, #fff); }
 .panel h3 { margin: 0; color: var(--navy); font-size: 17px; }
+.titleRow { display: flex; align-items: center; gap: 10px; }
+.viewIcon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--subtle, #eef3f7); color: var(--muted); }
+.viewIcon svg { width: 17px; height: 17px; }
+.viewIcon[data-view="confirmed"] { background: color-mix(in srgb, var(--success) 15%, white); color: var(--success); }
+.viewIcon[data-view="failed"] { background: #fde8e8; color: #b42336; }
+.viewIcon[data-view="processing"], .viewIcon[data-view="preparing"], .viewIcon[data-view="wallet_held"] { background: #fff4e5; color: #b7731e; }
+.viewIcon[data-view="uncertain"], .viewIcon[data-view="manual_review"] { background: #eaf2fb; color: var(--royal, #0b4a8b); }
 .panel p { margin: 0; line-height: 1.55; }
 .prices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3, 12px); margin: 0; }
 .prices > div { display: grid; gap: 4px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: #fbfcfe; }
