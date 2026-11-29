@@ -526,12 +526,7 @@ function PriceBlock({ price, provisional = false, emphasis = false }: { price: R
     <div className={styles.price} data-price="confirmed" data-emphasis={emphasis || undefined}>
       <small>{provisional ? t("Customer price (provisional)", "سعر العميل (مبدئي)") : t("Customer price", "سعر العميل")}</small>
       <strong><Money amount={confirmed.amount} currency={confirmed.currency} /></strong>
-      {confirmed.agencyAmount && (
-        <span className={styles.agencyPrice} data-agency-price>
-          <small>{t("Agency price", "سعر الوكالة")}</small>
-          <b><Money amount={confirmed.agencyAmount} currency={confirmed.currency} /></b>
-        </span>
-      )}
+      {/* Agency price hidden on rate cards (UI-only); still used for the draft/payment prices below. */}
       {confirmed.propertyTaxes.length > 0 && (
         <small className={styles.propertyTaxes} data-property-taxes>
           {t("Plus taxes paid at the property:", "بالإضافة إلى ضرائب تُدفع في الفندق:")}{" "}
