@@ -3,6 +3,7 @@
 .section h2 span { color:#986023; }
 .intro { max-width:800px; color:var(--muted); margin:14px auto 36px; line-height:1.7; text-align:center; font-size:15px; }
 .services { display:flex; flex-wrap:wrap; justify-content:center; gap:22px; }
+.services:not(.servicesFour) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:1fr; }
 .services > article { flex:0 1 calc((100% - 66px) / 4); min-width:0; }
 .services article { padding:10px; border:1px solid var(--border); border-radius:var(--rounded-xl); background:var(--surface); display:flex; flex-direction:column; }
 .serviceImage { position:relative; overflow:hidden; aspect-ratio:1.65; border-radius:var(--rounded-lg); background:var(--subtle); }
@@ -26,5 +27,5 @@
 .strengthIcon svg { width:24px; height:24px; }
 .strengths h3 { margin:8px 0 12px; min-height:50px; }
 @media(hover:hover) and (prefers-reduced-motion:no-preference) { .services article,.strengths article { transition:transform 220ms ease,box-shadow 220ms ease; } .services article:hover,.strengths article:hover { transform:translateY(-3px); box-shadow:var(--shadow); } }
-@media(max-width:999px) { .strengths { grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; row-gap:48px; } .services,.servicesFour { gap:22px; } .services > article,.servicesFour > article { flex-basis:calc(50% - 11px); } }
-@media(max-width:599px) { .section { width:calc(100% - 32px); margin-block:48px; } .strengths { grid-template-columns:minmax(0,1fr); } .services > article,.servicesFour > article { flex-basis:100%; } .services { max-width:380px; margin-inline:auto; } .strengths h3 { min-height:0; } .intro { font-size:14px; } }
+@media(max-width:999px) { .services:not(.servicesFour) { grid-template-columns:repeat(2,minmax(0,1fr)); } .strengths { grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; row-gap:48px; } .services,.servicesFour { gap:22px; } .services > article,.servicesFour > article { flex-basis:calc(50% - 11px); } }
+@media(max-width:599px) { .services:not(.servicesFour) { grid-template-columns:minmax(0,1fr); } .section { width:calc(100% - 32px); margin-block:48px; } .strengths { grid-template-columns:minmax(0,1fr); } .services > article,.servicesFour > article { flex-basis:100%; } .services { max-width:380px; margin-inline:auto; } .strengths h3 { min-height:0; } .intro { font-size:14px; } }

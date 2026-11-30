@@ -13,24 +13,28 @@ const booking = (id: string) => bookings.find((item) => item.id === id)!;
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
 test.describe("home services", () => {
-  test("shows seven distinct cards; Flights and Apartment Rentals say they are planned, with no badge or link", async ({ page }) => {
+  test("shows six distinct cards; Flights and Apartment Rentals say they are planned, with no badge or link", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await visit(page, "/");
     const section = page.locator('section[aria-labelledby="services-title"]');
     const cards = section.locator("article");
-    await expect(cards).toHaveCount(7);
+    await expect(cards).toHaveCount(6);
     await expect(section.getByRole("heading", { level: 3 })).toHaveText([
-      "Airport Transfers", "Hotel Reservations", "Private Chauffeur", "Group Transportation", "Luxury & VIP Transportation", "Flights", "Apartment Rentals",
+      "Airport Transfers", "Hotel Reservations", "Private Transportation", "Group Transportation", "Flights", "Apartment Rentals",
     ]);
     await expect(section).not.toContainText("Car Rental with Driver");
     const images = await cards.locator("img").evaluateAll((list) => list.map((image) => image.getAttribute("src")));
-    expect(new Set(images).size).toBe(7);
+    expect(new Set(images).size).toBe(6);
     for (const name of ["Flights", "Apartment Rentals"]) {
       const card = cards.filter({ has: page.getByRole("heading", { name, exact: true }) });
       await expect(card).toContainText("planned for a future release");
       await expect(card).not.toContainText("Coming Soon");
       await expect(card.locator("a, button")).toHaveCount(0);
     }
+    const privateTransport = cards.filter({ has: page.getByRole("heading", { name: "Private Transportation", exact: true }) });
+    await expect(privateTransport).toContainText("Professional chauffeur services, executive travel and luxury transportation tailored to your clients’ needs.");
+    await expect(privateTransport.getByRole("link")).toHaveAttribute("href", "/contact?subject=private-chauffeur");
+    await expect(privateTransport.locator("img")).toHaveAttribute("src", /luxury-arrival/);
     await expect(cards.filter({ hasText: "Hotel Reservations" }).getByRole("link")).toHaveAttribute("href", "/search");
     await expect(cards.filter({ hasText: "Group Transportation" }).getByRole("link")).toHaveAttribute("href", "/group-quotation");
     await expect(cards.filter({ hasText: "Airport Transfers" }).getByRole("link")).toHaveAttribute("href", "/contact?subject=airport-transfers");
@@ -41,9 +45,41 @@ test.describe("home services", () => {
     await visit(page, "/");
     const section = page.locator('section[aria-labelledby="services-title"]');
     await expect(section.getByRole("heading", { name: "الطيران", exact: true })).toBeVisible();
+    await expect(section.locator("article")).toHaveCount(6);
+    await expect(section.getByRole("heading", { level: 3 })).toHaveText(["انتقالات المطار", "حجوزات الفنادق", "النقل الخاص", "نقل المجموعات", "الطيران", "تأجير الشقق"]);
+    await expect(section).toContainText("خدمات نقل خاصة مع سائقين محترفين، وتنقلات رجال الأعمال، وخيارات نقل فاخرة مصممة لتلبية احتياجات عملائك.");
     await expect(section.getByText("قريبًا", { exact: true })).toHaveCount(0);
     await noOverflow(page);
   });
+
+  for (const locale of ["en", "ar"] as const) for (const [width, columns] of [[1440, 3], [820, 2], [390, 1]] as const) {
+    test(`${locale}: six balanced service cards in ${columns} columns at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.addInitScript(value => localStorage.setItem("royal-vacation.locale", value), locale);
+      await visit(page, "/");
+      const section = page.locator('section[aria-labelledby="services-title"]');
+      const cards = section.locator("article");
+      await expect(cards).toHaveCount(6);
+      for (const card of await cards.all()) await card.scrollIntoViewIfNeeded();
+      await expect.poll(() => cards.locator("img").evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+      const boxes = await cards.evaluateAll(elements => elements.map(element => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
+      expect(new Set(boxes.map(box => Math.round(box.y))).size).toBe(6 / columns);
+      expect(boxes.filter(box => Math.abs(box.y - boxes[0].y) < 1)).toHaveLength(columns);
+      for (const box of boxes) {
+        expect(Math.abs(box.width - boxes[0].width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(box.height - boxes[0].height)).toBeLessThanOrEqual(1);
+      }
+      if (columns > 1) expect(locale === "ar" ? boxes[0].x > boxes[1].x : boxes[0].x < boxes[1].x).toBe(true);
+      for (const image of await cards.locator("img").all()) {
+        const box = (await image.boundingBox())!;
+        expect(box.width / box.height).toBeCloseTo(1.65, 1);
+      }
+      await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+      await noOverflow(page);
+    });
+  }
+
 });
 
 test.describe("car rental", () => {
