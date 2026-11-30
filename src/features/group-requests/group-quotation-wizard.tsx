@@ -20,11 +20,13 @@ const contactFields = ["name", "email", "agency", "subject", "message"] as const
  * Presents the existing group quotation form in three steps. Every step stays mounted, so moving
  * between them never loses input. Validation is the page's schema, run for one step's fields at a time.
  */
-export function GroupQuotationWizard({ form, preview, onPreviewChange, onSave }: {
+export function GroupQuotationWizard({ form, preview, onPreviewChange, onSave, api = false, submissionBlocked = false }: {
   form: UseFormReturn<GroupFormValues>;
   preview: boolean;
   onPreviewChange: (preview: boolean) => void;
-  onSave: () => void;
+  onSave: () => void | Promise<Step | void>;
+  api?: boolean;
+  submissionBlocked?: boolean;
 }) {
   const { t, locale } = useLocale();
   const { register, trigger, getValues, setValue, handleSubmit, control, formState: { errors, isSubmitting } } = form;
@@ -59,7 +61,7 @@ export function GroupQuotationWizard({ form, preview, onPreviewChange, onSave }:
     if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
   };
 
-  const steps = [t("Trip Details", "تفاصيل الرحلة"), t("Group & Contact", "المجموعة والتواصل"), t("Review & Save", "المراجعة والحفظ")];
+  const steps = [t("Trip Details", "تفاصيل الرحلة"), t("Group & Contact", "المجموعة والتواصل"), api ? t("Review & Submit", "المراجعة والإرسال") : t("Review & Save", "المراجعة والحفظ")];
   const text = (key: (typeof tripFields)[number] | (typeof contactFields)[number], label: string, options: { icon?: IconName; type?: string; required?: boolean; autoComplete?: string; placeholder?: string } = {}) => (
     <FormField id={`enquiry-${key}`} label={label} required={options.required} error={errors[key]?.message}>
       <div className={options.icon ? "wizard-input wizard-input--icon" : "wizard-input"}>
@@ -69,6 +71,7 @@ export function GroupQuotationWizard({ form, preview, onPreviewChange, onSave }:
           className="input"
           type={options.type ?? "text"}
           required={options.required}
+          maxLength={api ? 255 : undefined}
           autoComplete={options.autoComplete}
           placeholder={options.placeholder}
           dir={options.type === "email" ? "ltr" : undefined}
@@ -97,18 +100,19 @@ export function GroupQuotationWizard({ form, preview, onPreviewChange, onSave }:
     </FormField>
   );
   // The existing limits: passengers 1–5000, rooms 1–1000 (rooms optional).
-  const countMax = { passengers: 5000, rooms: 1000 } as const;
+  const countMax = { passengers: api ? 10000 : 5000, rooms: api ? 10000 : 1000 };
   const count = (key: "passengers" | "rooms", label: string, required: boolean) => {
     const change = (by: number) => {
       const current = Number(getValues(key));
-      const value = Number.isInteger(current) && current > 0 ? Math.min(countMax[key], Math.max(1, current + by)) : 1;
+      const min = api && key === "rooms" ? 0 : 1;
+      const value = Number.isInteger(current) && current >= min ? Math.min(countMax[key], Math.max(min, current + by)) : min;
       setValue(key, String(value), { shouldDirty: true, shouldValidate: !!errors[key] });
     };
     return (
       <FormField id={`enquiry-${key}`} label={label} required={required} error={errors[key]?.message}>
         <div className="wizard-count">
           <button type="button" aria-label={t(`Decrease ${label}`, `تقليل ${label}`)} onClick={() => change(-1)}><Icon name="minus" /></button>
-          <input id={`enquiry-${key}`} className="input" type="number" inputMode="numeric" min={1} max={countMax[key]} step={1} required={required} placeholder={required ? undefined : t("Optional", "اختياري")} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `enquiry-${key}-error` : undefined} {...register(key)} />
+          <input id={`enquiry-${key}`} className="input" type="number" inputMode="numeric" min={api && key === "rooms" ? 0 : 1} max={countMax[key]} step={1} required={required} placeholder={required ? undefined : t("Optional", "اختياري")} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `enquiry-${key}-error` : undefined} {...register(key)} />
           <button type="button" aria-label={t(`Increase ${label}`, `زيادة ${label}`)} onClick={() => change(1)}><Icon name="plus" /></button>
         </div>
       </FormField>
@@ -156,11 +160,16 @@ export function GroupQuotationWizard({ form, preview, onPreviewChange, onSave }:
         className="wizard-card"
         onKeyDown={guardEnter}
         onChange={() => onPreviewChange(false)}
-        onSubmit={handleSubmit(async () => { await Promise.resolve(); onPreviewChange(true); }, () => onPreviewChange(false))}
+        onSubmit={event => { void handleSubmit(async () => {
+          if (api) {
+            const invalidStep = await onSave();
+            if (invalidStep !== undefined) goTo(invalidStep);
+          } else { await Promise.resolve(); onPreviewChange(true); }
+        }, () => { onPreviewChange(false); goTo(tripFields.some(field => form.getFieldState(field).invalid) ? 0 : 1); })(event); }}
       >
         <div className="wizard-notice" role="note">
           <Icon name="info" aria-hidden="true" />
-          <p><strong>{t("How it works", "كيف يعمل")}</strong>{" "}{t("Fill in your group's details and review them. Then send them to us on WhatsApp or by email, and our team will reply with a quotation. Online sending isn't available yet.", "أدخل بيانات مجموعتك وراجعها، ثم أرسلها إلينا عبر واتساب أو البريد الإلكتروني وسيرد فريقنا بعرض سعر. الإرسال عبر الإنترنت غير متاح بعد.")}</p>
+          <p><strong>{t("How it works", "كيف يعمل")}</strong>{" "}{api ? t("Fill in your group’s details, review them and submit your request to Royal Vacation. Track its status in My Group Requests.", "أدخل بيانات مجموعتك وراجعها ثم أرسل طلبك إلى رويال فاكيشن. تابع حالته في طلبات مجموعاتي.") : t("Fill in your group's details and review them. Then send them to us on WhatsApp or by email, and our team will reply with a quotation. Online sending isn't available yet.", "أدخل بيانات مجموعتك وراجعها، ثم أرسلها إلينا عبر واتساب أو البريد الإلكتروني وسيرد فريقنا بعرض سعر. الإرسال عبر الإنترنت غير متاح بعد.")}</p>
         </div>
 
         <div className="wizard-step" hidden={step !== 0}>
@@ -170,7 +179,7 @@ export function GroupQuotationWizard({ form, preview, onPreviewChange, onSave }:
             {dateField("start", t("Departure date", "تاريخ المغادرة"))}
             {dateField("end", t("End date", "تاريخ النهاية"))}
             {count("passengers", t("Passengers", "المسافرون"), true)}
-            {count("rooms", t("Rooms needed (optional)", "الغرف المطلوبة (اختياري)"), false)}
+            {count("rooms", api ? t("Rooms needed", "الغرف المطلوبة") : t("Rooms needed (optional)", "الغرف المطلوبة (اختياري)"), api)}
             <fieldset className="wizard-span wizard-services">
               <legend>{t("Requested services", "الخدمات المطلوبة")}</legend>
               <div>
@@ -182,6 +191,7 @@ export function GroupQuotationWizard({ form, preview, onPreviewChange, onSave }:
                   </label>
                 ))}
               </div>
+              {errors.service && <p className="field-error" role="alert">{errors.service.message}</p>}
             </fieldset>
           </div>
         </div>
@@ -195,7 +205,7 @@ export function GroupQuotationWizard({ form, preview, onPreviewChange, onSave }:
             {text("subject", t("Subject", "الموضوع"), { icon: "document", required: true })}
             <div className="wizard-span">
               <FormField id="enquiry-message" label={t("Message / requirements", "الرسالة / المتطلبات")} required error={errors.message?.message}>
-                <textarea id="enquiry-message" className="input" rows={4} required maxLength={2000} aria-invalid={!!errors.message} aria-describedby={errors.message ? "enquiry-message-error" : undefined} {...register("message")} />
+                <textarea id="enquiry-message" className="input" rows={4} required maxLength={api ? 10000 : 2000} aria-invalid={!!errors.message} aria-describedby={errors.message ? "enquiry-message-error" : undefined} {...register("message")} />
               </FormField>
             </div>
           </div>
@@ -232,10 +242,10 @@ export function GroupQuotationWizard({ form, preview, onPreviewChange, onSave }:
         <div className="wizard-actions">
           {step > 0 && <button type="button" className="button button--outline" onClick={() => goTo((step - 1) as Step)}><Icon name="back" />{t("Back", "رجوع")}</button>}
           {step < 2 && <button type="button" className="button button--primary" onClick={() => void next()}>{t("Next step", "الخطوة التالية")}<Icon name="arrowRight" /></button>}
-          {step === 2 && <button type="submit" className="button button--primary" disabled={isSubmitting}>{isSubmitting ? t("Preparing…", "جارٍ التجهيز…") : t("Review request", "مراجعة الطلب")}</button>}
+          {step === 2 && <button type="submit" className="button button--primary" disabled={isSubmitting || submissionBlocked}>{isSubmitting ? (api ? t("Submitting…", "جارٍ الإرسال…") : t("Preparing…", "جارٍ التجهيز…")) : (api ? t("Submit request", "إرسال الطلب") : t("Review request", "مراجعة الطلب"))}</button>}
         </div>
 
-        {preview && step === 2 && (
+        {!api && preview && step === 2 && (
           <section className="wizard-preview" role="status">
             <h2>{t("Request ready — not sent yet", "الطلب جاهز — لم يُرسل بعد")}</h2>
             <p>{t("Delivery is unavailable until an approved contact service is connected. No response time or price is promised.", "الإرسال غير متاح حتى ربط خدمة تواصل معتمدة. لا يوجد وعد بمدة رد أو سعر.")}</p>

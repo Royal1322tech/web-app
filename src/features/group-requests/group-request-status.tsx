@@ -20,7 +20,7 @@ export function GroupRequestSaving() {
   );
 }
 
-export function GroupRequestSaved({ reference }: { reference: string }) {
+export function GroupRequestSaved({ reference, id }: { reference: string; id?: string }) {
   const { t } = useLocale();
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -34,15 +34,15 @@ export function GroupRequestSaved({ reference }: { reference: string }) {
     }
   };
   const next: { icon: IconName; title: string; body: string }[] = [
-    { icon: "check", title: t("Saved in this browser", "محفوظ في هذا المتصفح"), body: t("It stays in this browser session until the page is reloaded.", "يبقى في جلسة المتصفح هذه حتى إعادة تحميل الصفحة.") },
+    { icon: "check", title: id ? t("Submitted to Royal Vacation", "تم الإرسال إلى رويال فاكيشن") : t("Saved in this browser", "محفوظ في هذا المتصفح"), body: id ? t("Your request has been received.", "تم استلام طلبك.") : t("It stays in this browser session until the page is reloaded.", "يبقى في جلسة المتصفح هذه حتى إعادة تحميل الصفحة.") },
     { icon: "document", title: t("Track it here", "تابعه من هنا"), body: t("Open it any time from My Group Requests.", "افتحه في أي وقت من طلبات مجموعاتي.") },
-    { icon: "mail", title: t("Need a real quotation?", "تحتاج عرض سعر فعليًا؟"), body: t("This request was not sent. Use Contact Us to reach Royal Vacation.", "لم يُرسل هذا الطلب. استخدم صفحة تواصل معنا للوصول إلى رويال فاكيشن.") },
+    { icon: "mail", title: id ? t("Request review", "مراجعة الطلب") : t("Need a real quotation?", "تحتاج عرض سعر فعليًا؟"), body: id ? t("Our team will review your travel requirements.", "سيراجع فريقنا متطلبات سفرك.") : t("This request was not sent. Use Contact Us to reach Royal Vacation.", "لم يُرسل هذا الطلب. استخدم صفحة تواصل معنا للوصول إلى رويال فاكيشن.") },
   ];
   return (
     <section className="group-result" data-result="saved">
       <span className="group-result__icon" aria-hidden="true"><Icon name="check" /></span>
-      <h2 ref={heading} tabIndex={-1}>{t("Your group request is saved", "تم حفظ طلب المجموعة")}</h2>
-      <p>{t("It's saved in this browser and wasn't sent to Royal Vacation.", "حُفظ في هذا المتصفح ولم يُرسل إلى رويال فاكيشن.")}</p>
+      <h2 ref={heading} tabIndex={-1}>{id ? t("Your group request is submitted", "تم إرسال طلب المجموعة") : t("Your group request is saved", "تم حفظ طلب المجموعة")}</h2>
+      <p>{id ? t("Track your request in My Group Requests.", "تابع طلبك في طلبات مجموعاتي.") : t("It's saved in this browser and wasn't sent to Royal Vacation.", "حُفظ في هذا المتصفح ولم يُرسل إلى رويال فاكيشن.")}</p>
       <div className="group-result__reference">
         <span className="group-result__reference-icon" aria-hidden="true"><Icon name="document" /></span>
         <div>
@@ -63,7 +63,7 @@ export function GroupRequestSaved({ reference }: { reference: string }) {
       </ul>
       <p className="group-result__note">{t("This is a request reference, not a hotel booking reference.", "هذا مرجع طلب وليس مرجع حجز فندق.")}</p>
       <div className="group-result__actions">
-        <Link className="button button--outline" to="/">{t("Back to Home", "العودة إلى الرئيسية")}</Link>
+        <Link className="button button--outline" to={id ? `/group-requests/${encodeURIComponent(id)}` : "/"}>{id ? t("View request details", "عرض تفاصيل الطلب") : t("Back to Home", "العودة إلى الرئيسية")}</Link>
         <Link className="button button--primary" to="/group-requests">{t("View My Requests", "عرض طلباتي")}<Icon name="arrowRight" /></Link>
       </div>
     </section>

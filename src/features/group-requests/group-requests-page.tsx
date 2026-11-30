@@ -1,3 +1,5 @@
+import { apiAuthEnabled } from "@/features/auth/auth-config";
+import { MyApiGroupRequestsPage, ApiGroupRequestDetailPage } from "./group-requests-api-pages";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { SystemState } from "@/components/ui/system-state";
@@ -12,6 +14,9 @@ import "./group-requests.css";
 const PAGE_SIZE = 5;
 
 export function MyGroupRequestsPage() {
+  return apiAuthEnabled ? <MyApiGroupRequestsPage /> : <DemoGroupRequestsPage />;
+}
+function DemoGroupRequestsPage() {
   const { t, locale } = useLocale();
   const { groupRequests } = useDemo();
   const [page, setPage] = useState(1);
@@ -71,6 +76,9 @@ export function MyGroupRequestsPage() {
 }
 
 export function GroupRequestDetailPage() {
+  return apiAuthEnabled ? <ApiGroupRequestDetailPage /> : <DemoGroupRequestDetailPage />;
+}
+function DemoGroupRequestDetailPage() {
   const { reference } = useParams();
   const { t, locale } = useLocale();
   const { groupRequests } = useDemo();

@@ -3,10 +3,13 @@
 .picker legend { padding-inline: 6px; color: var(--navy); font-weight: 800; }
 .help, .muted { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .modes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.mode { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: var(--navy); font-weight: 600; cursor: pointer; }
-.mode:has(input:checked) { border-color: var(--primary); background: #eef3fa; color: var(--primary); }
-.mode:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent); outline-offset: 2px; }
-.mode input, .result input { accent-color: var(--primary); }
+.picker .mode { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: var(--navy); font-weight: 600; cursor: pointer; }
+.picker .mode:has(input:checked) { border-color: var(--primary); background: #eef3fa; color: var(--primary); }
+.picker .mode:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent); outline-offset: 2px; }
+.picker .mode:hover { border-color: var(--gold); }
+.picker .mode input[type="radio"] { flex: 0 0 18px; width: 18px; height: 18px; min-height: 18px; margin: 0; padding: 0; accent-color: var(--primary); }
+.picker .mode span { min-width: 0; overflow-wrap: anywhere; }
+.result input { accent-color: var(--primary); }
 .existing { display: grid; gap: var(--space-2); }
 .field { display: grid; gap: 6px; min-width: 0; color: var(--navy); font-size: 14px; font-weight: 700; }
 .field input { min-height: 44px; }

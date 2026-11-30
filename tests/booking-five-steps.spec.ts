@@ -238,3 +238,32 @@ test.describe("Points in the account navigation", () => {
     });
   }
 });
+
+for (const locale of ["en", "ar"] as const) test(`${locale}: customer type radios align beside labels and retain keyboard selection`, async ({ page }, testInfo) => {
+  const { calls } = await mock(page, { locale });
+  await page.goto(roomsUrl);
+  await button(page, "Select room", "اختيار الغرفة").click();
+  await toGuests(page);
+  const picker = page.locator("[data-customer-picker]");
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const label of await picker.locator('[role="radiogroup"] label').all()) {
+      const radio = label.locator("input"); const text = label.locator("span");
+      const r = (await radio.boundingBox())!; const s = (await text.boundingBox())!;
+      expect(Math.abs(r.y + r.height / 2 - s.y - s.height / 2)).toBeLessThanOrEqual(2);
+      expect(locale === "en" ? r.x + r.width <= s.x : s.x + s.width <= r.x).toBe(true);
+      expect(r.width).toBe(18); expect(r.height).toBe(18);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await picker.screenshot({ path: testInfo.outputPath(`customer-${locale}-${width}.png`) });
+  }
+  const newCustomer = picker.getByRole("radio", { name: locale === "en" ? "New customer" : "عميل جديد", exact: true });
+  await newCustomer.focus(); await newCustomer.press("Space");
+  await expect(newCustomer).toBeChecked();
+  await expect(picker.getByLabel(locale === "en" ? /First name/ : /الاسم الأول/)).toBeVisible();
+  const existing = picker.getByRole("radio", { name: locale === "en" ? "Existing customer" : "عميل حالي", exact: true });
+  await existing.focus(); await existing.press("Space");
+  await expect(existing).toBeChecked();
+  await expect(picker.getByRole("radio", { name: "Nour Adel" })).toBeVisible();
+  expect(calls.draft).toHaveLength(0);
+});

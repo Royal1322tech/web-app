@@ -131,3 +131,18 @@
 @media (prefers-reduced-motion: reduce) {
   .group-saving, .group-result, .group-saving__ring svg, .group-saving__dots i { animation: none; }
 }
+
+/* API-supported request facts use the existing table/cards and badge palette. */
+.group-status[data-status="in_review"], .group-status[data-status="new"] { background: var(--warning-bg); color: var(--warning); }
+.group-status[data-status="accepted"], .group-status[data-status="completed"] { background: var(--success-bg); color: var(--success); }
+.group-status[data-status="rejected"] { background: var(--error-bg); color: var(--error); }
+@media (min-width: 760px) {
+  .workspace .group-table--api { overflow-x: auto; }
+  .workspace .group-table--api table { min-width: 760px; }
+}
+@media (max-width: 479px) {
+  .group-detail dl { grid-template-columns: minmax(0, 1fr); }
+}
+
+.group-list__fact { display: block; margin-block-start: 3px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.workspace .group-table--api .button { white-space: nowrap; }

@@ -1,3 +1,5 @@
+import { apiAuthEnabled } from "@/features/auth/auth-config";
+import { GroupQuotationApiPage } from "@/features/group-requests/group-quotation-api-page";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { flagEmoji } from "@/lib/flag-emoji";
 import { ChauffeurEnquiryPage, chauffeurSubjects } from "@/features/car-rental/chauffeur-enquiry";
@@ -32,7 +34,7 @@ export function EnquiryPage({ group = false }: { group?: boolean }) {
   const demoSessionActive = useAppSessionActive();
   const [params] = useSearchParams();
   if (!group && chauffeurSubjects.includes(params.get("subject") ?? "")) return <ChauffeurEnquiryPage />;
-  if (group) return <GroupEnquiryPage />;
+  if (group) return apiAuthEnabled ? <GroupQuotationApiPage /> : <GroupEnquiryPage />;
   return <GeneralEnquiryPage group={false} publicVisitor={!demoSessionActive} />;
 }
 /* Group quotation sits behind the session gate, so the demo store is always available here. */
