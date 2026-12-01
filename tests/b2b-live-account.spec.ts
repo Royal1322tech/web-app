@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { bookingAcceptsTickets } from "../src/features/support/b2b-support";
 
 /*
  * Customers, bookings, finance and loyalty pages in the API build (port 4176) against MOCKED
@@ -251,6 +252,108 @@ test.describe("support tickets (mocked API)", () => {
   const confirmed = { ...booking(8, "confirmed"), confirmation_state: "confirmed", confirmed_at: "2030-12-01T10:00:00.000000Z" };
   const ticket = (status = "open") => ({ id: TICKET, ticket_no: "TKT-TEST000000000001", booking_id: confirmed.booking_id, company_id: COMPANY, created_by: 7, category: "room_issue", subject: "AC not working", status, created_at: "2030-12-02T10:00:00Z", updated_at: "2030-12-02T11:00:00Z" });
   const messages = (page = 1, last = 1) => paginator([{ id: `m${page}`, actor_type: page === 1 ? "employee" : "support", body: page === 1 ? "Please assist.\nRoom 204." : "<b>We are on it</b>", created_at: "2030-12-02T10:00:00Z" }], page, last);
+
+  test("support eligibility follows confirmed presentation and preserves other supported statuses", () => {
+    for (const value of [
+      { status: "confirmed", confirmation_state: null, confirmed_at: null },
+      { status: "confirmed", confirmation_state: "processing", confirmed_at: null },
+      { status: "Confirmed", confirmation_state: null, confirmed_at: null },
+      { status: " confirmed ", confirmation_state: null, confirmed_at: null },
+      { status: "pending_supplier", confirmation_state: "confirmed", confirmed_at: null },
+      { status: "draft", confirmation_state: " Confirmed ", confirmed_at: null },
+    ]) expect(bookingAcceptsTickets(value)).toBe(true);
+    for (const status of ["completed", "cancelled"]) {
+      expect(bookingAcceptsTickets({ status, confirmed_at: confirmed.confirmed_at })).toBe(true);
+      expect(bookingAcceptsTickets({ status, confirmed_at: null })).toBe(false);
+    }
+    for (const status of ["draft", "pending", "pending_supplier", "failed", "future_status"]) {
+      for (const confirmation_state of [null, "processing", "prepared", "finish_unknown"]) {
+        expect(bookingAcceptsTickets({ status, confirmation_state, confirmed_at: null })).toBe(false);
+      }
+    }
+  });
+
+  for (const locale of ["en", "ar"] as const) for (const scenario of [
+    { status: "confirmed", confirmation_state: "processing", en: "Confirmed", ar: "مؤكد" },
+    { status: "Confirmed", confirmation_state: null, en: "Confirmed", ar: "Confirmed" },
+    { status: "pending_supplier", confirmation_state: "confirmed", en: "Waiting for supplier", ar: "بانتظار المورد" },
+  ]) test(`${locale}: ${scenario.status}/${scenario.confirmation_state} opens the existing issue form despite support API failures`, async ({ page }) => {
+    const record = { ...confirmed, status: scenario.status, confirmation_state: scenario.confirmation_state, confirmed_at: null };
+    let categoriesFail = true;
+    const calls = await signedIn(page, (_request, url) => {
+      if (url.pathname === `/api/v1/b2b/bookings/${record.booking_id}`) return { json: { data: { ...record, guests: [] } } };
+      if (url.pathname === `/api/v1/b2b/bookings/${record.booking_id}/tickets`) return { status: 503, json: {} };
+      if (url.pathname === "/api/v1/b2b/tickets/categories") return categoriesFail ? { status: 500, json: {} } : { json: ["room_issue"] };
+      return undefined;
+    }, locale);
+    await page.goto(`${APP}/bookings/${record.booking_id}`);
+    const detail = page.locator("[data-live-booking]");
+    await expect(detail.locator("[data-booking-status]")).toHaveText(scenario[locale]);
+    const actions = detail.locator('[data-unsupported="modify-cancel"] > div').first();
+    const report = actions.getByRole("link", { name: locale === "ar" ? "الإبلاغ عن مشكلة" : "Report an issue", exact: true });
+    await expect(report).toHaveAttribute("href", `/bookings/${record.booking_id}/tickets/new`);
+    await expect(actions.getByRole("button", { name: locale === "ar" ? "تعديل الحجز" : "Modify booking", exact: true })).toBeVisible();
+    await expect(actions.getByRole("link", { name: locale === "ar" ? "إلغاء الحجز" : "Cancel booking", exact: true })).toBeVisible();
+    await expect(page.locator("[data-booking-tickets] [data-support-state=unavailable]")).toBeVisible();
+    for (const width of [1440, 820, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await expect(report).toBeVisible();
+      expect(await overflow(page)).toBeLessThanOrEqual(1);
+    }
+    await report.click();
+    await expect(page).toHaveURL(`${APP}/bookings/${record.booking_id}/tickets/new`);
+    const form = page.locator(".ticket-layout [data-ticket-form]");
+    await expect(form).toBeVisible();
+    await expect(page.locator(".ticket-booking")).toContainText(record.booking_no);
+    await expect(form).toContainText(record.booking_no);
+    const subject = form.getByLabel(locale === "ar" ? "الموضوع" : "Subject", { exact: false });
+    const description = form.getByLabel(locale === "ar" ? "الوصف" : "Description", { exact: false });
+    const category = form.getByLabel(locale === "ar" ? "فئة المشكلة" : "Issue category", { exact: false });
+    await expect(subject).toHaveAttribute("maxlength", "150");
+    await expect(description).toHaveAttribute("maxlength", "5000");
+    await subject.fill("Room enquiry"); await description.fill("Please review the room details.");
+    await expect(form.locator("[data-categories-failure=unavailable]")).toBeVisible();
+    await expect(category).toBeDisabled();
+    await expect(form.locator('button[type="submit"]')).toBeDisabled();
+    categoriesFail = false;
+    await form.getByRole("button", { name: locale === "ar" ? "إعادة المحاولة" : "Retry", exact: true }).click();
+    await expect(category).toBeEnabled();
+    await expect(subject).toHaveValue("Room enquiry");
+    await expect(description).toHaveValue("Please review the room details.");
+    for (const width of [1440, 820, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      expect(await overflow(page)).toBeLessThanOrEqual(1);
+    }
+    await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+    expect(calls.filter(call => call.startsWith("POST"))).toEqual([]);
+  });
+
+  for (const status of [403, 409, 422, 500]) test(`mismatched confirmation: backend ${status} is respected and keeps the existing form`, async ({ page }) => {
+    const record = { ...confirmed, status: "pending_supplier", confirmation_state: "confirmed", confirmed_at: null };
+    const posts: Request[] = [];
+    await signedIn(page, (request, url) => {
+      if (url.pathname === `/api/v1/b2b/bookings/${record.booking_id}`) return { json: { data: { ...record, guests: [] } } };
+      if (url.pathname === "/api/v1/b2b/tickets/categories") return { json: ["room_issue"] };
+      if (url.pathname === `/api/v1/b2b/bookings/${record.booking_id}/tickets` && request.method() === "POST") {
+        posts.push(request); return { status, json: status === 422 ? { errors: { category: ["Not accepted"] } } : {} };
+      }
+      return undefined;
+    });
+    await page.goto(`${APP}/bookings/${record.booking_id}/tickets/new`);
+    const form = page.locator("[data-ticket-form]");
+    await form.getByLabel("Issue category").selectOption("room_issue");
+    await form.getByLabel("Subject", { exact: false }).fill("Room enquiry");
+    await form.getByLabel("Description", { exact: false }).fill("Please review the room details.");
+    await form.getByRole("button", { name: "Create ticket" }).click();
+    if (status === 422) await expect(form.getByText("Choose one of the listed categories.", { exact: true })).toBeVisible();
+    else await expect(form.locator("[data-ticket-failure]")).toBeVisible();
+    await expect(form).toBeVisible();
+    await expect(form.getByLabel("Subject", { exact: false })).toHaveValue("Room enquiry");
+    await expect(page).toHaveURL(`${APP}/bookings/${record.booking_id}/tickets/new`);
+    expect(posts).toHaveLength(1);
+    expect(posts[0].postDataJSON()).toEqual({ category: "room_issue", subject: "Room enquiry", description: "Please review the room details." });
+    expect(posts[0].headers()["idempotency-key"]).toMatch(/^ticket_[a-f0-9]{32}$/);
+  });
 
   test("list, create with categories from the API and an Idempotency-Key, then one ticket opened", async ({ page }) => {
     const posts: Request[] = [];

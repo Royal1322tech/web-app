@@ -20,9 +20,10 @@ export const ticketStatuses = ["open", "in_progress", "waiting_for_customer", "r
 export const SUBJECT_MAX = 150;
 export const BODY_MAX = 5000;
 export const ticketAcceptsReplies = (status: string) => status !== "resolved" && status !== "closed";
-/** Bookings that can have a ticket: confirmed by the supplier at some point. */
-export const bookingAcceptsTickets = (booking: { status: string; confirmed_at: string | null }) =>
-  !!booking.confirmed_at && ["confirmed", "completed", "cancelled"].includes(booking.status);
+/** Support UI access follows a confirmed status or supplier confirmation; the API enforces submission eligibility. */
+export const bookingAcceptsTickets = (booking: { status: string; confirmation_state?: string | null; confirmed_at: string | null }) =>
+  booking.status.trim().toLowerCase() === "confirmed" || booking.confirmation_state?.trim().toLowerCase() === "confirmed" ||
+  (!!booking.confirmed_at && ["completed", "cancelled"].includes(booking.status));
 
 const text = z.string().nullable().optional().catch(null).transform((value) => (value?.trim() ? value : null));
 const ticketSchema = z.object({

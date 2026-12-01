@@ -118,7 +118,7 @@ export function LiveTicketsPage() {
 }
 
 /** Tickets for one booking, on its details page (API builds). */
-export function BookingTicketsSection({ booking }: { booking: Pick<LiveBooking, "booking_id" | "status" | "confirmed_at"> }) {
+export function BookingTicketsSection({ booking }: { booking: Pick<LiveBooking, "booking_id" | "status" | "confirmation_state" | "confirmed_at"> }) {
   const { t } = useLocale();
   const [page, setPage] = useState(1);
   const { state, retry } = useB2BResource<Page<Ticket>, SupportFailure>(`booking-tickets:${booking.booking_id}:${page}`, (token, signal) => listBookingTickets(booking.booking_id, page, { token, signal }), classifySupportError);

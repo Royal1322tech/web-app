@@ -218,18 +218,18 @@ export function LiveBookingDetailPage() {
                     <div><dt>{t("Special requests", "الطلبات الخاصة")}</dt><dd>{t("Not provided", "غير متوفرة")}</dd></div>
                   </dl>
                   {booking.status === "draft" && !booking.confirmation_state && <p className={styles.muted}>{t("This is a booking draft: it isn't a confirmed reservation, and no payment has been taken.", "هذه مسودة حجز: ليست حجزًا مؤكدًا، ولم يتم أي دفع.")}</p>}
-                  {/* Voucher, invoice and support follow a confirmed booking, as in the original design. */}
-                  {(confirmed || bookingAcceptsTickets(booking)) && (
+                  {/* Document availability is unchanged; support access uses its own shared eligibility check. */}
+                  {confirmed && (
                     <div className={live.actions}>
                       {confirmed && <Link className="button button--primary" to={`${path}/voucher`}>{t("View voucher", "عرض القسيمة")}</Link>}
                       {confirmed && <Link className="button button--outline" to={`${path}/invoice`}>{t("View invoice", "عرض الفاتورة")}</Link>}
-                      {bookingAcceptsTickets(booking) && <Link className="button button--outline" to={`${path}/tickets/new`}>{t("Report an issue", "الإبلاغ عن مشكلة")}</Link>}
                     </div>
                   )}
                   <div className={live.unsupported} data-unsupported="modify-cancel">
                     <div className={live.actions}>
                       <button ref={modifyTrigger} type="button" className="button button--outline" onClick={() => modifyDialog.current?.showModal()}>{t("Modify booking", "تعديل الحجز")}</button>
                       <Link className="button button--outline" to="/contact">{t("Cancel booking", "إلغاء الحجز")}</Link>
+                      {bookingAcceptsTickets(booking) && <Link className="button button--outline" to={`${path}/tickets/new`}>{t("Report an issue", "الإبلاغ عن مشكلة")}</Link>}
                     </div>
                     <ModifyBookingDialog booking={booking} dialogRef={modifyDialog} triggerRef={modifyTrigger} />
                     <p>{t("Cancellations can't be made online yet; this opens a message to Royal Vacation instead.", "لا يمكن إجراء الإلغاء عبر الإنترنت بعد؛ يفتح هذا الزر رسالة إلى رويال فاكيشن بدلًا من ذلك.")}</p>
