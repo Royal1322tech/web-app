@@ -524,7 +524,7 @@ function PriceBlock({ price, provisional = false, emphasis = false }: { price: R
   }
   return (
     <div className={styles.price} data-price="confirmed" data-emphasis={emphasis || undefined}>
-      <small>{provisional ? t("Customer price (provisional)", "سعر العميل (مبدئي)") : t("Customer price", "سعر العميل")}</small>
+      <small>{provisional ? t("Customer Price", "سعر العميل") : t("Customer price", "سعر العميل")}</small>
       <strong><Money amount={confirmed.amount} currency={confirmed.currency} /></strong>
       {confirmed.propertyTaxes.length > 0 && (
         <small className={styles.propertyTaxes} data-property-taxes>

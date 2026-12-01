@@ -111,6 +111,8 @@ test.describe("from search results to rooms", () => {
     await page.goto(roomsUrl());
     const cell = page.locator("[data-rate-index='0'] [data-price=confirmed]");
     await expect(cell).toContainText("USD 118.55");
+    await expect(cell.locator("small").first()).toHaveText("Customer Price");
+    await expect(page.getByText("Prices are provisional until the price check.", { exact: true })).toBeVisible();
     await expect(cell.locator("[data-property-taxes]")).toHaveText("Plus taxes paid at the property: AED 23.00");
     await expect(cell.locator("[data-agency-price]")).toHaveCount(0);
     await expect(cell).not.toContainText("USD 111.00");
@@ -415,6 +417,8 @@ test.describe("rooms → price check → review (mocked API)", () => {
     expect(api.calls.rooms[0].postDataJSON().language).toBe("ar");
     expect(api.calls.rooms[0].headers()["x-locale"]).toBe("ar");
     await expect(page.locator("[data-rate-index='0'] [data-price=confirmed]")).toContainText("USD 108.15");
+    await expect(page.locator("[data-rate-index='0'] [data-price=confirmed] small").first()).toHaveText("سعر العميل");
+    await expect(page.getByText("الأسعار مبدئية حتى التحقق من السعر.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "اختيار الغرفة" }).click();
     await expect(page.getByRole("heading", { name: "تغيّر السعر" })).toBeVisible();
     await expect(page.getByText("هذا تحقق من السعر وليس حجزًا", { exact: false })).toBeVisible();
@@ -428,6 +432,8 @@ test.describe("rooms → price check → review (mocked API)", () => {
         await mockFlow(page, { ...ok, rooms: () => roomsReply(rooms), prebook: () => prebookReply({ price_changed: true, price: price("121.40") }) }, locale);
         await page.goto(roomsUrl());
         await expect(state(page)).toHaveAttribute("data-rooms-state", "rates");
+        await expect(page.locator("[data-rate-index='0'] [data-price=confirmed] small").first()).toHaveText(locale === "ar" ? "سعر العميل" : "Customer Price");
+        await expect(page.getByText(locale === "ar" ? "الأسعار مبدئية حتى التحقق من السعر." : "Prices are provisional until the price check.", { exact: true })).toBeVisible();
         const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(await overflow()).toBeLessThanOrEqual(1);
         for (const button of await page.locator("[data-rate-index] button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
