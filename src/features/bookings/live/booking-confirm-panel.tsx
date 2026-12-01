@@ -44,7 +44,7 @@ const viewIcon: Record<ConfirmationView, IconName> = {
 const failureText: Record<ConfirmFailure, Text> = {
   signed_out: ["Your session has ended. Sign in again.", "انتهت جلستك. سجّل الدخول مرة أخرى."],
   disabled: ["Booking confirmation isn't available for your account or on this environment yet.", "تأكيد الحجز غير متاح لحسابك أو في هذه البيئة حاليًا."],
-  insufficient_funds: ["Your wallet doesn't have enough available balance for the agency purchase price. Nothing was charged.", "لا يوجد رصيد متاح كافٍ في محفظتك لسعر شراء الوكالة. لم يتم أي خصم."],
+  insufficient_funds: ["Your wallet doesn't have enough available balance for this debit. Nothing was charged.", "لا يوجد رصيد متاح كافٍ في محفظتك لهذا الخصم. لم يتم أي خصم."],
   conflict: ["This booking is already being confirmed, or this draft can no longer be confirmed. Its current status is shown below.", "هذا الحجز قيد التأكيد بالفعل، أو لم يعد من الممكن تأكيد هذه المسودة. حالته الحالية معروضة أدناه."],
   expired: ["The price check for this draft has expired. Refresh the rates and create a new draft.", "انتهت صلاحية التحقق من سعر هذه المسودة. حدّث الأسعار وأنشئ مسودة جديدة."],
   not_found: ["This booking wasn't found in your company.", "لم يُعثر على هذا الحجز في شركتك."],
@@ -55,7 +55,7 @@ const failureText: Record<ConfirmFailure, Text> = {
 };
 
 /**
- * Confirms a booking draft (API builds). The agency purchase price is shown and must be accepted
+ * Confirms a booking draft (API builds). The exact wallet debit is shown and must be accepted
  * explicitly; one confirmation request runs at a time. A response is shown as confirmed only when
  * the backend says confirmed. An unknown outcome is never retried automatically: the status is read
  * instead, and "Check with supplier" reconciles the same attempt on request.
@@ -162,7 +162,7 @@ export function BookingConfirmPanel({ bookingId, agencyPurchasePrice, customerTo
       {view === "draft" && (
         <>
           <dl className={styles.prices}>
-            {money(agencyPurchasePrice) && <div data-price="agency"><dt>{t("Agency purchase price (charged to your wallet)", "سعر شراء الوكالة (يُخصم من محفظتك)")}</dt><dd><bdi dir="ltr">{money(agencyPurchasePrice)}</bdi></dd></div>}
+            {money(agencyPurchasePrice) && <div data-price="wallet-debit"><dt>{t("Wallet debit on confirmation", "الخصم من المحفظة عند التأكيد")}</dt><dd><bdi dir="ltr">{money(agencyPurchasePrice)}</bdi></dd></div>}
             {money(customerTotal) && <div data-price="customer"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd><bdi dir="ltr">{money(customerTotal)}</bdi></dd></div>}
           </dl>
           {!usd && <p className={styles.note} data-confirm-blocked="currency">{t("Confirmation is available for USD bookings only.", "التأكيد متاح لحجوزات الدولار الأمريكي فقط.")}</p>}
@@ -176,7 +176,7 @@ export function BookingConfirmPanel({ bookingId, agencyPurchasePrice, customerTo
           {canConfirm && (
             <label className={styles.accept}>
               <input type="checkbox" checked={accepted} disabled={!!busy} onChange={(event) => setAccepted(event.target.checked)} />
-              <span>{t(`I accept the agency purchase price of USD ${agencyPurchasePrice}. It will be charged to the company wallet.`, `أوافق على سعر شراء الوكالة البالغ ${agencyPurchasePrice} دولار أمريكي، وسيُخصم من محفظة الشركة.`)}</span>
+              <span>{t(`I authorize a wallet debit of USD ${agencyPurchasePrice} when I confirm this booking.`, `أوافق على خصم ${agencyPurchasePrice} دولار أمريكي من محفظة الشركة عند تأكيد هذا الحجز.`)}</span>
             </label>
           )}
         </>

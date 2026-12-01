@@ -401,7 +401,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
                 <span>
                   <strong>{t(method.label.en, method.label.ar)}{supported && <> · {t("Company wallet", "محفظة الشركة")}</>}</strong>
                   <small>{supported
-                    ? t("The agency purchase price is charged to your company wallet only when you confirm the booking.", "يُخصم سعر شراء الوكالة من محفظة شركتك عند تأكيد الحجز فقط.")
+                    ? t("Your company wallet is debited only when you confirm the booking.", "يُخصم المبلغ من محفظة شركتك عند تأكيد الحجز فقط.")
                     : t(method.description.en, method.description.ar)}</small>
                   {!supported && <em className={styles.paymentSoon}>{t("Not available yet", "غير متاحة بعد")}</em>}
                 </span>
@@ -412,13 +412,12 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
         </fieldset>
         <p className={styles.note} data-payment-unavailable>{t("InstaPay, Fawry and card payments aren't connected for online bookings yet. Agency Credit is the only method that can be used.", "إنستا باي وفوري والدفع بالبطاقة غير مربوطة بالحجز عبر الإنترنت بعد. رصيد الوكالة هو الطريقة الوحيدة المتاحة.")}</p>
         <dl className={styles.paymentPrices}>
-          {prices.agency && <div data-price="agency-preview"><dt>{t("Agency purchase price", "سعر شراء الوكالة")}</dt><dd>{money(prices.agency)}</dd></div>}
           <div data-price="customer-preview"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd>{money(prices.customer)}</dd></div>
         </dl>
         {prices.currency !== "USD" && <p className={styles.note} data-confirm-blocked="currency">{t("Confirmation is available for USD bookings only.", "التأكيد متاح لحجوزات الدولار الأمريكي فقط.")}</p>}
         <ol className={styles.paymentSteps}>
           <li>{t("Create the booking draft: nothing is charged and nothing is reserved.", "أنشئ مسودة الحجز: لا يتم أي خصم ولا يُحجز أي شيء.")}</li>
-          <li>{t("Accept the agency purchase price and confirm. Your wallet is charged only then.", "وافق على سعر شراء الوكالة وأكّد. لا تُخصم محفظتك إلا عندها.")}</li>
+          <li>{t("Authorize the wallet debit and confirm. Your wallet is charged only then.", "وافق على الخصم من المحفظة وأكّد. لا تُخصم محفظتك إلا عندها.")}</li>
         </ol>
         {failureNote}
         <div className={styles.stepActions}>

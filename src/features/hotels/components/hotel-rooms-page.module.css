@@ -65,10 +65,6 @@
 .price strong { font-size: var(--font-size-lg); font-weight: var(--weight-heavy); }
 .price[data-emphasis] strong { font-size: 24px; }
 .priceMissing { color: var(--rv-navy); font-size: var(--font-size-md) !important; font-weight: var(--weight-bold) !important; }
-/* The agency (purchase) price sits under the customer price in its own quiet band. */
-.agencyPrice { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-block-start: 4px; padding: 3px 8px; border-radius: 8px; background: #f1f5fb; }
-.agencyPrice small { color: #4f5d6b; font-size: var(--font-size-xs); font-weight: var(--weight-semibold); }
-.agencyPrice b { color: var(--navy); font-size: var(--font-size-sm); font-weight: var(--weight-bold); }
 .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Panels */

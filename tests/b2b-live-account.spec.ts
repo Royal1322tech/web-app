@@ -165,6 +165,19 @@ test.describe("finance and loyalty (mocked API)", () => {
     await expect(page.locator("[data-live-transactions] [data-finance-entries] li")).toHaveCount(1);
   });
 
+  test("wallet debit activity keeps the actual signed amount rather than a customer selling price", async ({ page }) => {
+    await signedIn(page, (_request, url) => {
+      if (url.pathname === "/api/v1/b2b/finance") return { json: { ...finance, entries: [{ ...finance.entries[0], id: "debit-1", type: "wallet_debit", amount_cents: -10300, reference: "WALLET-DEBIT-TEST", reason: "Booking debit" }] } };
+      return undefined;
+    });
+    for (const [path, marker] of [["/wallet", "[data-live-wallet]"], ["/transactions", "[data-live-transactions]"]] as const) {
+      await page.goto(`${APP}${path}`);
+      const entry = page.locator(`${marker} [data-finance-entries] li`).filter({ hasText: "WALLET-DEBIT-TEST" });
+      await expect(entry).toContainText("-$103.00");
+      await expect(entry).not.toContainText("$118.55");
+    }
+  });
+
   test("an employee without payments.view sees a clear message, not figures", async ({ page }) => {
     await signedIn(page, (_request, url) => {
       if (url.pathname === "/api/v1/b2b/finance") return { status: 403, json: { message: "You do not have permission." } };

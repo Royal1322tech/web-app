@@ -12,7 +12,7 @@ const profile = { message: "ok", data: { user: { id: 7, name: "Laila Hassan", em
 const paginator = (data: unknown[]) => ({ current_page: 1, data, last_page: 1, per_page: 20, total: data.length });
 const booking = (n: number, status: string, extra: Record<string, unknown> = {}) => ({ booking_id: `b0000000-0000-4000-8000-00000000000${n}`, booking_no: `HTL-TEST000000000${n}`, order_no: `ORD-TEST000000000${n}`, service_type: "hotel", status, currency: "USD", customer_total: "118.55", check_in: "2030-12-06", check_out: "2030-12-09", rooms_count: 1, customer: { id: "c1", first_name: "Hana", last_name: "Adel" }, created_at: "2030-11-20T10:00:00+00:00", confirmed_at: status === "confirmed" ? "2030-11-20T10:05:00+00:00" : null, ...extra });
 const guests = [{ first_name: "Hana", last_name: "Adel", guest_type: "adult", is_lead: true, room_index: 0, age: null, nationality_code: "EG" }, { first_name: "Omar", last_name: "Adel", guest_type: "child", is_lead: false, room_index: 0, age: 7, nationality_code: null }];
-const CONFIRMED = booking(2, "confirmed");
+const CONFIRMED = booking(2, "confirmed", { agency_purchase_price: "103.00" });
 const DRAFT = booking(1, "draft");
 
 async function signedIn(page: Page, locale: "en" | "ar" = "en") {
@@ -118,6 +118,8 @@ test.describe("live booking pages in the original layout (mocked API)", () => {
         await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
         await expect(page.locator("[data-live-booking], [data-live-bookings], [data-live-document]").first()).toBeVisible();
         await page.waitForLoadState("networkidle");
+        await expect(page.locator("body")).not.toContainText(/agency(?: purchase)? price|agent price|سعر (?:شراء )?(?:الوكالة|الوكيل)/i);
+        await expect(page.locator("body")).not.toContainText("USD 103.00");
         for (const width of [320, 360, 375, 390, 414, 430, 768, 820, 1024, 1200, 1366, 1440, 1600, 1920]) {
           await page.setViewportSize({ width, height: 900 });
           expect(await overflow(page), `${path} ${width}px`).toBeLessThanOrEqual(0);

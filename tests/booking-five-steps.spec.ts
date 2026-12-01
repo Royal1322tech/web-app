@@ -114,7 +114,8 @@ test.describe("five booking steps (mocked API)", () => {
       await expect(page.locator(`[data-payment-method=${method}]`)).toContainText("Not available yet");
     }
     await expect(page.locator("[data-payment-unavailable]")).toBeVisible();
-    await expect(page.locator("[data-price=agency-preview]")).toContainText("USD 103.00");
+    await expect(page.locator("[data-price=agency-preview]")).toHaveCount(0);
+    await expect(page.locator("[data-booking-step=payment]")).not.toContainText("USD 103.00");
     await expect(page.locator("[data-price=customer-preview]")).toContainText("USD 108.15");
     // Moving through four steps sent nothing new.
     expect(calls.draft).toHaveLength(0);
@@ -133,7 +134,7 @@ test.describe("five booking steps (mocked API)", () => {
     expect(calls.confirm).toHaveLength(0);
 
     // 5. Result: only the backend's state. "Processing" isn't shown as confirmed.
-    await page.getByLabel(/I accept the agency purchase price of USD 103\.00/).check();
+    await page.getByLabel(/I authorize a wallet debit of USD 103\.00/).check();
     await confirm.click();
     await expect(current(page)).toContainText("Result");
     await expect(page.locator("[data-booking-step=result]")).toContainText("05 · RESULT");
@@ -167,6 +168,9 @@ test.describe("five booking steps (mocked API)", () => {
       await button(page, "Select room", "اختيار الغرفة").click();
       await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
       const check = async (name: string) => {
+        await expect(page.locator("body")).not.toContainText(/agency(?: purchase)? price|agent price|سعر (?:شراء )?(?:الوكالة|الوكيل)/i);
+        await expect(page.locator("[data-sidebar-price]")).not.toContainText("103.00");
+        await expect(page.locator("[data-booking-step]:visible")).not.toContainText("USD 103.00");
         for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1366, 1440, 1920]) {
           await page.setViewportSize({ width, height: 900 });
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

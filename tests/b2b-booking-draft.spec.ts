@@ -140,11 +140,12 @@ test.describe("booking draft (mocked API)", () => {
         { first_name: "Youssef", last_name: "Said", guest_type: "child", room_index: 1, age: 7, is_lead: false, nationality_code: "EG" },
       ],
     });
-    // The draft is followed by the confirmation step: both prices, clearly told apart; nothing charged yet.
+    // The draft is followed by the confirmation step: the customer price and exact wallet debit, clearly told apart; nothing charged yet.
     const panel = page.locator("[data-confirm-view=draft]");
-    await expect(panel.locator("[data-price=agency]")).toContainText("USD 103.00");
-    await expect(panel.locator("[data-price=agency]")).toContainText("charged to your wallet");
+    await expect(panel.locator("[data-price=wallet-debit]")).toContainText("USD 103.00");
+    await expect(panel.locator("[data-price=wallet-debit]")).toContainText("Wallet debit on confirmation");
     await expect(panel.locator("[data-price=customer]")).toContainText("USD 108.15");
+    await expect(panel).not.toContainText(/agency(?: purchase)? price|agent price/i);
     await expect(panel.getByRole("button", { name: "Confirm booking" })).toBeDisabled();
     expect(isIdempotencyKey(request.headers()["idempotency-key"])).toBe(true);
     expect(request.headers()["authorization"]).toBe(`Bearer ${TOKEN}`);
@@ -343,7 +344,7 @@ test.describe("booking confirmation (mocked API)", () => {
     await page.getByRole("button", { name: "Create booking draft" }).click();
     await expect(page.locator("[data-confirm-view=draft]")).toBeVisible();
   }
-  const accept = (page: Page) => page.getByLabel(/I accept the agency purchase price of USD 103\.00/).check();
+  const accept = (page: Page) => page.getByLabel(/I authorize a wallet debit of USD 103\.00/).check();
 
   test("the price must be accepted; a double click sends one confirm, and only a confirmed reply says confirmed", async ({ page }) => {
     let release!: () => void;
@@ -442,8 +443,8 @@ test.describe("booking confirmation (mocked API)", () => {
     await row.getByLabel("اسم العائلة").fill("Hassan");
     await toPayment(page);
     await page.getByRole("button", { name: "إنشاء مسودة حجز" }).click();
-    await expect(page.locator("[data-price=agency]")).toContainText("سعر شراء الوكالة");
-    await page.getByLabel(/أوافق على سعر شراء الوكالة/).check();
+    await expect(page.locator("[data-price=wallet-debit]")).toContainText("الخصم من المحفظة عند التأكيد");
+    await page.getByLabel(/أوافق على خصم 103\.00 دولار أمريكي/).check();
     await page.getByRole("button", { name: "تأكيد الحجز" }).click();
     await expect(page.locator("[data-confirm-view=uncertain]")).toContainText("لم تتأكد النتيجة بعد");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

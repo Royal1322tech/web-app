@@ -1,4 +1,3 @@
-import { formatMoney } from "@/lib/money";
 import { useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { HotelSearchForm } from "@/features/home/components/hotel-search-form";
@@ -281,7 +280,6 @@ export function LiveBookingDetailPage() {
                   <div><dt>{t("Check-out", "المغادرة")}</dt><dd>{bookingDate(booking.check_out, lang) ?? t("Not provided", "غير متوفر")}</dd></div>
                   <div><dt>{t("Rooms / nights", "الغرف / الليالي")}</dt><dd><bdi dir="ltr">{booking.rooms_count ?? "—"} / {nights ?? "—"}</bdi></dd></div>
                   <div><dt>{t("Adults / children", "البالغون / الأطفال")}</dt><dd><bdi dir="ltr">{booking.guests.length ? `${adults} / ${children}` : "—"}</bdi></dd></div>
-                  {booking.agency_purchase_price && <div><dt>{t("Agency price", "سعر الوكالة")}</dt><dd><bdi dir="ltr">{formatMoney(booking.agency_purchase_price, booking.currency)}</bdi></dd></div>}
                   <div className={live.asideTotal}><dt>{t("Customer total", "إجمالي العميل")}</dt><dd>{total ? <bdi dir="ltr">{total}</bdi> : t("Not provided", "غير متوفر")}</dd></div>
                 </dl>
                 <div className={live.terms}><strong>{t("Cancellation terms", "شروط الإلغاء")}</strong><span>{t("Not supplied", "غير متوفرة")}</span></div>

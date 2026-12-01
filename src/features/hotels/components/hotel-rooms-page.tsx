@@ -526,12 +526,6 @@ function PriceBlock({ price, provisional = false, emphasis = false }: { price: R
     <div className={styles.price} data-price="confirmed" data-emphasis={emphasis || undefined}>
       <small>{provisional ? t("Customer price (provisional)", "سعر العميل (مبدئي)") : t("Customer price", "سعر العميل")}</small>
       <strong><Money amount={confirmed.amount} currency={confirmed.currency} /></strong>
-      {confirmed.agencyAmount && (
-        <span className={styles.agencyPrice} data-agency-price>
-          <small>{t("Agency price", "سعر الوكالة")}</small>
-          <b><Money amount={confirmed.agencyAmount} currency={confirmed.currency} /></b>
-        </span>
-      )}
       {confirmed.propertyTaxes.length > 0 && (
         <small className={styles.propertyTaxes} data-property-taxes>
           {t("Plus taxes paid at the property:", "بالإضافة إلى ضرائب تُدفع في الفندق:")}{" "}
@@ -791,7 +785,6 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
           {/* The checked price, exactly as sent (the step's own price block carries the details). */}
           <dl className={styles.sidebarFacts} data-sidebar-price>
             <div className={styles.sidebarTotal}><dt>{t("Customer price", "سعر العميل")}</dt><dd><Money amount={latest.amount} currency={latest.currency} /></dd></div>
-            {latest.agencyAmount && <div><dt>{t("Agency price", "سعر الوكالة")}</dt><dd><Money amount={latest.agencyAmount} currency={latest.currency} /></dd></div>}
           </dl>
           <div className={styles.sidebarPolicy}><strong>{t("Cancellation terms", "شروط الإلغاء")}</strong><span>{t("Not provided", "غير متوفرة")}</span></div>
         </aside>
