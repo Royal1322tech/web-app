@@ -219,7 +219,7 @@ export const router = createBrowserRouter([
         // Real booking details with real sign-in; the example detail otherwise.
         lazy: async () => ({
           Component: apiAuthEnabled
-            ? (await import("@/features/bookings/live/live-bookings-pages")).LiveBookingDetailPage
+            ? (await import("@/features/bookings/live/booking-detail-page")).LiveBookingDetailPage
             : (await import("@/features/demo/booking-detail")).BookingDetailPage,
         }),
       },

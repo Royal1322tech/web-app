@@ -62,8 +62,8 @@ test.describe("booking cancellation (mocked API)", () => {
     await confirm.click();
     await expect(dialog(page)).toBeHidden();
     // 202 alone never claims cancelled; the next real status read does.
-    await expect(page.getByText("Cancellation: Cancelled")).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText("Refund: Refund completed")).toBeVisible();
+    await expect(page.locator("[data-cancel-section] [data-cancellation-badge=cancellation]")).toHaveText("Cancelled", { timeout: 10000 });
+    await expect(page.locator("[data-cancel-section] [data-cancellation-badge=refund]")).toHaveText("Refund completed");
     const cancelPost = posts.find((r) => r.url().includes("/cancel") && !r.url().includes("preview"));
     expect(JSON.parse(cancelPost!.postData()!)).toEqual({ reason: "Customer requested cancellation", preview_token: "a".repeat(64), accept_cancellation_terms: true });
     expect(cancelPost!.headers()["idempotency-key"]).toMatch(/^cancel_[a-f0-9]{32}$/);
@@ -124,6 +124,7 @@ const REAL_POLICY = { data: { verified: true, free_cancellation_until: "2026-12-
 const REAL_STATUS = { data: null };
 
 async function raw(page: Page, handlers: { policy: () => { status?: number; json: unknown }; locale?: "en" | "ar" }) {
+  await page.clock.setFixedTime(new Date("2026-12-02T12:00:00Z")); // the real fixture's 7 Dec deadline is in the future
   if (handlers.locale === "ar") await page.addInitScript(() => localStorage.setItem("royal-vacation.locale", "ar"));
   await page.addInitScript(({ companyId }) => {
     sessionStorage.setItem("royal-travel.b2b-session.v1", JSON.stringify({ token: "12|x", expiresAt: Date.now() + 3_600_000, companyId }));
@@ -152,7 +153,7 @@ test.describe("cancellation: real staging reply shape (mocked transport)", () =>
     await expect(section.locator("[data-cancel-state=eligible]")).toBeVisible();
     await expect(section.getByRole("button", { name: "Cancel booking" })).toBeVisible();
     await expect(section.getByText("Free cancellation", { exact: true })).toBeVisible();
-    await expect(section).toContainText("Free until Dec 7, 2026, 12:00 AM");
+    await expect(section).toContainText("Dec 7, 2026, 12:00 AM");
     await expect(section).toContainText("(UTC)");
     await expect(section).toContainText("Estimated refund");
     await expect(section).toContainText("170.20"); // 17020 cents, not customer_total (118.55)
@@ -165,7 +166,7 @@ test.describe("cancellation: real staging reply shape (mocked transport)", () =>
   test("the deadline uses the policy's timezone, not the browser's", async ({ page }) => {
     await raw(page, { policy: () => ({ json: { data: { ...REAL_POLICY.data, timezone: "Asia/Dubai" } } }) });
     await page.goto(`${APP}/bookings/${BOOKING}`);
-    await expect(page.locator("[data-cancel-section]")).toContainText("Free until Dec 7, 2026, 4:00 AM");
+    await expect(page.locator("[data-cancel-section]")).toContainText("Dec 7, 2026, 4:00 AM");
     await expect(page.locator("[data-cancel-section]")).toContainText("(Asia/Dubai)");
   });
 

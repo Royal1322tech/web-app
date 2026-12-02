@@ -4,16 +4,17 @@
 .deadline, .message, .refund { color: var(--muted); font-size: 13px; }
 .refund { color: var(--rv-navy, var(--navy)); font-weight: 700; }
 
-/* Cancel booking section on Booking Details: loading, error, unavailable and eligible states. */
-.section { display: grid; gap: 10px; flex: 1 1 100%; min-width: 0; padding: 12px 14px; border: 1px solid #dce6ee; border-radius: 12px; background: #fff; }
-.sectionHead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
-.sectionTitle { margin: 0; color: var(--navy); font-size: 15px; font-weight: 700; }
-.state { margin: 0; color: #34485f; font-size: 14px; line-height: 1.5; }
-.stateError { color: #b42336; }
-.sectionActions { display: flex; flex-wrap: wrap; gap: 8px; }
-.sectionActions :global(.button) { min-height: 44px; }
-.facts { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #f4f8fa; }
-.facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px; }
+/* Terms as labelled facts (Booking Details card and confirmation dialog). */
+.terms { display: grid; gap: 10px; min-width: 0; }
+.facts { display: grid; gap: 0; margin: 0; }
+.facts > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding-block: 10px; border-block-end: 1px solid var(--border); font-size: var(--font-size-sm); }
+.facts > div:last-child { border-block-end: 0; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; color: var(--navy); font-weight: 700; text-align: end; }
-@media (max-width: 480px) { .sectionActions > * { flex: 1 1 100%; } }
+.zone { color: var(--muted); font-weight: 600; }
+.refundHighlight { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--success, #1a7f4b) 30%, var(--border)); border-radius: var(--rounded-md, 12px); background: color-mix(in srgb, var(--success, #1a7f4b) 8%, white); color: var(--navy); }
+.refundHighlight span { font-size: var(--font-size-sm); font-weight: 600; }
+.refundHighlight strong { font-size: 22px; font-weight: 800; }
+.explanation { margin: 0; color: var(--muted); font-size: var(--font-size-sm); line-height: 1.5; }
+.inlineAction { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.inlineAction :global(.button) { min-height: 44px; }

@@ -291,7 +291,7 @@ test.describe("support tickets (mocked API)", () => {
     await page.goto(`${APP}/bookings/${record.booking_id}`);
     const detail = page.locator("[data-live-booking]");
     await expect(detail.locator("[data-booking-status]")).toHaveText(scenario[locale]);
-    const actions = detail.locator('[data-unsupported="modify-cancel"] > div').first();
+    const actions = detail.locator("[data-booking-actions]");
     const report = actions.getByRole("link", { name: locale === "ar" ? "الإبلاغ عن مشكلة" : "Report an issue", exact: true });
     await expect(report).toHaveAttribute("href", `/bookings/${record.booking_id}/tickets/new`);
     await expect(actions.getByRole("button", { name: locale === "ar" ? "تعديل الحجز" : "Modify booking", exact: true })).toBeVisible();

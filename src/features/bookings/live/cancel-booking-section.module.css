@@ -1,0 +1,12 @@
+.card { display: grid; gap: 12px; min-width: 0; padding: clamp(16px, 2.4vw, 24px); border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.title { margin: 0; color: var(--navy); font-size: 18px; font-weight: 800; }
+.stack { display: grid; gap: 12px; min-width: 0; }
+.lead { margin: 0; color: var(--navy); font-weight: 700; }
+.reason { margin: 0; color: #34485f; font-size: var(--font-size-sm); line-height: 1.5; }
+.error { margin: 0; color: var(--error, #b42336); font-size: var(--font-size-sm); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions :global(.button) { min-height: 44px; }
+.skeleton { height: 96px; border-radius: 12px; background: var(--subtle, #eef3f7); }
+@media (prefers-reduced-motion: no-preference) { .skeleton { background: linear-gradient(90deg, #eef2f4, #f6f9fa, #eef2f4); background-size: 200% 100%; animation: pulse 1.6s linear infinite; } }
+@keyframes pulse { to { background-position: -200% 0; } }
+@media (max-width: 479px) { .actions :global(.button) { flex: 1 1 100%; justify-content: center; } }

@@ -137,10 +137,24 @@ export function cancellationStatusLabel(value: string | null, t: (en: string, ar
     refunded: ["Refund completed", "اكتمل الاسترداد"],
     not_required: ["Refund not required", "لا يلزم استرداد"],
     none: ["Refund not required", "لا يلزم استرداد"],
+    failed: ["Failed", "فشل"],
+    rejected: ["Rejected", "مرفوض"],
   };
   return known[value] ? t(...known[value]) : t(value.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), value);
 }
-/** Statuses that mean no further polling can change the outcome. */
-export const isCancellationTerminalStatus = (value: string | null) => value === "cancelled" || value === "manual_review" || value === "completed" || value === "refunded";
+
+const FAILED = ["failed", "rejected"];
+/** Statuses that mean no further polling can change the outcome (a failure is final until someone acts). */
+export const isCancellationTerminalStatus = (value: string | null) => value === "cancelled" || value === "manual_review" || value === "completed" || value === "refunded" || (value !== null && FAILED.includes(value));
 /** The refund side may still be moving after cancellation itself is settled. */
-export const isRefundTerminal = (value: string | null) => value === null || ["completed", "refunded", "not_required", "none"].includes(value);
+export const isRefundTerminal = (value: string | null) => value === null || ["completed", "refunded", "not_required", "none", ...FAILED].includes(value);
+/** Both the cancellation and its refund have reached a state polling can't change. */
+export const isCancellationSettled = (request: Pick<CancellationStatus, "status" | "refund_status">) => isCancellationTerminalStatus(request.status) && isRefundTerminal(request.refund_status);
+
+export type CancellationTone = "success" | "pending" | "failed";
+/** How a status value is styled; unknown values stay neutral-pending, never success. */
+export function cancellationTone(value: string | null): CancellationTone {
+  if (value === null) return "pending";
+  if (FAILED.includes(value)) return "failed";
+  return ["cancelled", "completed", "refunded", "not_required", "none"].includes(value) ? "success" : "pending";
+}

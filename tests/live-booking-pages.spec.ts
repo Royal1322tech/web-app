@@ -85,8 +85,11 @@ test.describe("live booking pages in the original layout (mocked API)", () => {
     await dialog.getByRole("button", { name: "Keep booking" }).click();
     await expect(dialog).toBeHidden();
     await expect(detail.locator("[data-booking-timeline]")).toContainText("Confirmed by the supplier");
-    await expect(detail.getByRole("complementary", { name: "Your stay" })).toContainText("1 / 3");
-    await expect(detail.getByRole("complementary", { name: "Your stay" })).toContainText("1 / 1");
+    const stay = detail.locator("header[aria-labelledby=booking-summary]");
+    await expect(stay.locator("dt", { hasText: "Nights" }).locator("xpath=following-sibling::dd")).toHaveText("3");
+    await expect(stay.locator("dt", { hasText: "Rooms" }).locator("xpath=following-sibling::dd")).toHaveText("1");
+    await expect(stay.locator("dt", { hasText: "Adults / children" }).locator("xpath=following-sibling::dd")).toHaveText("1 / 1");
+    await expect(stay).toContainText("Customer total");
     expect(writes).toEqual([]);
   });
 
