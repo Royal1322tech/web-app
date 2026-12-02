@@ -1,17 +1,18 @@
 import { Icon } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
-import { googleMapsUrl, type HotelCoordinates } from "../lib/map-link";
+import { hotelMapsLink, type HotelLocationInput } from "../lib/map-link";
 import styles from "./view-location-button.module.css";
 
 /**
- * "View location": opens Google Maps in a new tab at the hotel's coordinates. Without valid
- * coordinates it is shown disabled with the tooltip "Location unavailable" (the tooltip sits on a
+ * "View location": opens Google Maps in a new tab by hotel name, address and city (or, when that identity is
+ * incomplete, "View coordinates" at its coordinates). Without either it is shown disabled with the tooltip "Location unavailable" (the tooltip sits on a
  * wrapper because a disabled button doesn't show its own title in every browser).
  */
-export function ViewLocationButton({ coordinates, className }: { coordinates: HotelCoordinates | null; className?: string }) {
+export function ViewLocationButton({ hotel, className }: { hotel: HotelLocationInput; className?: string }) {
   const { t } = useLocale();
-  const href = googleMapsUrl(coordinates?.latitude, coordinates?.longitude);
-  const label = t("View location", "عرض الموقع");
+  const link = hotelMapsLink(hotel);
+  const href = link?.href ?? null;
+  const label = link?.kind === "coordinates" ? t("View coordinates", "عرض الإحداثيات") : t("View location", "عرض الموقع");
   const wrap = className ? `${styles.wrap} ${className}` : styles.wrap;
 
   if (!href) {
@@ -26,7 +27,7 @@ export function ViewLocationButton({ coordinates, className }: { coordinates: Ho
   }
 
   return (
-    <span className={wrap} data-view-location="available">
+    <span className={wrap} data-view-location={link?.kind}>
       <a data-view-location-action href={href} target="_blank" rel="noopener noreferrer" className={`button button--outline ${styles.button}`}>
         <Icon name="pin" />{label}
       </a>

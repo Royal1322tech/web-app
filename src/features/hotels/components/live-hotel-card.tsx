@@ -17,11 +17,13 @@ type ResultFlags = Pick<B2BHotelSearchResult, "pricingVerified" | "bookingEnable
 /** The rooms action: a link when the hotel has a real hid, a short note when it doesn't. */
 export type RoomsAction = { href: string; state: unknown } | "unavailable";
 
-export function LiveHotelCard({ hotel, result, variant = "full", eager = false, rooms, showLocation = false }: {
+export function LiveHotelCard({ hotel, result, variant = "full", eager = false, rooms, showLocation = false, city }: {
   /** Shown on the results page only. */
   rooms?: RoomsAction;
   /** "View location" next to the rooms action; opt-in, search results only (not Home, not similar hotels). */
   showLocation?: boolean;
+  /** Destination city, added to the "View location" query. */
+  city?: string;
   hotel: B2BHotel;
   result: ResultFlags;
   /** "row": the results list (horizontal when the card has room, stacked otherwise). */
@@ -115,7 +117,7 @@ export function LiveHotelCard({ hotel, result, variant = "full", eager = false, 
                 {t("View rooms", "عرض الغرف")}<Icon name="arrowRight" />
               </Link>
             ) : null}
-            {showLocation && <ViewLocationButton coordinates={{ latitude: hotel.latitude, longitude: hotel.longitude }} />}
+            {showLocation && <ViewLocationButton hotel={{ name: hotel.name, address: hotel.address, city, latitude: hotel.latitude, longitude: hotel.longitude }} />}
           </div>
         </div>
       )}

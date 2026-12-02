@@ -2,5 +2,4 @@
 .hotel-area-map__canvas { cursor: grab; }
 .api-area-map, .api-area-map__wrap { height: 100%; }
 .api-area-map .hotel-map__canvas { height: 100%; min-height: 360px; }
-.hotel-map-event--user span { background: var(--navy, #123c4a); }
 .hotel-map-marker--active span { background: var(--navy, #123c4a); transform: scale(1.12); box-shadow: 0 4px 12px #0003; }

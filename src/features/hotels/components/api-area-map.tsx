@@ -19,7 +19,6 @@ export interface AreaMapMarker { hotel: MapHotel; distanceKm: number; href: stri
 export interface MapCentre extends GeoPoint { label: string; radiusKm: number | null }
 
 const referenceIcon = divIcon({ className: "hotel-map-event hotel-map-event--reference", html: "<span></span>", iconSize: [28, 28], iconAnchor: [14, 28], popupAnchor: [0, -28] });
-const userIcon = divIcon({ className: "hotel-map-event hotel-map-event--user", html: "<span></span>", iconSize: [28, 28], iconAnchor: [14, 28], popupAnchor: [0, -28] });
 function pinIcon(label: string, active: boolean) {
   // The label is a formatted number and a fixed unit, so it holds no markup.
   return divIcon({ className: `hotel-map-marker${active ? " hotel-map-marker--active" : ""}`, html: `<span dir="ltr">${label}</span>`, iconSize: [72, 30], iconAnchor: [36, 15], popupAnchor: [0, -15] });
@@ -49,10 +48,9 @@ function Resize({ visible }: { visible: boolean }) {
   return null;
 }
 
-export default function ApiAreaMap({ centre, markers, user, active, onActivate, onSelect, formatDistance, referenceLabel, visible = true }: {
+export default function ApiAreaMap({ centre, markers, active, onActivate, onSelect, formatDistance, referenceLabel, visible = true }: {
   centre: MapCentre;
   markers: readonly AreaMapMarker[];
-  user: GeoPoint | null;
   active: number | null;
   onActivate: (hid: number | null) => void;
   onSelect: (hid: number) => void;
@@ -74,7 +72,6 @@ export default function ApiAreaMap({ centre, markers, user, active, onActivate, 
           <Resize visible={visible} />
           {centre.radiusKm !== null && <Circle center={[centre.latitude, centre.longitude]} radius={centre.radiusKm * 1000} pathOptions={{ weight: 1, fillOpacity: 0.04 }} />}
           <Marker position={[centre.latitude, centre.longitude]} icon={referenceIcon} title={centre.label} alt={centre.label} />
-          {user && <Marker position={[user.latitude, user.longitude]} icon={userIcon} title={t("Your location", "موقعك")} alt={t("Your location", "موقعك")} zIndexOffset={500} />}
           {markers.map(({ hotel, distanceKm, href, state }) => {
             const isActive = active === hotel.hid;
             return (

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
 import type { RoomsRequest } from "../api/b2b-hotel-rooms";
@@ -6,10 +6,13 @@ import { findDestination } from "../data/destinations";
 import { destinationName } from "../lib/destination-name";
 import { hotelImageUrl } from "../lib/live-hotels";
 import { roomsActionFor, type RoomsHotelSummary, type SimilarHotels } from "../lib/rooms-route";
-import type { HotelCoordinates } from "../lib/map-link";
+import { readCoordinate, type HotelCoordinates } from "../lib/map-link";
 import { ViewLocationButton } from "./view-location-button";
 import type { readStayQuery } from "../lib/stay-query";
+import { MapBoundary } from "./hotel-location";
 import { LiveHotelCard } from "./live-hotel-card";
+
+const SingleHotelMap = lazy(() => import("./single-hotel-map"));
 import styles from "./live-hotel-details.module.css";
 
 /*
@@ -27,6 +30,9 @@ export function LiveHotelIntro({ title, summary, criteria, request, location }: 
   const image = imageFailed ? null : hotelImageUrl(summary?.image ?? null);
   const place = findDestination(criteria.destination);
   const date = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  const lat = readCoordinate(location?.latitude, 90);
+  const lng = readCoordinate(location?.longitude, 180);
+  const mapPoint = lat !== null && lng !== null ? { latitude: lat, longitude: lng } : null;
   const nights = Math.round((Date.parse(criteria.checkOut) - Date.parse(criteria.checkIn)) / 86_400_000);
   const adults = criteria.rooms.reduce((sum, room) => sum + room.adults, 0);
   const children = criteria.rooms.reduce((sum, room) => sum + room.childAges.length, 0);
@@ -57,7 +63,18 @@ export function LiveHotelIntro({ title, summary, criteria, request, location }: 
             <p className={styles.address}><Icon name="pin" /><bdi>{summary?.address ?? (place ? t(place.name.en, place.name.ar) : destinationName(criteria.destination, locale))}</bdi></p>
           )}
           <div className={styles.locationAction} data-hotel-location>
-            <ViewLocationButton coordinates={location ?? null} />
+            <ViewLocationButton hotel={{ name: summary?.name, address: summary?.address, city: place?.name.en ?? destinationName(criteria.destination, "en"), latitude: location?.latitude, longitude: location?.longitude }} />
+          </div>
+          <div className={styles.mapBlock} data-hotel-map>
+            {mapPoint ? (
+              <MapBoundary fallback={<p className={styles.mapNote} role="status" data-hotel-map-state="failed">{t("The map could not load.", "تعذر تحميل الخريطة.")}</p>}>
+                <Suspense fallback={<p className={styles.mapNote} role="status">{t("Loading map…", "جارٍ تحميل الخريطة…")}</p>}>
+                  <SingleHotelMap point={mapPoint} label={title} />
+                </Suspense>
+              </MapBoundary>
+            ) : (
+              <p className={styles.mapNote} role="status" data-hotel-map-state="no-coordinates">{t("The map isn't available: this hotel's coordinates weren't provided.", "الخريطة غير متاحة: لم تُقدَّم إحداثيات هذا الفندق.")}</p>
+            )}
           </div>
           <div className={styles.facilities} data-facilities="not-provided">
             <Icon name="info" aria-hidden="true" />

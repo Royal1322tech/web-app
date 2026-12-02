@@ -22,7 +22,7 @@ import { adjustedCheckOut, isCalendarDay, minCheckOut, nightsBetween, stayDateIs
 import { DatePicker } from "@/components/ui/date-picker";
 import { HotelNameSearch } from "@/features/hotels/components/hotel-name-search";
 import { citySlug, type HotelSuggestion } from "@/features/hotels/api/b2b-hotel-suggest";
-import { roomsPath, type RoomsHotelSummary } from "@/features/hotels/lib/rooms-route";
+import { persistHotelSummary, roomsPath, type RoomsHotelSummary } from "@/features/hotels/lib/rooms-route";
 import { stayQuery } from "@/features/hotels/lib/stay-query";
 import { SearchModeSwitch, type SearchMode } from "./search-mode-switch";
 import styles from "../home.module.css";
@@ -49,6 +49,8 @@ export function HotelSearchForm({
   const searchModes: readonly SearchMode[] = apiHotelSearchEnabled && !compact && !fixedDestination && !onSearch ? ["destination", "name"] : [];
   const [mode, setMode] = useState<SearchMode>("destination");
   const [nameError, setNameError] = useState<string | null>(null);
+  // Selected from a suggestion only; editing the text afterwards clears it so a stale hid can never be submitted.
+  const [selectedHotel, setSelectedHotel] = useState<HotelSuggestion | null>(null);
   const form = useForm<HotelSearchFormValues, unknown, HotelSearchCriteria>({
     resolver: zodResolver(hotelSearchSchema),
     defaultValues: {
@@ -112,16 +114,25 @@ export function HotelSearchForm({
     return null;
   }
 
-  /** Hotel name mode: opens the chosen hotel's rooms page with the stay and a display summary. */
-  function openHotel(hotel: HotelSuggestion) {
-    const criteria = validateStay(citySlug(hotel.city) || "hotel");
-    if (!criteria) {
-      setNameError(t("Choose your check-in and check-out dates above first.", "اختر تاريخي الوصول والمغادرة أعلاه أولًا."));
+  /** Hotel name mode: a suggestion only selects the hotel (no dates needed yet, nothing is searched). */
+  function selectHotel(hotel: HotelSuggestion) {
+    setSelectedHotel(hotel);
+    setNameError(null);
+  }
+
+  /** Search in hotel name mode: requires a selected hotel, then validates dates/guests and opens its rooms. */
+  function searchHotel() {
+    if (!selectedHotel) {
+      setNameError(t("Choose a hotel from the suggestions first.", "اختر فندقًا من الاقتراحات أولًا."));
+      document.getElementById("hotel-name")?.focus();
       return;
     }
+    const criteria = validateStay(citySlug(selectedHotel.city) || "hotel");
+    if (!criteria) return; // validateStay already set the relevant field error(s) and focus
     setNameError(null);
-    const summary: RoomsHotelSummary = { hid: hotel.hid, name: hotel.name, address: hotel.address, stars: hotel.stars, image: hotel.image, latitude: hotel.latitude, longitude: hotel.longitude };
-    navigate(roomsPath(hotel.hid, stayQuery(criteria)), { state: { hotel: summary } });
+    const summary: RoomsHotelSummary = { hid: selectedHotel.hid, name: selectedHotel.name, address: selectedHotel.address, stars: selectedHotel.stars, image: selectedHotel.image, latitude: selectedHotel.latitude, longitude: selectedHotel.longitude };
+    persistHotelSummary(summary);
+    navigate(roomsPath(selectedHotel.hid, stayQuery(criteria)), { state: { hotel: summary } });
   }
 
   return (
@@ -153,26 +164,40 @@ export function HotelSearchForm({
             className={styles.searchForm}
             noValidate
             onChange={onEdit}
-            onSubmit={handleSubmit(
-              (criteria) => {
-                if (onSearch) onSearch(criteria);
-                else {
-                  const query = new URLSearchParams({
-                    destination: criteria.destination,
-                    nationality: criteria.nationality ?? preferences.nationality,
-                    checkIn: criteria.checkIn,
-                    checkOut: criteria.checkOut,
-                    rooms: JSON.stringify(criteria.rooms),
-                  });
-                  navigate(`/search?${query}`);
-                }
-                setNotice(true);
-              },
-              () => setNotice(false),
-            )}
+            onSubmit={(event) => {
+              // Hotel name mode never falls back to a destination-wide search: it only opens the
+              // selected hotel's own rooms (or asks the user to pick one / fix the dates).
+              if (mode === "name") { event.preventDefault(); searchHotel(); return; }
+              void handleSubmit(
+                (criteria) => {
+                  if (onSearch) onSearch(criteria);
+                  else {
+                    const query = new URLSearchParams({
+                      destination: criteria.destination,
+                      nationality: criteria.nationality ?? preferences.nationality,
+                      checkIn: criteria.checkIn,
+                      checkOut: criteria.checkOut,
+                      rooms: JSON.stringify(criteria.rooms),
+                    });
+                    navigate(`/search?${query}`);
+                  }
+                  setNotice(true);
+                },
+                () => setNotice(false),
+              )(event);
+            }}
           >
             {fixedDestination ? (
               <input type="hidden" {...register("destination")} />
+            ) : mode === "name" ? (
+              // Hotel name mode: the hotel takes the destination's place (the destination isn't used).
+              <div className={styles.searchField} data-search-mode-panel="name">
+                <label htmlFor="hotel-name">
+                  <Icon name="building" />
+                  {t("Hotel name", "اسم الفندق")}
+                </label>
+                <HotelNameSearch onSelect={selectHotel} onTextChange={() => setSelectedHotel(null)} error={nameError ?? undefined} />
+              </div>
             ) : (
               <div className={styles.searchField}>
                 <label htmlFor="destination">
@@ -308,25 +333,14 @@ export function HotelSearchForm({
               <Icon name="search" />
               {t("Search", "بحث")}
             </button>
-          </form>
-        </FormProvider>
-        {searchModes.length > 0 && (
-          <>
-            <SearchModeSwitch modes={searchModes} value={mode} onChange={(next) => { setMode(next); setNameError(null); }} />
-            {mode === "name" && (
-              <div className={styles.modePanel} data-search-mode-panel="name">
-                <div className={styles.searchField}>
-                  <label htmlFor="hotel-name">
-                    <Icon name="building" />
-                    {t("Hotel name", "اسم الفندق")}
-                  </label>
-                  <HotelNameSearch onSelect={openHotel} error={nameError ?? undefined} />
-                </div>
-                <p className={styles.modeHint}>{t("Uses the dates, nationality and guests above, then opens the hotel's rooms.", "يستخدم التواريخ والجنسية والنزلاء أعلاه، ثم يفتح غرف الفندق.")}</p>
+            {searchModes.length > 0 && (
+              <div className={styles.modeRow}>
+                <SearchModeSwitch modes={searchModes} value={mode} onChange={(next) => { setMode(next); setNameError(null); setSelectedHotel(null); }} />
+                {mode === "name" && <p className={styles.modeHint}>{t("Choose a hotel from the suggestions, then Search opens its rooms for these dates and guests.", "اختر فندقًا من الاقتراحات، ثم يفتح «بحث» غرفه لهذه التواريخ والنزلاء.")}</p>}
               </div>
             )}
-          </>
-        )}
+          </form>
+        </FormProvider>
         <div role="status" className={styles.searchNotice}>
           {notice && !apiHotelSearchEnabled &&
             t(

@@ -28,16 +28,17 @@ const areaSchema = z.object({
 });
 export type HotelArea = z.infer<typeof areaSchema>;
 
+// "place" (latitude/longitude/radius searches) may omit the slug, city and Arabic name.
 const referenceSchema = z.object({
-  type: z.enum(["area", "city"]),
-  slug: z.string().trim().min(1),
-  city: z.string().trim().min(1),
+  type: z.enum(["area", "city", "place"]),
+  slug: z.string().trim().min(1).nullable().optional().catch(null),
+  city: z.string().trim().min(1).nullable().optional().catch(null),
   name_en: z.string().trim().min(1),
-  name_ar: z.string().trim().min(1),
+  name_ar: z.string().trim().min(1).nullable().optional().catch(null),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
-  radius_km: z.number().positive().max(50),
-});
+  radius_km: z.number().positive().max(50).nullable().optional().catch(null),
+}).transform((value) => ({ ...value, name_ar: value.name_ar ?? value.name_en, radius_km: value.radius_km ?? null }));
 export type MapReference = z.infer<typeof referenceSchema>;
 
 const mapHotelSchema = z.object({
@@ -81,14 +82,21 @@ export function fetchHotelAreas(city: string | null, options: CallOptions): Prom
   });
 }
 
-/** What the map is centred on: a curated area, or the searched destination (city mode). */
-export type MapTarget = { area: string; destination?: string } | { destination: string };
+/**
+ * What the map is centred on: a curated area, the searched destination (city centre), or a
+ * chosen place (its coordinates with an integer radius in metres, 500–10000; never an area).
+ */
+export type MapTarget =
+  | { area: string; destination?: string }
+  | { destination: string }
+  | { destination: string; latitude: number; longitude: number; radius: number };
 
-/** The map request body: the stay from the search plus the target. Never any user coordinates. */
+/** The map request body: the stay from the search plus the target. Never the user's own location. */
 export function toMapRequest(target: MapTarget, criteria: HotelSearchCriteria, language: "en" | "ar") {
   return {
     ...("area" in target ? { area: target.area } : {}),
     ...(target.destination ? { destination: target.destination } : {}),
+    ...("latitude" in target ? { latitude: target.latitude, longitude: target.longitude, radius: target.radius } : {}),
     checkin: criteria.checkIn,
     checkout: criteria.checkOut,
     residency: (criteria.nationality ?? "EG").toLowerCase(),

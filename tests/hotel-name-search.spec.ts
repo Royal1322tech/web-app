@@ -67,11 +67,9 @@ test.describe("Search by hotel name", () => {
     await expect(page.locator("#destination")).toBeVisible();
   });
 
-  test("typing suggests hotels (one debounced request) and choosing one opens its rooms page with the stay", async ({ page }) => {
+  test("choosing a suggestion only selects it (no navigation, no dates needed yet); Search then opens its rooms", async ({ page }) => {
     const api = await mock(page, okSuggest);
     await page.goto(APP + "/");
-    await pickDate(page, "check-in", "2030-12-06");
-    await pickDate(page, "check-out", "2030-12-09");
     await page.locator("[data-search-modes]").getByRole("button", { name: "Hotel name" }).click();
     await page.locator("#hotel-name").pressSequentially("burj", { delay: 30 });
     const options = page.locator("[data-hotel-name-search]").getByRole("option");
@@ -83,6 +81,13 @@ test.describe("Search by hotel name", () => {
 
     await page.locator("#hotel-name").press("ArrowDown");
     await page.locator("#hotel-name").press("Enter");
+    // Selecting never navigates or requires dates by itself.
+    await expect(page).toHaveURL(APP + "/");
+    expect(api.rooms).toHaveLength(0);
+
+    await pickDate(page, "check-in", "2030-12-06");
+    await pickDate(page, "check-out", "2030-12-09");
+    await page.locator("#hotel-search").getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/\/hotels\/rooms\/10700720\?/);
     const url = new URL(page.url());
     expect(url.searchParams.get("checkIn")).toBe("2030-12-06");
@@ -91,19 +96,76 @@ test.describe("Search by hotel name", () => {
     expect(JSON.parse(url.searchParams.get("rooms") ?? "[]")).toEqual([{ adults: 2, childAges: [] }]);
     // Router state: the header shows the hotel's name and its "View location" link at once.
     await expect(page.locator("[data-hotel-intro] h1")).toHaveText("Burj View Hotel");
-    await expect(page.locator("[data-hotel-intro] [data-hotel-location] a")).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=25.1972,55.2744");
+    await expect(page.locator("[data-hotel-intro] [data-hotel-location] a")).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=Burj+View+Hotel%2C+10700720+Sheikh+Mohammed+bin+Rashid+Blvd%2C+Dubai");
     await expect.poll(() => api.rooms.length).toBe(1);
     expect(api.rooms[0].postDataJSON()).toMatchObject({ checkin: "2030-12-06", checkout: "2030-12-09", residency: "eg" });
     expect(api.unexpected).toEqual([]);
+
+    // Hard refresh: the hotel's name survives even though router state is gone.
+    await page.reload();
+    await expect(page.locator("[data-hotel-intro] h1")).toHaveText("Burj View Hotel");
   });
 
-  test("without dates, choosing a hotel asks for them and stays on the page", async ({ page }) => {
+  test("switching to Hotel name right after load stays switched once the session and page data settle", async ({ page }) => {
+    await mock(page, okSuggest);
+    await page.goto(APP + "/", { waitUntil: "commit" });
+    const nameMode = page.locator("[data-search-modes]").getByRole("button", { name: "Hotel name" });
+    await nameMode.click(); // as soon as it is clickable
+    await page.waitForLoadState("networkidle");
+    await expect(nameMode).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#hotel-name")).toBeVisible();
+    await expect(page.locator("#destination")).toHaveCount(0); // the hotel takes the destination's place
+  });
+
+  test("a hotel without suggestion coordinates uses the rooms reply's; with none at all, no location is invented and no area map is requested", async ({ page }) => {
     const api = await mock(page, okSuggest);
+    let hotelCoords: { latitude: number | null; longitude: number | null } = { latitude: 25.21, longitude: 55.28 };
+    await page.route(/\/api\/v1\/b2b\/hotels\/9770235\/rooms$/, (route) => route.request().method() === "OPTIONS"
+      ? route.fulfill({ status: 204, headers: cors })
+      : route.fulfill({ status: 200, headers: cors, json: { ...roomsReply(9770235), hotel: hotelCoords } }));
     await page.goto(APP + "/");
     await page.locator("[data-search-modes]").getByRole("button", { name: "Hotel name" }).click();
     await page.locator("#hotel-name").pressSequentially("burj", { delay: 30 });
+    await page.locator("[data-hotel-name-search]").getByRole("option", { name: /Grand Burj Residence/ }).click();
+    await pickDate(page, "check-in", "2030-12-06");
+    await pickDate(page, "check-out", "2030-12-09");
+    await page.locator("#hotel-search").getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page).toHaveURL(/\/hotels\/rooms\/9770235\?/);
+    await expect(page.locator("[data-hotel-intro] h1")).toHaveText("Grand Burj Residence");
+    await expect(page.locator("[data-hotel-intro] [data-hotel-location] a")).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=Grand+Burj+Residence%2C+9770235+Sheikh+Mohammed+bin+Rashid+Blvd%2C+Dubai");
+
+    hotelCoords = { latitude: null, longitude: null };
+    await page.reload();
+    await expect(page.locator("[data-hotel-intro] h1")).toHaveText("Grand Burj Residence");
+    await expect(page.locator("[data-hotel-intro] [data-hotel-location] a")).toHaveAttribute("href", /query=Grand\+Burj\+Residence/); // identity link; no coordinates are invented
+    expect(api.unexpected).toEqual([]); // never POST /b2b/hotels/map for a single hotel
+  });
+
+  test("Search without a selected hotel asks the user to pick one from the list; dates are validated only on Search", async ({ page }) => {
+    const api = await mock(page, okSuggest);
+    await page.goto(APP + "/");
+    await page.locator("[data-search-modes]").getByRole("button", { name: "Hotel name" }).click();
+    // Typed text with no selection: Search explains it instead of falling back to destination search.
+    await page.locator("#hotel-name").pressSequentially("burj", { delay: 30 });
+    await page.locator("#hotel-search").getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.locator("#hotel-name-error")).toHaveText("Choose a hotel from the suggestions first.");
+    await expect(page).toHaveURL(APP + "/");
+    expect(api.rooms).toHaveLength(0);
+    expect(api.unexpected).toEqual([]);
+
+    // A selection, then editing the text afterwards invalidates it.
+    await page.locator("#hotel-name").click();
     await page.locator("[data-hotel-name-search]").getByRole("option", { name: /Burj View Hotel/ }).click();
-    await expect(page.locator("#hotel-name-error")).toHaveText("Choose your check-in and check-out dates above first.");
+    await page.locator("#hotel-name").pressSequentially(" x");
+    await page.locator("#hotel-search").getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.locator("#hotel-name-error")).toHaveText("Choose a hotel from the suggestions first.");
+
+    // A valid selection but missing dates: Search shows the existing date validation, not a date-first custom message.
+    await page.locator("#hotel-name").fill("");
+    await page.locator("#hotel-name").pressSequentially("burj", { delay: 30 });
+    await page.locator("#hotel-name").click();
+    await page.locator("[data-hotel-name-search]").getByRole("option", { name: /Burj View Hotel/ }).click();
+    await page.locator("#hotel-search").getByRole("button", { name: "Search", exact: true }).click();
     await expect(page.locator("#check-in-error")).toBeVisible();
     await expect(page).toHaveURL(APP + "/");
     expect(api.rooms).toHaveLength(0);

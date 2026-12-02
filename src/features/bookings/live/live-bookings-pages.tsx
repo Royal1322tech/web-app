@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { HotelSearchForm } from "@/features/home/components/hotel-search-form";
 import type { HotelSearchFormValues } from "@/features/home/schemas/hotel-search.schema";
@@ -7,6 +7,7 @@ import { SystemState } from "@/components/ui/system-state";
 import { Workspace } from "@/features/demo/shared";
 import { useLocale } from "@/features/localization/locale-provider";
 import { useB2BResource } from "@/lib/api/use-b2b-resource";
+import { b2bSession } from "@/features/auth/b2b-session";
 import { bookingStatusLabel, classifyBookingError, getBooking, listBookings, statusesFor, type BookingFailure, type BookingScope, type BookingStatus, type LiveBooking } from "./b2b-bookings";
 import { confirmationView, type ConfirmationView } from "./b2b-booking-confirm";
 import { BookingConfirmPanel } from "./booking-confirm-panel";
@@ -14,6 +15,21 @@ import { BookingTicketsSection } from "@/features/support/live-support-pages";
 import styles from "@/features/customers/customers.module.css";
 import live from "./live-bookings.module.css";
 import { bookingAcceptsTickets } from "@/features/support/b2b-support";
+import {
+  cancellationIdempotencyKey,
+  cancellationStatusLabel,
+  classifyCancellationError,
+  getCancellationPolicy,
+  getCancellationStatus,
+  isCancellationTerminalStatus,
+  isRefundTerminal,
+  isRetryableCancellationFailure,
+  previewCancellation,
+  submitCancellation,
+  type CancellationFailure,
+  type CancellationPolicy,
+} from "./b2b-cancellation";
+import { CancellationPolicySummary } from "./cancellation-policy-view";
 import { LiveBookingCard, LiveStatusBadge, NoPhoto, bookingDate, bookingIsConfirmed, bookingNights, bookingTotal } from "./live-booking-ui";
 
 const failureText: Record<BookingFailure | "signed_out", [string, string]> = {
@@ -176,6 +192,176 @@ function ModifyBookingDialog({ booking, dialogRef, triggerRef }: { booking: Live
   );
 }
 
+const cancelFailureText: Record<CancellationFailure | "signed_out", [string, string]> = {
+  signed_out: ["Your session has ended. Sign in again.", "انتهت جلستك. سجّل الدخول مرة أخرى."],
+  forbidden: ["Your account can't cancel this booking.", "لا يمكن لحسابك إلغاء هذا الحجز."],
+  not_found: ["This booking wasn't found for your account.", "لم يُعثر على هذا الحجز لحسابك."],
+  conflict: ["These cancellation terms changed. Review the new terms and confirm again.", "تغيّرت شروط الإلغاء. راجع الشروط الجديدة وأكّد مرة أخرى."],
+  validation: ["Check the cancellation reason and try again.", "تحقق من سبب الإلغاء وحاول مرة أخرى."],
+  rate_limited: ["Too many requests. Wait a moment and try again.", "طلبات كثيرة. انتظر قليلًا ثم حاول مرة أخرى."],
+  network: ["We couldn't reach the server. Checking the request's status instead of resending it.", "تعذر الوصول إلى الخادم. يتم التحقق من حالة الطلب بدلًا من إعادة إرساله."],
+  unavailable: ["Cancellation isn't available right now. Please try again later.", "الإلغاء غير متاح حاليًا. يرجى المحاولة لاحقًا."],
+};
+
+const CANCEL_POLL_EVERY_MS = 7000;
+const CANCEL_POLL_FOR_MS = 3 * 60 * 1000;
+
+/**
+ * Cancel Booking: a fresh preview is fetched every time the dialog opens (and after a 409), so the
+ * accepted terms are always the server's latest. Submission is blocked until the preview is verified
+ * and permits cancellation, requires an explicit reason and acceptance (plus separate acceptance for a
+ * non-refundable booking), and can't be sent twice. A 202 starts bounded status polling; nothing is
+ * ever shown as cancelled or refunded unless the backend itself reports it.
+ */
+function CancelBookingPanel({ booking }: { booking: LiveBooking }) {
+  const { t, locale } = useLocale();
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const lang = locale === "ar" ? "ar" : "en";
+
+  const policy = useB2BResource<CancellationPolicy, CancellationFailure>(`cancel-policy:${booking.booking_id}`, (token, signal) => getCancellationPolicy(booking.booking_id, { token, signal }), classifyCancellationError);
+  const status = useB2BResource(`cancel-status:${booking.booking_id}`, (token, signal) => getCancellationStatus(booking.booking_id, { token, signal }), classifyCancellationError);
+
+  const [preview, setPreview] = useState<{ status: "idle" | "loading" | "done" | "error"; data?: CancellationPolicy; failure?: CancellationFailure }>({ status: "idle" });
+  const [reason, setReason] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptNonRefundable, setAcceptNonRefundable] = useState(false);
+  const [submitError, setSubmitError] = useState<CancellationFailure | null>(null);
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const submitted = useRef<{ payload: string; key: string } | null>(null);
+
+  const loadPreview = useCallback(async () => {
+    const token = b2bSession.token();
+    if (!token) return;
+    setPreview({ status: "loading" });
+    try {
+      const data = await previewCancellation(booking.booking_id, { token, locale: lang });
+      setPreview({ status: "done", data });
+    } catch (error) {
+      setPreview({ status: "error", failure: classifyCancellationError(error) });
+    }
+  }, [booking.booking_id, lang]);
+
+  function open() {
+    setReason(""); setAcceptTerms(false); setAcceptNonRefundable(false); setSubmitError(null);
+    void loadPreview();
+    dialog.current?.showModal();
+  }
+
+  // Bounded polling while a cancellation or its refund is still in progress.
+  const active = status.state.status === "done" && status.state.data && !(isCancellationTerminalStatus(status.state.data.status) && isRefundTerminal(status.state.data.refund_status));
+  const pollUntil = useRef<number | null>(null);
+  useEffect(() => {
+    if (!active) { pollUntil.current = null; return; }
+    if (pollUntil.current === null) pollUntil.current = Date.now() + CANCEL_POLL_FOR_MS;
+    if (Date.now() >= pollUntil.current) return;
+    const timer = setInterval(() => { if (!pending.current) status.retry(); }, CANCEL_POLL_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [active, status]);
+
+  async function submit() {
+    if (pending.current || !preview.data) return;
+    const found: string[] = [];
+    if (!reason.trim()) found.push("reason");
+    if (!acceptTerms) found.push("terms");
+    const nonRefundable = preview.data.type === "non_refundable" || preview.data.is_refundable === false;
+    if (nonRefundable && !acceptNonRefundable) found.push("non_refundable");
+    if (found.length) return;
+    const token = b2bSession.token();
+    if (!token || !preview.data.preview_token) return;
+    const body = { reason: reason.trim(), preview_token: preview.data.preview_token, accept_cancellation_terms: true as const, ...(nonRefundable ? { accept_non_refundable: true as const } : {}) };
+    const payload = JSON.stringify(body);
+    const key = submitted.current?.payload === payload ? submitted.current.key : cancellationIdempotencyKey();
+    submitted.current = { payload, key };
+    pending.current = true;
+    setBusy(true);
+    setSubmitError(null);
+    try {
+      await submitCancellation(booking.booking_id, body, key, { token, locale: lang });
+      dialog.current?.close();
+      status.retry();
+    } catch (error) {
+      const kind = classifyCancellationError(error);
+      if (!isRetryableCancellationFailure(kind)) submitted.current = null;
+      // A stale preview: the server's terms moved on; fetch the latest and make the user re-accept them.
+      if (kind === "conflict") { setAcceptTerms(false); setAcceptNonRefundable(false); void loadPreview(); }
+      // An uncertain outcome (network/timeout): check the real status instead of resending blindly.
+      if (kind === "network") void status.retry();
+      setSubmitError(kind);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (status.state.status === "done" && status.state.data) {
+    const s = status.state.data;
+    return (
+      <div className={live.unsupported} data-cancellation-status={s.status}>
+        <p><strong>{t("Cancellation", "الإلغاء")}:</strong> {cancellationStatusLabel(s.status, t)}</p>
+        <p>{t("Refund", "الاسترداد")}: {cancellationStatusLabel(s.refund_status, t)}</p>
+        {!active && <button type="button" className="button button--outline" onClick={() => status.retry()}>{t("Refresh", "تحديث")}</button>}
+      </div>
+    );
+  }
+
+  const nonRefundable = preview.data && (preview.data.type === "non_refundable" || preview.data.is_refundable === false);
+  return (
+    <>
+      {/* Never gated on the displayed status badge: only a verified policy that permits it shows this. */}
+      {policy.state.status === "done" && policy.state.data.can_request_cancellation && (
+        <button ref={trigger} type="button" className="button button--outline" onClick={open}>{t("Cancel booking", "إلغاء الحجز")}</button>
+      )}
+      {policy.state.status === "done" && !policy.state.data.can_request_cancellation && (
+        <p className={live.unsupported}>{t("Cancellation isn't available for this booking right now.", "الإلغاء غير متاح لهذا الحجز حاليًا.")}</p>
+      )}
+      <dialog ref={dialog} className="workspace-dialog" aria-labelledby={`${id}-title`} onClose={() => trigger.current?.focus()}>
+        <div className="workspace">
+          <h2 id={`${id}-title`}>{t("Cancel this booking?", "إلغاء هذا الحجز؟")}</h2>
+          {preview.status === "loading" && <p role="status">{t("Checking the latest cancellation terms…", "جارٍ التحقق من أحدث شروط الإلغاء…")}</p>}
+          {preview.status === "error" && <p role="alert">{t(...cancelFailureText[preview.failure!])}</p>}
+          {preview.status === "done" && preview.data && (!preview.data.verified || !preview.data.can_request_cancellation) && (
+            <p role="alert">{t("This booking can't be cancelled online right now.", "لا يمكن إلغاء هذا الحجز عبر الإنترنت الآن.")}</p>
+          )}
+          {preview.status === "done" && preview.data?.verified && preview.data.can_request_cancellation && (
+            <>
+              <CancellationPolicySummary policy={preview.data} />
+              <label>
+                {t("Reason for cancellation", "سبب الإلغاء")}
+                <textarea maxLength={1000} value={reason} disabled={busy} onChange={(event) => setReason(event.target.value)} />
+              </label>
+              <label className="choice-label">
+                <input type="checkbox" checked={acceptTerms} disabled={busy} onChange={(event) => setAcceptTerms(event.target.checked)} />
+                {t("I accept these cancellation terms.", "أوافق على شروط الإلغاء هذه.")}
+              </label>
+              {nonRefundable && (
+                <label className="choice-label">
+                  <input type="checkbox" checked={acceptNonRefundable} disabled={busy} onChange={(event) => setAcceptNonRefundable(event.target.checked)} />
+                  {t("I understand this booking is non-refundable.", "أدرك أن هذا الحجز غير قابل للاسترداد.")}
+                </label>
+              )}
+            </>
+          )}
+          {submitError && <p className="field-error" role="alert">{t(...cancelFailureText[submitError])}</p>}
+          <div className="workspace-actions">
+            <button type="button" className="button button--outline" onClick={() => dialog.current?.close()}>{t("Keep booking", "الاحتفاظ بالحجز")}</button>
+            <button
+              type="button"
+              className="button button--danger"
+              disabled={busy || preview.status !== "done" || !preview.data?.verified || !preview.data.can_request_cancellation || !reason.trim() || !acceptTerms || (!!nonRefundable && !acceptNonRefundable)}
+              onClick={() => void submit()}
+            >
+              {busy ? t("Cancelling…", "جارٍ الإلغاء…") : t("Confirm cancellation", "تأكيد الإلغاء")}
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
 /** One company booking with its guests (API builds), in the original details layout. Only the actions the
  *  API supports are offered; modifying and cancelling aren't available online, and the page says so. */
 export function LiveBookingDetailPage() {
@@ -228,11 +414,11 @@ export function LiveBookingDetailPage() {
                   <div className={live.unsupported} data-unsupported="modify-cancel">
                     <div className={live.actions}>
                       <button ref={modifyTrigger} type="button" className="button button--outline" onClick={() => modifyDialog.current?.showModal()}>{t("Modify booking", "تعديل الحجز")}</button>
-                      <Link className="button button--outline" to="/contact">{t("Cancel booking", "إلغاء الحجز")}</Link>
+                      <CancelBookingPanel booking={booking} />
                       {bookingAcceptsTickets(booking) && <Link className="button button--outline" to={`${path}/tickets/new`}>{t("Report an issue", "الإبلاغ عن مشكلة")}</Link>}
                     </div>
                     <ModifyBookingDialog booking={booking} dialogRef={modifyDialog} triggerRef={modifyTrigger} />
-                    <p>{t("Cancellations can't be made online yet; this opens a message to Royal Vacation instead.", "لا يمكن إجراء الإلغاء عبر الإنترنت بعد؛ يفتح هذا الزر رسالة إلى رويال فاكيشن بدلًا من ذلك.")}</p>
+                    <p>{t("Modifications can't be made online yet; this opens a message to Royal Vacation instead.", "لا يمكن إجراء التعديلات عبر الإنترنت بعد؛ يفتح هذا الزر رسالة إلى رويال فاكيشن بدلًا من ذلك.")}</p>
                   </div>
                 </section>
                 {booking.status === "draft" && (booking.can_resume_draft !== false || booking.confirmation_state) && (

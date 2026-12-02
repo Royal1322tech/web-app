@@ -284,6 +284,8 @@ test.describe("support tickets (mocked API)", () => {
       if (url.pathname === `/api/v1/b2b/bookings/${record.booking_id}`) return { json: { data: { ...record, guests: [] } } };
       if (url.pathname === `/api/v1/b2b/bookings/${record.booking_id}/tickets`) return { status: 503, json: {} };
       if (url.pathname === "/api/v1/b2b/tickets/categories") return categoriesFail ? { status: 500, json: {} } : { json: ["room_issue"] };
+      if (url.pathname.endsWith("/cancellation-policy")) return { json: { verified: true, free_cancellation_until: null, timezone: null, type: "unavailable", is_refundable: null, message: null, booking_status: null, currency: null, paid_cents: null, estimated_refund_cents: null, can_request_cancellation: false, preview_token: null } };
+      if (url.pathname.endsWith("/cancellation-status")) return { json: null };
       return undefined;
     }, locale);
     await page.goto(`${APP}/bookings/${record.booking_id}`);
@@ -293,7 +295,7 @@ test.describe("support tickets (mocked API)", () => {
     const report = actions.getByRole("link", { name: locale === "ar" ? "الإبلاغ عن مشكلة" : "Report an issue", exact: true });
     await expect(report).toHaveAttribute("href", `/bookings/${record.booking_id}/tickets/new`);
     await expect(actions.getByRole("button", { name: locale === "ar" ? "تعديل الحجز" : "Modify booking", exact: true })).toBeVisible();
-    await expect(actions.getByRole("link", { name: locale === "ar" ? "إلغاء الحجز" : "Cancel booking", exact: true })).toBeVisible();
+    await expect(page.getByText(locale === "ar" ? "الإلغاء غير متاح لهذا الحجز حاليًا." : "Cancellation isn't available for this booking right now.")).toBeVisible();
     await expect(page.locator("[data-booking-tickets] [data-support-state=unavailable]")).toBeVisible();
     for (const width of [1440, 820, 390]) {
       await page.setViewportSize({ width, height: 1000 });

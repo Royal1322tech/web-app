@@ -1,4 +1,5 @@
 import { stayDateIssue, toLocalDay } from "@/lib/stay-dates";
+import type { CancellationPolicy } from "@/features/bookings/live/b2b-cancellation";
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
@@ -70,6 +71,26 @@ const priceSchema = z.object({
 });
 export type RatePrice = z.infer<typeof priceSchema>;
 
+/** The policy embedded in a rate/prebook reply, read loosely: an unrecognised shape is treated as absent, never guessed. */
+function readCancellationPolicy(value: unknown): CancellationPolicy | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  return {
+    verified: v.verified === true,
+    free_cancellation_until: typeof v.free_cancellation_until === "string" ? v.free_cancellation_until : null,
+    timezone: typeof v.timezone === "string" ? v.timezone : null,
+    type: typeof v.type === "string" ? v.type : "unavailable",
+    is_refundable: typeof v.is_refundable === "boolean" ? v.is_refundable : null,
+    message: typeof v.message === "string" ? v.message : null,
+    booking_status: typeof v.booking_status === "string" ? v.booking_status : null,
+    currency: typeof v.currency === "string" ? v.currency : null,
+    paid_cents: typeof v.paid_cents === "number" ? v.paid_cents : null,
+    estimated_refund_cents: typeof v.estimated_refund_cents === "number" ? v.estimated_refund_cents : null,
+    can_request_cancellation: v.can_request_cancellation === true,
+    preview_token: typeof v.preview_token === "string" ? v.preview_token : null,
+  };
+}
+
 const optionalText = z.string().trim().min(1).nullable().optional().catch(null).transform((value) => value ?? null);
 const rateSchema = z.object({
   rate_index: z.number().int().nonnegative(),
@@ -80,6 +101,7 @@ const rateSchema = z.object({
   price: priceSchema,
   selectable: z.boolean().catch(false),
   booking_enabled: z.boolean().catch(false),
+  cancellation_policy: z.unknown().nullable().optional().catch(null).transform(readCancellationPolicy),
 });
 export type RoomRate = z.infer<typeof rateSchema>;
 
@@ -120,6 +142,7 @@ const prebookSchema = z.object({
   room_name: optionalText,
   price: priceSchema,
   booking_enabled: z.boolean().catch(false),
+  cancellation_policy: z.unknown().nullable().optional().catch(null).transform(readCancellationPolicy),
 });
 export type PrebookResult = z.infer<typeof prebookSchema>;
 

@@ -12,6 +12,8 @@ interface ImportMetaEnv {
   readonly VITE_HOTEL_SEARCH_MODE?: string;
   /** "page" filters only the loaded page; otherwise the sidebar filters and sorting are sent with the search. */
   readonly VITE_HOTEL_SEARCH_FILTERS?: string;
+  /** "true" shows "Search for a place" on the map (backend Photon/OpenStreetMap places on the Leaflet map; on in the production build). */
+  readonly VITE_ENABLE_PLACES_SEARCH?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

@@ -16,8 +16,33 @@ export interface RoomsHotelSummary {
 
 export const roomsPath = (hid: number, stayQuery: string) => `/hotels/rooms/${hid}?${stayQuery}`;
 
+/*
+ * A small, honest fallback for when router state is gone (a hard refresh, or a direct URL): exactly
+ * the same fields the suggestion/search card already gave us, kept in this browser tab only, never
+ * sent anywhere and never guessed. It never substitutes for the rooms response's own data.
+ */
+const SUMMARY_KEY = (hid: number) => `royal-vacation.hotel-summary.v1:${hid}`;
+export function persistHotelSummary(summary: RoomsHotelSummary) {
+  try { sessionStorage.setItem(SUMMARY_KEY(summary.hid), JSON.stringify(summary)); } catch { /* best-effort only */ }
+}
+function readPersistedHotelSummary(hid: number): RoomsHotelSummary | null {
+  try {
+    const raw = sessionStorage.getItem(SUMMARY_KEY(hid));
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<RoomsHotelSummary> | null;
+    if (!value || value.hid !== hid) return null;
+    return { hid, name: value.name ?? null, address: value.address ?? null, stars: value.stars ?? null, image: value.image ?? null, latitude: value.latitude ?? null, longitude: value.longitude ?? null };
+  } catch { return null; }
+}
+
 /** Reads the summary from router state, only if it belongs to this hid and has the expected shape. */
+/** Router state if present (and persisted for the next refresh); otherwise this tab's persisted copy. */
 export function readHotelSummary(state: unknown, hid: number): RoomsHotelSummary | null {
+  const fromState = readStateHotelSummary(state, hid);
+  if (fromState) { persistHotelSummary(fromState); return fromState; }
+  return readPersistedHotelSummary(hid);
+}
+function readStateHotelSummary(state: unknown, hid: number): RoomsHotelSummary | null {
   if (!state || typeof state !== "object" || !("hotel" in state)) return null;
   const hotel = (state as { hotel: unknown }).hotel;
   if (!hotel || typeof hotel !== "object") return null;

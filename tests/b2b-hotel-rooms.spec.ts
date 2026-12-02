@@ -86,7 +86,7 @@ test.describe("rooms contract (no browser)", () => {
     expect(confirmedPrice(price("108.15", { price_on_request: true }))).toBeNull();
     expect(confirmedPrice(price(null))).toBeNull();
     expect(confirmedPrice(price("108.15", { currency: null }))).toBeNull();
-    const base = { rate_index: 0, room_name: "x", bedding_type: null, meal_name: null, has_breakfast: null, price: price("108.15"), selectable: true, booking_enabled: false };
+    const base = { rate_index: 0, room_name: "x", bedding_type: null, meal_name: null, has_breakfast: null, price: price("108.15"), selectable: true, booking_enabled: false, cancellation_policy: null };
     expect(rateIsSelectable(base)).toBe(true);
     expect(rateIsSelectable({ ...base, selectable: false })).toBe(false);
     expect(rateIsSelectable({ ...base, price: price("108.15", { verified: false }) })).toBe(false);
@@ -124,7 +124,7 @@ test.describe("from search results to rooms", () => {
     await page.goto(searchUrl);
     const cards = page.locator("[data-live-hotel]");
     await expect(cards).toHaveCount(2);
-    await expect(cards.nth(1).getByRole("link")).toHaveCount(0);
+    await expect(cards.nth(1).getByRole("link", { name: "View rooms" })).toHaveCount(0);
     await expect(cards.nth(1).getByText("Room rates aren't available for this hotel yet.")).toBeVisible();
     await cards.nth(0).getByRole("link", { name: "View rooms" }).click();
     await expect(page).toHaveURL(new RegExp(`/hotels/rooms/${HID}\\?`));

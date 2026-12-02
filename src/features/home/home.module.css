@@ -1873,16 +1873,16 @@
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
-.modePanel {
-  display: grid;
-  gap: 12px;
-  margin-block-start: 12px;
-  padding: 20px 18px;
-  border: 1px solid #d6dbde;
-  border-radius: 16px;
-  background: white;
-  box-shadow: 0 6px 18px #123c4a05;
+/* The mode switch sits under the form fields, across the whole form. */
+.modeRow {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-width: 0;
 }
+.modeRow .searchModes { margin-block-start: 0; }
 .modeHint {
   margin: 0;
   color: #5b6b78;

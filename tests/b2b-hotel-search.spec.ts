@@ -433,9 +433,11 @@ test.describe("B2B hotel search: hotel cards (mocked API)", () => {
       // One concise state per card, and no development-stage banner above the results.
       await expect(card.getByText("Price on request")).toBeVisible();
       await expect(card.getByText(/Booking unavailable|aren't verified/)).toHaveCount(0);
-      // No details link and no booking action. The only control is "View location" (disabled: no coordinates here).
+      // No details link and no booking action. The only control is "View location" (a Google Maps identity link: name, address and city).
       await expect(card.locator("a:not([data-view-location-action]), button:not([data-view-location-action])")).toHaveCount(0);
-      await expect(card.locator("[data-view-location-action]")).toBeDisabled();
+      const action = card.locator("[data-view-location-action]");
+      if (await card.locator("a[data-view-location-action]").count()) await expect(action).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=.+%2C/);
+      else await expect(action).toBeDisabled(); // no name/address/city/coordinates to identify it
     }
     await expect(page.getByText(/Availability preview|prices aren't verified/)).toHaveCount(0); // no development-stage banner
     await expect(cards.getByText(/\b(reviews?|guest rating|amenities|discount)\b/i)).toHaveCount(0);

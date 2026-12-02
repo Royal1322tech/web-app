@@ -38,6 +38,7 @@ import { readStayQuery, stayQuery } from "../lib/stay-query";
 import { BookingDraftForm, type BookingStage } from "./booking-draft-form";
 // The original booking flow's cancellation card and policy sections, shown with what the API supplies (nothing yet).
 import { CancellationPolicyCard } from "@/features/demo/cancellation-policy-card";
+import { CancellationPolicySummary } from "@/features/bookings/live/cancellation-policy-view";
 import { HotelPolicySections } from "@/features/demo/hotel-policy-sections";
 import "@/features/demo/workspace.css";
 import type { ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
@@ -488,6 +489,7 @@ function RateRow({ rate, disabled, onSelect, reducePrice }: { rate: RoomRate; di
           {!rate.meal_name && rate.has_breakfast === false && <li>{t("No breakfast", "بدون إفطار")}</li>}
           {rate.bedding_type && <li><Icon name="bed" /><bdi>{rate.bedding_type}</bdi></li>}
         </ul>
+        {rate.cancellation_policy && <CancellationPolicySummary policy={rate.cancellation_policy} compact />}
       </div>
       <PriceBlock price={rate.price} provisional />
       <div className={styles.rateAction}>
@@ -725,9 +727,15 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
               <p className={styles.note}>{t("Review the conditions supplied for your selected room and rate.", "راجع الشروط المقدمة للغرفة والسعر المحددين.")}</p>
               {/* The price check doesn't include cancellation terms, hotel norms or rate terms yet: each card says
                   so instead of guessing. When the API supplies them, they belong in these same cards. */}
-              <div data-policy="not-provided">
-                <CancellationPolicyCard roomName={roomName ?? t("Room type not provided", "لم يُذكر نوع الغرفة")} rateName={step.rate.meal_name ? mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en") : t("Meals not provided", "لم تُذكر الوجبات")} />
-              </div>
+              {(review.cancellation_policy ?? step.rate.cancellation_policy) ? (
+                <div data-policy="api">
+                  <CancellationPolicySummary policy={review.cancellation_policy ?? step.rate.cancellation_policy} />
+                </div>
+              ) : (
+                <div data-policy="not-provided">
+                  <CancellationPolicyCard roomName={roomName ?? t("Room type not provided", "لم يُذكر نوع الغرفة")} rateName={step.rate.meal_name ? mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en") : t("Meals not provided", "لم تُذكر الوجبات")} />
+                </div>
+              )}
               <HotelPolicySections />
               <section className="workspace-card policy-acknowledgement" data-policy-acknowledgement>
                 <label className="choice-label">

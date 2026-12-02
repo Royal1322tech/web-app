@@ -53,3 +53,10 @@
 @media (max-width: 599px) {
   .mainImage { aspect-ratio: 4 / 3; border-radius: 16px; }
 }
+
+.mapBlock { margin-block-start: var(--space-3); min-width: 0; }
+.mapBlock :global(.single-hotel-map) { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.mapBlock :global(.single-hotel-map__canvas) { width: 100%; height: 220px; }
+.mapBlock :global(.single-hotel-map__canvas .leaflet-container) { font: inherit; }
+@media (min-width: 768px) { .mapBlock :global(.single-hotel-map__canvas) { height: 280px; } }
+.mapNote { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--subtle, #eef3f7); color: #34485f; font-size: var(--font-size-sm); }

@@ -32,6 +32,8 @@ async function signedIn(page: Page, locale: "en" | "ar" = "en") {
     if (path === "/api/v1/b2b/bookings/my-bookings") return reply(paginator([DRAFT, CONFIRMED]));
     if (path.endsWith("/tickets")) return reply(paginator([]));
     for (const item of [DRAFT, CONFIRMED]) if (path === `/api/v1/b2b/bookings/${item.booking_id}`) return reply({ data: { ...item, guests } });
+    if (path.endsWith("/cancellation-policy")) return reply({ verified: true, free_cancellation_until: null, timezone: null, type: "unavailable", is_refundable: null, message: null, booking_status: null, currency: null, paid_cents: null, estimated_refund_cents: null, can_request_cancellation: false, preview_token: null });
+    if (path.endsWith("/cancellation-status")) return reply(null);
     return reply({ message: "Not found" }, 404);
   });
   return writes;
@@ -68,13 +70,13 @@ test.describe("live booking pages in the original layout (mocked API)", () => {
     await expect(detail.getByRole("link", { name: "View voucher" })).toHaveAttribute("href", `/bookings/${CONFIRMED.booking_id}/voucher`);
     await expect(detail.getByRole("link", { name: "View invoice" })).toHaveAttribute("href", `/bookings/${CONFIRMED.booking_id}/invoice`);
     await expect(detail.getByRole("link", { name: "Report an issue" })).toHaveAttribute("href", `/bookings/${CONFIRMED.booking_id}/tickets/new`);
-    // Cancel has no API yet: a plain link to support, not a pretend button.
-    await expect(detail.getByRole("link", { name: "Cancel booking" })).toHaveAttribute("href", "/contact");
-    await expect(detail.locator("[data-unsupported=modify-cancel]")).toContainText("can't be made online yet");
+    // Cancellation policy says cancellation isn't available for this booking: no button is offered.
+    await expect(detail.getByRole("button", { name: "Cancel booking" })).toHaveCount(0);
+    await expect(detail.getByText("Cancellation isn't available for this booking right now.")).toBeVisible();
     // Modify opens the real "Modify your stay" modal (local demo layout), prefilled from the booking's
     // own dates; there's no modification API yet, so Save stays disabled with a clear explanation.
     await detail.getByRole("button", { name: "Modify booking" }).click();
-    const dialog = page.locator(".workspace-dialog");
+    const dialog = page.getByRole("dialog", { name: "Modify your stay" });
     await expect(dialog).toBeVisible();
     await expect(dialog.locator("#check-in")).toHaveAttribute("data-value", "2030-12-06");
     await expect(dialog.locator("#check-out")).toHaveAttribute("data-value", "2030-12-09");

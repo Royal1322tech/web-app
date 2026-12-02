@@ -21,8 +21,10 @@ const failureText: Record<DestinationFailure, [string, string]> = {
  * one request 400 ms after typing settles, older requests are cancelled and late replies ignored.
  * Choosing a hotel calls `onSelect`; nothing is searched until then.
  */
-export function HotelNameSearch({ onSelect, error, inputId = "hotel-name" }: {
+export function HotelNameSearch({ onSelect, onTextChange, error, inputId = "hotel-name" }: {
   onSelect: (hotel: HotelSuggestion) => void;
+  /** Fired only when the user types/edits the text (not when choosing a suggestion). */
+  onTextChange?: (text: string) => void;
   error?: string;
   inputId?: string;
 }) {
@@ -98,8 +100,10 @@ export function HotelNameSearch({ onSelect, error, inputId = "hotel-name" }: {
         aria-activedescendant={expanded && active >= 0 ? optionId(active) : undefined}
         aria-invalid={!!error}
         aria-describedby={describedBy}
-        onChange={(event) => { setText(event.target.value); setOpen(true); setActive(-1); }}
-        onFocus={() => setOpen(true)}
+        onChange={(event) => { setText(event.target.value); setOpen(true); setActive(-1); onTextChange?.(event.target.value); }}
+        // Refocusing cancels a pending close from an earlier blur (e.g. after clicking Search).
+        onFocus={() => { clearTimeout(blurTimer.current); setOpen(true); }}
+        onClick={() => { clearTimeout(blurTimer.current); setOpen(true); }}
         onBlur={() => { blurTimer.current = setTimeout(() => setOpen(false), 150); }}
         onKeyDown={onKeyDown}
       />

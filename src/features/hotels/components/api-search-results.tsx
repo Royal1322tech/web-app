@@ -51,7 +51,7 @@ export function ApiSearchResults({ criteria, onViewMap }: { criteria?: HotelSear
     return <SystemState title={t("Check your search", "راجع بيانات البحث")} description={t("Choose a destination from the list and a nationality, then search again.", "اختر وجهة من القائمة وجنسية، ثم ابحث مرة أخرى.")} />;
   }
   // Keyed by the search body: changed criteria start again at page 1 with no filters.
-  return <SearchRun key={requestKey} base={request} destinationName={destinationName(criteria.destination, locale) ?? criteria.destination} roomsQuery={stayQuery(criteria)} onViewMap={onViewMap} />;
+  return <SearchRun key={requestKey} base={request} destinationName={destinationName(criteria.destination, locale) ?? criteria.destination} cityEn={destinationName(criteria.destination, "en") ?? criteria.destination} roomsQuery={stayQuery(criteria)} onViewMap={onViewMap} />;
 }
 
 /** Waits until the value has been stable for `delay` ms, so typing or quick clicks send one search. */
@@ -66,7 +66,7 @@ function useSettled<T>(value: T, delay: number): T {
 
 const emptyPages: ReadonlyMap<number, B2BHotelSearchResult> = new Map();
 
-function SearchRun({ base, destinationName, roomsQuery, onViewMap }: { base: B2BHotelSearchRequest; destinationName: string; roomsQuery: string; onViewMap?: () => void }) {
+function SearchRun({ base, destinationName, cityEn, roomsQuery, onViewMap }: { base: B2BHotelSearchRequest; destinationName: string; cityEn: string; roomsQuery: string; onViewMap?: () => void }) {
   const { t } = useLocale();
   const server = serverSearchFilters;
   const [filters, setFilters] = useState<LiveFilters>(emptyLiveFilters);
@@ -237,7 +237,7 @@ function SearchRun({ base, destinationName, roomsQuery, onViewMap }: { base: B2B
                     </select>
                   </label>
                 </div>
-                <HotelList result={sidebarResult} filters={filters} sort={server ? "recommended" : sort} roomsQuery={roomsQuery} server={server} />
+                <HotelList result={sidebarResult} filters={filters} sort={server ? "recommended" : sort} roomsQuery={roomsQuery} server={server} city={cityEn} />
               </>
             )}
           </div>
@@ -276,7 +276,7 @@ function sortPage(hotels: B2BHotelSearchResult["hotels"], sort: PageSort) {
   }).map(({ hotel }) => hotel);
 }
 
-function HotelList({ result, filters, sort, roomsQuery, server }: { result: B2BHotelSearchResult; filters: LiveFilters; sort: PageSort; roomsQuery: string; server: boolean }) {
+function HotelList({ result, filters, sort, roomsQuery, server, city }: { result: B2BHotelSearchResult; filters: LiveFilters; sort: PageSort; roomsQuery: string; server: boolean; city: string }) {
   const { t } = useLocale();
   const shown = sortPage(filterLiveHotels(result, filters, server), sort);
   if (shown.length === 0) {
@@ -286,7 +286,7 @@ function HotelList({ result, filters, sort, roomsQuery, server }: { result: B2BH
     <ul className={styles.list} aria-label={t("Hotels", "الفنادق")}>
       {shown.map((hotel, index) => (
         <li key={`${result.page}-${hotel.result_index ?? "x"}-${index}`}>
-          <LiveHotelCard hotel={hotel} result={result} variant="row" eager={index < 2} rooms={roomsActionFor(hotel, roomsQuery, result)} showLocation />
+          <LiveHotelCard hotel={hotel} result={result} variant="row" eager={index < 2} rooms={roomsActionFor(hotel, roomsQuery, result)} showLocation city={city} />
         </li>
       ))}
     </ul>

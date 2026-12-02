@@ -6,25 +6,27 @@ import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.s
 import { useLocale } from "@/features/localization/locale-provider";
 import { ApiError } from "@/lib/api/client";
 import { fetchAreaMap, fetchHotelAreas, toMapRequest, type AreaMapResult, type HotelArea, type MapTarget } from "../api/b2b-hotel-map";
-import { haversineKm, type GeoPoint } from "../lib/geo";
+import { placesSearchEnabled, clampRadius, type PlaceDetails } from "../api/b2b-places";
+import { destinationName as destinationLabel } from "../lib/destination-name";
+import { haversineKm } from "../lib/geo";
 import { roomsPath, type RoomsHotelSummary } from "../lib/rooms-route";
 import { stayQuery } from "../lib/stay-query";
 import type { AreaMapMarker, MapCentre } from "./api-area-map";
 import { MapBoundary } from "./hotel-location";
+import { PlaceSearch } from "./place-search";
 import { ViewLocationButton } from "./view-location-button";
 import styles from "./results-map-view.module.css";
 
 const ApiAreaMap = lazy(() => import("./api-area-map"));
 
-/** URL parameters of the map view. They never hold the user's coordinates. */
-export const MAP_VIEW_PARAMS = ["view", "area", "near"] as const;
-const NO_AREA = "none";
+/** URL parameters of the map view (a chosen public place, never the user's own location). "near" is legacy. */
+export const MAP_VIEW_PARAMS = ["view", "area", "near", "place", "plat", "plng", "radius"] as const;
 const CITY_SLUG = /^[a-z][a-z0-9-]{1,39}$/;
 
 type AreasState = { key: string; areas: HotelArea[]; defaultArea: string | null; failed?: boolean };
 type MapFailure = "not_mappable" | "unavailable" | "rate_limited" | "signed_out" | "network";
 type MapState = { key: string; result?: AreaMapResult; failure?: MapFailure };
-type GeoState = { point: GeoPoint } | { failed: "denied" | "unavailable" };
+type ChosenPlace = { name: string; latitude: number; longitude: number; radius: number };
 type Sort = "distance" | "supplier";
 
 const failureText: Record<MapFailure, [string, string]> = {
@@ -37,9 +39,8 @@ const failureText: Record<MapFailure, [string, string]> = {
 
 /**
  * "View on map" for the current search (same destination, dates and guests). Split view: hotel
- * list on one side, a sticky map on the other. The Location filter preselects the city's default
- * area (removable); another area of the city can be typed; or the user's current location can be
- * used. That location stays in this browser: it is never sent, stored, put in the URL or logged.
+ * list on one side, a sticky map on the other. It opens on the city centre; an area of the city can
+ * be chosen, or (when enabled) a place with a radius. The browser's own location is never used.
  */
 export function ResultsMapView({ criteria, destinationName }: { criteria: HotelSearchCriteria; destinationName: string }) {
   const { t, locale } = useLocale();
@@ -48,7 +49,7 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
   const destination = criteria.destination;
   const city = CITY_SLUG.test(destination) ? destination : null;
   const areaParam = params.get("area");
-  const near = params.get("near") === "me";
+  const place = placesSearchEnabled ? readPlace(params) : null;
 
   // 1) The city's curated areas (and its default area).
   const areasKey = `${city ?? ""}:${language}`;
@@ -63,16 +64,16 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
       .catch(() => { if (!controller.signal.aborted) setAreasState({ key: areasKey, areas: [], defaultArea: null, failed: true }); });
     return () => controller.abort();
   }, [city, areasKey, language]);
-  const areasReady = !city || areasState?.key === areasKey;
+  // The city centre needs no area list, so it is requested at once.
+  const areasReady = !city || !areaParam || !!place || areasState?.key === areasKey;
   const areas = city && areasState?.key === areasKey ? areasState.areas : [];
-  const defaultArea = city && areasState?.key === areasKey ? areasState.defaultArea : null;
 
-  // 2) The selected area: none with "near me" or after removing the chip; else the URL's, else the default.
-  const selected = near || areaParam === NO_AREA ? null
-    : areas.find((area) => area.slug === (areaParam ?? defaultArea)) ?? null;
+  // 2) City centre by default; an area only when the user chose one; a chosen place wins over both.
+  const selected = place ? null : areas.find((area) => area.slug === areaParam) ?? null;
 
-  // 3) One map request for the area, or for the whole destination (city mode).
-  const target: MapTarget = selected ? { area: selected.slug, destination } : { destination };
+  // 3) One map request: the place (lat/lng/radius, no area), the area, or the city centre.
+  const target: MapTarget = place ? { destination, latitude: place.latitude, longitude: place.longitude, radius: place.radius }
+    : selected ? { area: selected.slug, destination } : { destination };
   // The request body is the key: it holds the target, the stay and the language (never the user's location).
   const mapKey = areasReady ? JSON.stringify(toMapRequest(target, criteria, language)) : null;
   const [mapState, setMapState] = useState<MapState | null>(null);
@@ -90,28 +91,10 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
   // While another area loads, the previous map stays on screen (no blank block); a failure replaces it.
   const result = current ? current.result ?? null : mapState?.result ?? null;
 
-  // 4) The user's location, only while "near=me" is on. Read in the browser and kept in memory.
-  const [geo, setGeo] = useState<GeoState | null>(null);
-  useEffect(() => {
-    if (!near || geo) return;
-    if (typeof navigator === "undefined" || !navigator.geolocation || !window.isSecureContext) {
-      queueMicrotask(() => setGeo({ failed: "unavailable" }));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (position) => setGeo({ point: { latitude: position.coords.latitude, longitude: position.coords.longitude } }),
-      (error) => setGeo({ failed: error.code === error.PERMISSION_DENIED ? "denied" : "unavailable" }),
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
-    );
-  }, [near, geo]);
-  const user = near && geo && "point" in geo ? geo.point : null;
-  const geoFailed = near && geo && "failed" in geo ? geo.failed : null;
-  const locating = near && !geo;
-
-  // 5) Distances (haversine, km with one decimal) from the user, the area centre or the city centre.
+  // 5) Distances (haversine, km with one decimal) from the backend's reference: the authoritative centre.
   const reference = result?.reference ?? null;
-  const from: GeoPoint | null = user ?? reference;
-  const referenceLabel = user ? t("from your location", "من موقعك")
+  const from = reference;
+  const referenceLabel = reference?.type === "place" ? t(`from ${reference.name_en}`, `من ${reference.name_ar}`)
     : reference?.type === "area" ? t(`from the centre of ${reference.name_en}`, `من وسط ${reference.name_ar}`)
     : t("from the city centre", "من وسط المدينة");
   const oneDecimal = useMemo(() => new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), [locale]);
@@ -142,10 +125,16 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
     // Filter changes replace the entry, so Back still returns to the list.
     setParams(next, { replace: true });
   };
-  const chooseArea = (slug: string) => update((next) => { next.set("area", slug); next.delete("near"); });
-  const removeArea = () => update((next) => { next.set("area", NO_AREA); next.delete("near"); });
-  const startMyLocation = () => { setGeo(null); update((next) => { next.set("area", NO_AREA); next.set("near", "me"); }); };
-  const stopMyLocation = () => { setGeo(null); update((next) => { next.set("area", NO_AREA); next.delete("near"); }); };
+  const clearPlaceParams = (next: URLSearchParams) => { for (const key of ["near", "place", "plat", "plng", "radius"]) next.delete(key); };
+  const chooseArea = (slug: string) => update((next) => { clearPlaceParams(next); next.set("area", slug); });
+  const removeArea = () => update((next) => { clearPlaceParams(next); next.delete("area"); });
+  // A place replaces any area (never both); clearing it returns to the city centre.
+  const choosePlace = (chosen: PlaceDetails, radius: number) => update((next) => {
+    clearPlaceParams(next); next.delete("area");
+    next.set("place", chosen.name); next.set("plat", String(chosen.latitude)); next.set("plng", String(chosen.longitude)); next.set("radius", String(clampRadius(radius)));
+  });
+  const changeRadius = (radius: number) => update((next) => { next.set("radius", String(clampRadius(radius))); });
+  const clearPlace = () => update((next) => { clearPlaceParams(next); next.delete("area"); });
   const showList = () => update((next) => { for (const key of MAP_VIEW_PARAMS) next.delete(key); });
 
   const cityName = reference?.type === "city" ? t(reference.name_en, reference.name_ar)
@@ -153,8 +142,8 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
   const centre: MapCentre | null = reference ? {
     latitude: reference.latitude,
     longitude: reference.longitude,
-    radiusKm: reference.type === "area" ? reference.radius_km : null,
-    label: t(`Centre of ${reference.name_en}`, `وسط ${reference.name_ar}`),
+    radiusKm: reference.type === "area" ? reference.radius_km : reference.type === "place" && place ? place.radius / 1000 : null,
+    label: reference.type === "place" ? t(reference.name_en, reference.name_ar) : t(`Centre of ${reference.name_en}`, `وسط ${reference.name_ar}`),
   } : null;
   const loading = !current;
 
@@ -169,14 +158,13 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
         <LocationFilter
           areas={areas}
           selected={selected}
-          near={near}
           cityName={cityName}
           onChoose={chooseArea}
           onRemove={removeArea}
-          onUseMyLocation={startMyLocation}
-          onStopMyLocation={stopMyLocation}
-          locating={locating}
         />
+        {placesSearchEnabled && (
+          <PlaceSearch destination={destination} language={language} place={place} onChoose={choosePlace} onRadius={changeRadius} onClear={clearPlace} />
+        )}
         <label className={styles.sort}>
           <span>{t("Sort", "الترتيب")}</span>
           <select id="map-sort" value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
@@ -193,20 +181,12 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
 
       {result && (
         <div className={styles.reference}>
-          <p data-distance-reference={user ? "user" : reference?.type ?? "city"}>
-            <strong>{user ? t("Distances from your location", "المسافات من موقعك")
+          <p data-distance-reference={reference?.type ?? "city"}>
+            <strong>{reference?.type === "place" ? t(`Distances from ${reference.name_en}`, `المسافات من ${reference.name_ar}`)
               : reference?.type === "area" ? t(`Distances from the centre of ${reference.name_en}`, `المسافات من وسط ${reference.name_ar}`)
               : t("Distances from the city centre", "المسافات من وسط المدينة")}</strong>
             <small>{t("Straight-line, approximate (not a driving distance).", "مسافة مباشرة تقريبية (وليست مسافة القيادة).")}</small>
           </p>
-          {geoFailed && (
-            <p className={styles.note} role="status" data-geo-state={geoFailed}>
-              {geoFailed === "denied"
-                ? t("Location permission was not given, so distances are from the city centre.", "لم يتم السماح بتحديد الموقع، لذلك المسافات من وسط المدينة.")
-                : t("Your location isn't available, so distances are from the city centre.", "موقعك غير متاح، لذلك المسافات من وسط المدينة.")}
-            </p>
-          )}
-          {near && <p className={styles.privacy}>{t("Your location is used only in this browser to measure distance. It is not saved or sent.", "يُستخدم موقعك في هذا المتصفح فقط لقياس المسافة، ولا يُحفظ ولا يُرسل.")}</p>}
         </div>
       )}
 
@@ -255,7 +235,7 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
                     </p>
                     <div className={styles.actions}>
                       <Link to={href} state={state} className="button button--primary">{t("View rooms", "عرض الغرف")}<Icon name="arrowRight" /></Link>
-                      <ViewLocationButton coordinates={{ latitude: hotel.latitude, longitude: hotel.longitude }} />
+                      <ViewLocationButton hotel={{ name: hotel.name, address: hotel.address, city: destinationLabel(criteria.destination, "en") ?? destinationName, latitude: hotel.latitude, longitude: hotel.longitude }} />
                     </div>
                   </div>
                 </li>
@@ -265,7 +245,7 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
           <div className={styles.mapPane} data-map-pane>
             <MapBoundary fallback={<p className={styles.error}>{t("The map could not load. The list still works.", "تعذر تحميل الخريطة. ما زالت القائمة متاحة.")}</p>}>
               <Suspense fallback={<p className={styles.note}>{t("Loading map…", "جارٍ تحميل الخريطة…")}</p>}>
-                <ApiAreaMap centre={centre} markers={markers} user={user} active={active} onActivate={setActive} onSelect={selectFromPin}
+                <ApiAreaMap centre={centre} markers={markers} active={active} onActivate={setActive} onSelect={selectFromPin}
                   formatDistance={formatDistance} referenceLabel={referenceLabel} visible={pane === "map"} />
               </Suspense>
             </MapBoundary>
@@ -276,17 +256,13 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
   );
 }
 
-/** The Location box: the selected area as a removable chip, typed suggestions from this city's areas, and "Use my current location". */
-function LocationFilter({ areas, selected, near, cityName, onChoose, onRemove, onUseMyLocation, onStopMyLocation, locating }: {
+/** The Location box: the selected area as a removable chip and typed suggestions from this city's areas. */
+function LocationFilter({ areas, selected, cityName, onChoose, onRemove }: {
   areas: HotelArea[];
   selected: HotelArea | null;
-  near: boolean;
   cityName: string;
   onChoose: (slug: string) => void;
   onRemove: () => void;
-  onUseMyLocation: () => void;
-  onStopMyLocation: () => void;
-  locating: boolean;
 }) {
   const { t } = useLocale();
   const listId = useId();
@@ -314,12 +290,6 @@ function LocationFilter({ areas, selected, near, cityName, onChoose, onRemove, o
             <button type="button" onClick={onRemove} aria-label={t(`Remove ${selected.name_en}`, `إزالة ${selected.name_ar}`)}>×</button>
           </span>
         )}
-        {near && (
-          <span className={styles.chip} data-location-chip="me">
-            {t("Your location", "موقعك")}
-            <button type="button" onClick={onStopMyLocation} aria-label={t("Stop using my location", "إيقاف استخدام موقعي")}>×</button>
-          </span>
-        )}
         {areas.length > 0 && (
           <input
             id="map-location"
@@ -338,7 +308,7 @@ function LocationFilter({ areas, selected, near, cityName, onChoose, onRemove, o
             onKeyDown={onKeyDown}
           />
         )}
-        {areas.length === 0 && !near && <span className={styles.cityOnly} data-location-city>{t(`All of ${cityName}`, `كل ${cityName}`)}</span>}
+        {areas.length === 0 && !selected && <span className={styles.cityOnly} data-location-city>{t(`All of ${cityName}`, `كل ${cityName}`)}</span>}
       </div>
       {expanded && (
         <ul id={listId} role="listbox" className={styles.options} aria-label={t(`Areas in ${cityName}`, `مناطق ${cityName}`)} onMouseDown={(event) => event.preventDefault()}>
@@ -349,12 +319,6 @@ function LocationFilter({ areas, selected, near, cityName, onChoose, onRemove, o
           ))}
         </ul>
       )}
-      {!near && (
-        <button type="button" className={`button button--outline ${styles.nearMe}`} onClick={onUseMyLocation} data-use-my-location>
-          <Icon name="pin" />{t("Use my current location", "استخدم موقعي الحالي")}
-        </button>
-      )}
-      {near && locating && <span className={styles.note} role="status">{t("Finding your location…", "جارٍ تحديد موقعك…")}</span>}
     </div>
   );
 }
@@ -366,4 +330,14 @@ function classify(error: unknown): MapFailure {
   if (error.kind === "rate_limited") return "rate_limited";
   if (error.kind === "network" || error.kind === "timeout") return "network";
   return "unavailable";
+}
+
+/** The chosen place from the URL: a name, finite coordinates and a 500–10000 m radius, or nothing. */
+function readPlace(params: URLSearchParams): ChosenPlace | null {
+  const name = params.get("place")?.trim();
+  const latitude = Number(params.get("plat"));
+  const longitude = Number(params.get("plng"));
+  if (!name || !params.get("plat") || !params.get("plng") || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  return { name: name.slice(0, 160), latitude, longitude, radius: clampRadius(Number(params.get("radius") ?? NaN)) };
 }
