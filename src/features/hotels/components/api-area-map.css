@@ -3,3 +3,10 @@
 .api-area-map, .api-area-map__wrap { height: 100%; }
 .api-area-map .hotel-map__canvas { height: 100%; min-height: 360px; }
 .hotel-map-marker--active span { background: var(--navy, #123c4a); transform: scale(1.12); box-shadow: 0 4px 12px #0003; }
+
+/* Selected place (hospital, landmark): a navy target with a permanent name label, distinct from hotel pins. */
+.area-map-place span { display: block; width: 34px; height: 34px; border: 3px solid #fff; border-radius: 50%; background: radial-gradient(circle, #fff 0 18%, var(--navy, #123c4a) 20% 100%); box-shadow: 0 0 0 3px #123c4a40, 0 2px 8px #0003; }
+.area-map-place-label { max-width: 220px; padding: 4px 8px; border: 0; border-radius: 8px; background: var(--navy, #123c4a); color: #fff; font-size: 12px; font-weight: 700; white-space: normal; }
+.area-map-place-label::before { border-top-color: var(--navy, #123c4a) !important; }
+.area-map-cluster span { display: grid; place-items: center; width: 40px; height: 40px; border: 3px solid #fff; border-radius: 50%; background: var(--brand, #0f6f74); color: #fff; font-size: 14px; font-weight: 800; box-shadow: 0 0 0 4px #0f6f7433, 0 2px 8px #0003; cursor: pointer; }
+.area-map-cluster:focus-visible span { outline: 3px solid var(--navy, #123c4a); outline-offset: 2px; }

@@ -39,12 +39,19 @@ Snapshot as of 2026-12-02. Branch `main`, HEAD `2b18d84` ("fix(support): restore
 - `hotelMapsLink` (`lib/map-link.ts`): name + address + city (English city) opens Google Maps in a new tab; `query_place_id` only with a verified ID (none exist today); otherwise coordinates, labelled "View coordinates"; otherwise disabled. Applied to result cards, map cards and the rooms page. The rooms page never uses a placeholder title as a hotel name.
 - `single-hotel-map.tsx`: rooms page header shows one Leaflet marker for the selected hotel, centred at zoom 15; without coordinates a bilingual note replaces the map; a load failure has its own fallback.
 
+### 6. Map fix and polish (after staging, uncommitted)
+- Root cause of "unavailable" after choosing Dubai Hospital: the map reply's `reference` for a place has no `name_en`, which the parser required. Names are now optional; the chosen place names the reference. Regression test uses the exact staging reply.
+- Toolbar on one row (Location | Place | Radius | Sort), restyled chip/clear button, cards, retry/empty/loading panels, a distinct place marker with label, a dashed radius circle and "Radius N km" chip, and own pixel-grid marker clustering (click zooms to the cluster; none at zoom 17+).
+- Resizing: `ResizeObserver` on the map container calls `invalidateSize` and refits the reference, radius circle and hotels unless the user has panned/zoomed; clusters recompute on `zoomend` and `resize`. Fixed a desktop bug where the map was not fitted because the mobile pane flag was false.
+- Tests added (`results-map-view.spec.ts`): real reply, retry, resize/orientation/cluster, Arabic RTL (field order, chip, radius chip, LTR map, no overflow).
+
 ## Verified results
 - `npm run lint`, `npx tsc --noEmit`, `npm run build`, `git diff --check` pass.
 - Playwright (mocked): `hotel-view-location`, `hotel-name-search`, `results-map-view`, `b2b-hotel-rooms` (75 passed); `mobile-polish`, `b2b-hotel-search`, `b2b-cancellation` (75 passed). Earlier: 137 passed across the map/search/rooms/home specs.
 - Not verified: the full e2e suite and visual QA screenshots of the new map.
 
 ## Pending manual verification (after deployment)
+- Real device check of rotation and of the map tiles (offline tests draw blank tiles).
 - Staging Dubai Hospital → Suggest → Details → Map: real reply shapes, `reference.type = place`, hotel count. The Zod schemas assume `{ data: [...] }` / `{ data: { name, address, latitude, longitude } }`.
 - Savoy Suites Hotel Apartments, Bur Dubai: confirm Google Maps shows that hotel, not Savoy Park Hotel Apartments.
 - Single-hotel map on a real phone and desktop, EN and AR.

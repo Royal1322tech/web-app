@@ -28,17 +28,20 @@ const areaSchema = z.object({
 });
 export type HotelArea = z.infer<typeof areaSchema>;
 
-// "place" (latitude/longitude/radius searches) may omit the slug, city and Arabic name.
+// "place" (latitude/longitude/radius searches) carries no name or slug: {type, destination, latitude,
+// longitude, radius_km}. The view then names it with the place the user chose.
+const optionalText = z.string().trim().min(1).nullable().optional().catch(null).transform((value) => value ?? null);
 const referenceSchema = z.object({
   type: z.enum(["area", "city", "place"]),
-  slug: z.string().trim().min(1).nullable().optional().catch(null),
-  city: z.string().trim().min(1).nullable().optional().catch(null),
-  name_en: z.string().trim().min(1),
-  name_ar: z.string().trim().min(1).nullable().optional().catch(null),
+  destination: optionalText,
+  slug: optionalText,
+  city: optionalText,
+  name_en: optionalText,
+  name_ar: optionalText,
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
   radius_km: z.number().positive().max(50).nullable().optional().catch(null),
-}).transform((value) => ({ ...value, name_ar: value.name_ar ?? value.name_en, radius_km: value.radius_km ?? null }));
+}).transform((value) => ({ ...value, name_en: value.name_en ?? value.name_ar, name_ar: value.name_ar ?? value.name_en, radius_km: value.radius_km ?? null }));
 export type MapReference = z.infer<typeof referenceSchema>;
 
 const mapHotelSchema = z.object({

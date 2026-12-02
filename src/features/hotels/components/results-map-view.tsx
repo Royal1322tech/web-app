@@ -77,6 +77,7 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
   // The request body is the key: it holds the target, the stay and the language (never the user's location).
   const mapKey = areasReady ? JSON.stringify(toMapRequest(target, criteria, language)) : null;
   const [mapState, setMapState] = useState<MapState | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (mapKey === null) return;
     const controller = new AbortController();
@@ -86,7 +87,7 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
       .then((result) => { if (!controller.signal.aborted) setMapState({ key: mapKey, result }); })
       .catch((error: unknown) => { if (!controller.signal.aborted) setMapState({ key: mapKey, failure: classify(error) }); });
     return () => controller.abort();
-  }, [mapKey, language]);
+  }, [mapKey, language, attempt]);
   const current = mapState !== null && mapState.key === mapKey ? mapState : null;
   // While another area loads, the previous map stays on screen (no blank block); a failure replaces it.
   const result = current ? current.result ?? null : mapState?.result ?? null;
@@ -94,8 +95,11 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
   // 5) Distances (haversine, km with one decimal) from the backend's reference: the authoritative centre.
   const reference = result?.reference ?? null;
   const from = reference;
-  const referenceLabel = reference?.type === "place" ? t(`from ${reference.name_en}`, `من ${reference.name_ar}`)
-    : reference?.type === "area" ? t(`from the centre of ${reference.name_en}`, `من وسط ${reference.name_ar}`)
+  // A place reply has no name: the place the user chose names it.
+  const localName = reference ? (language === "ar" ? reference.name_ar ?? reference.name_en : reference.name_en ?? reference.name_ar) : null;
+  const refName = (reference?.type === "place" ? place?.name : null) ?? localName ?? (reference?.type === "place" ? t("the selected place", "المكان المحدد") : destinationName);
+  const referenceLabel = reference?.type === "place" ? t(`from ${refName}`, `من ${refName}`)
+    : reference?.type === "area" ? t(`from the centre of ${refName}`, `من وسط ${refName}`)
     : t("from the city centre", "من وسط المدينة");
   const oneDecimal = useMemo(() => new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), [locale]);
   const formatDistance = (km: number) => oneDecimal.format(km);
@@ -137,15 +141,17 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
   const clearPlace = () => update((next) => { clearPlaceParams(next); next.delete("area"); });
   const showList = () => update((next) => { for (const key of MAP_VIEW_PARAMS) next.delete(key); });
 
-  const cityName = reference?.type === "city" ? t(reference.name_en, reference.name_ar)
+  const cityName = reference?.type === "city" ? refName
     : areas[0] ? t(areas[0].city_name_en, areas[0].city_name_ar) : destinationName;
   const centre: MapCentre | null = reference ? {
     latitude: reference.latitude,
     longitude: reference.longitude,
-    radiusKm: reference.type === "area" ? reference.radius_km : reference.type === "place" && place ? place.radius / 1000 : null,
-    label: reference.type === "place" ? t(reference.name_en, reference.name_ar) : t(`Centre of ${reference.name_en}`, `وسط ${reference.name_ar}`),
+    radiusKm: reference.type === "area" ? reference.radius_km : reference.type === "place" ? reference.radius_km ?? (place ? place.radius / 1000 : null) : null,
+    label: reference.type === "place" ? refName : t(`Centre of ${refName}`, `وسط ${refName}`),
+    kind: reference.type,
   } : null;
   const loading = !current;
+  const retry = () => { setMapState(null); setAttempt((value) => value + 1); };
 
   return (
     <section className={styles.view} data-results-map data-pane={pane} aria-label={t(`Hotels in ${destinationName} on the map`, `فنادق ${destinationName} على الخريطة`)}>
@@ -166,7 +172,7 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
           <PlaceSearch destination={destination} language={language} place={place} onChoose={choosePlace} onRadius={changeRadius} onClear={clearPlace} />
         )}
         <label className={styles.sort}>
-          <span>{t("Sort", "الترتيب")}</span>
+          <span className={styles.fieldLabel}>{t("Sort", "الترتيب")}</span>
           <select id="map-sort" value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
             <option value="distance">{t("Nearest first", "الأقرب أولًا")}</option>
             <option value="supplier">{t("Recommended", "المقترح")}</option>
@@ -182,11 +188,12 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
       {result && (
         <div className={styles.reference}>
           <p data-distance-reference={reference?.type ?? "city"}>
-            <strong>{reference?.type === "place" ? t(`Distances from ${reference.name_en}`, `المسافات من ${reference.name_ar}`)
-              : reference?.type === "area" ? t(`Distances from the centre of ${reference.name_en}`, `المسافات من وسط ${reference.name_ar}`)
+            <strong>{reference?.type === "place" ? t(`Distances from ${refName}`, `المسافات من ${refName}`)
+              : reference?.type === "area" ? t(`Distances from the centre of ${refName}`, `المسافات من وسط ${refName}`)
               : t("Distances from the city centre", "المسافات من وسط المدينة")}</strong>
             <small>{t("Straight-line, approximate (not a driving distance).", "مسافة مباشرة تقريبية (وليست مسافة القيادة).")}</small>
           </p>
+          {centre?.radiusKm ? <span className={styles.radiusChip} data-map-radius><Icon name="pin" aria-hidden="true" />{t(`Radius ${radiusText(centre.radiusKm, locale)}`, `النطاق ${radiusText(centre.radiusKm, locale)}`)}</span> : null}
         </div>
       )}
 
@@ -195,8 +202,27 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
         <button type="button" aria-pressed={pane === "map"} onClick={() => setPane("map")} data-pane-button="map">{t("Map", "الخريطة")}</button>
       </div>
 
-      {loading && <p className={styles.note} role="status" aria-busy="true" data-map-state="loading">{t("Finding hotels for the map…", "جارٍ البحث عن فنادق للخريطة…")}</p>}
-      {current?.failure && <p className={styles.error} role="alert" data-map-state={current.failure}>{t(...failureText[current.failure])}</p>}
+      {loading && (
+        <div className={styles.split} data-map-state="loading" role="status" aria-busy="true">
+          <div className={styles.listPane}>
+            <p className={styles.note}>{t("Finding hotels for the map…", "جارٍ البحث عن فنادق للخريطة…")}</p>
+            {[0, 1, 2].map((index) => <div key={index} className={styles.skeleton} aria-hidden="true" />)}
+          </div>
+          <div className={`${styles.mapPane} ${styles.mapSkeleton}`} aria-hidden="true" />
+        </div>
+      )}
+      {current?.failure && (
+        <div className={styles.errorPanel} role="alert" data-map-state={current.failure}>
+          <Icon name="info" aria-hidden="true" />
+          <p>{t(...failureText[current.failure])}</p>
+          <div className={styles.errorActions}>
+            {current.failure !== "signed_out" && current.failure !== "not_mappable" && (
+              <button type="button" className="button button--primary" onClick={retry} data-map-retry>{t("Try again", "حاول مرة أخرى")}</button>
+            )}
+            {place && <button type="button" className="button button--outline" onClick={clearPlace}>{t("Back to city centre", "العودة إلى وسط المدينة")}</button>}
+          </div>
+        </div>
+      )}
 
       {result && centre && (
         <div className={styles.split}>
@@ -209,7 +235,13 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
               </p>
             )}
             {result.data.truncated && <p className={styles.note}>{t("Showing the first 200.", "يتم عرض أول 200.")}</p>}
-            {markers.length === 0 && result.data.without_location === 0 && <p className={styles.note} data-map-state="empty">{t("No hotels were found here for these dates.", "لم يتم العثور على فنادق هنا لهذه التواريخ.")}</p>}
+            {markers.length === 0 && result.data.without_location === 0 && (
+              <div className={styles.emptyPanel} data-map-state="empty">
+                <p>{t("No hotels were found here for these dates.", "لم يتم العثور على فنادق هنا لهذه التواريخ.")}</p>
+                {place && <small>{t("Try a larger radius or another place.", "جرّب نطاقًا أوسع أو مكانًا آخر.")}</small>}
+                {place && <button type="button" className="button button--outline" onClick={clearPlace}>{t("Back to city centre", "العودة إلى وسط المدينة")}</button>}
+              </div>
+            )}
             <ol className={styles.list} data-map-list>
               {markers.map(({ hotel, distanceKm, href, state }) => (
                 <li
@@ -321,6 +353,11 @@ function LocationFilter({ areas, selected, cityName, onChoose, onRemove }: {
       )}
     </div>
   );
+}
+
+function radiusText(km: number, locale: string): string {
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(km);
+  return locale === "ar" ? `${number} كم` : `${number} km`;
 }
 
 function classify(error: unknown): MapFailure {

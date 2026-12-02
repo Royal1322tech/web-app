@@ -270,6 +270,119 @@ test.describe("View on map (results page)", () => {
     await expect(page.locator("[data-place-chip]")).toHaveCount(0);
   });
 
+  test("real staging reply for Dubai Hospital (area null, nameless place reference, null stars/image) renders hotels, marker, radius and nearest-first distances", async ({ page }) => {
+    const REAL = JSON.parse(`{"success":true,"code":"HOTEL_AREA_MAP","message":"Hotels available in the area. Prices are shown on the rooms page.","area":null,"reference":{"type":"place","destination":"dubai","latitude":25.2848034,"longitude":55.3215493,"radius_km":2},"data":{"hotels":[{"hid":7800877,"name":"Avani Deira Dubai Hotel","stars":5,"latitude":25.270908,"longitude":55.329517,"image":"https:\\/\\/cdn.worldota.net\\/t\\/640x400\\/content\\/7f\\/cd\\/7fcd65a7664becb76378d7be752f8dc0919fb621.jpeg","address":"Deira, Abu Baker Al Siddique Road, 36, Dubai"},{"hid":10698574,"name":"Nim's Apartment 104","stars":null,"latitude":25.27295,"longitude":55.31622,"image":null,"address":"Al Mateena Street, Dubai"}],"total":3,"located":2,"without_location":1,"truncated":false}}`);
+    const REF = { latitude: 25.2848034, longitude: 55.3215493 };
+    await mock(page, { map: (body) => (body.latitude !== undefined ? REAL : defaultMap(body)) });
+    await openMapFromResults(page);
+    await page.locator("#map-place").pressSequentially("dubai hosp", { delay: 20 });
+    await page.locator("[data-place-option]").filter({ hasText: "Dubai Hospital" }).click();
+
+    await expect(page.locator("[data-map-state]")).toHaveCount(0); // no "unavailable" error
+    await expect(cards(page)).toHaveCount(2);
+    await expect(cards(page).nth(0)).toContainText("Nim's Apartment 104"); // nearest first
+    await expect(cards(page).nth(0)).toContainText(`${km(REF, { latitude: 25.27295, longitude: 55.31622 })} km from Dubai Hospital`);
+    await expect(cards(page).nth(1)).toContainText("Avani Deira Dubai Hotel");
+    await expect(cards(page).nth(1)).toContainText(`${km(REF, { latitude: 25.270908, longitude: 55.329517 })} km from Dubai Hospital`);
+    await expect(page.locator("[data-map-count]")).toContainText("3 hotels, 1 without location yet");
+    await expect(page.locator("[data-distance-reference=place]")).toContainText("Distances from Dubai Hospital");
+    await expect(page.locator("[data-map-radius]")).toContainText("Radius 2 km");
+    await expect(page.locator(".leaflet-marker-icon.area-map-place")).toHaveCount(1); // the selected place's own marker
+    await expect(page.locator(".leaflet-marker-icon.hotel-map-marker")).toHaveCount(2);
+  });
+
+  const nearbyReply = (hotels: Array<[number, string, number, number]>): MapReply => (body) => body.latitude === undefined ? defaultMap(body) : ({
+    success: true, code: "HOTEL_AREA_MAP", area: null,
+    reference: { type: "place", destination: "dubai", latitude: 25.2848034, longitude: 55.3215493, radius_km: 2 },
+    data: { hotels: hotels.map(([hid, name, latitude, longitude]) => ({ hid, name, stars: null, latitude, longitude, image: null, address: null })), total: hotels.length, located: hotels.length, without_location: 0, truncated: false },
+  });
+  const chooseHospital = async (page: Page) => {
+    await openMapFromResults(page);
+    await page.locator("#map-place").pressSequentially("dubai hosp", { delay: 20 });
+    await page.locator("[data-place-option]").filter({ hasText: "Dubai Hospital" }).click();
+    await expect(cards(page).first()).toBeVisible();
+  };
+  /** Every pin, cluster and the place marker lies inside the map container. */
+  const allInside = (page: Page) => page.evaluate(() => {
+    const box = document.querySelector("[data-area-map] .leaflet-container")!.getBoundingClientRect();
+    return [...document.querySelectorAll("[data-area-map] .leaflet-marker-icon")].every((el) => {
+      const r = el.getBoundingClientRect();
+      return r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+    });
+  });
+
+  test("the map refits after a viewport resize and an orientation change, and clusters stay correct while zooming and resizing", async ({ page }) => {
+    // A and B ~20 m apart (cluster at the fitted zoom); C ~1.4 km away.
+    await mock(page, { map: nearbyReply([[1, "Pin A", 25.2700, 55.3160], [2, "Pin B", 25.27018, 55.3160], [3, "Pin C", 25.2850, 55.3300]]) });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await chooseHospital(page);
+    await page.locator("[data-area-map]").scrollIntoViewIfNeeded();
+    await expect(page.locator(".area-map-cluster")).toHaveCount(1);
+    await expect(page.locator(".area-map-cluster")).toHaveText("2");
+    await expect(page.locator(".leaflet-marker-icon.hotel-map-marker")).toHaveCount(1);
+    await expect.poll(() => allInside(page)).toBe(true);
+
+    // Phone portrait, then landscape: everything is refitted into the new size.
+    for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(size);
+      if (size.width < 900) await page.locator("[data-pane-button=map]").click();
+      await expect(page.locator(".area-map-cluster")).toHaveCount(1);
+      await expect(page.locator(".leaflet-marker-icon.hotel-map-marker")).toHaveCount(1);
+      await expect.poll(() => allInside(page)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+
+    // Zooming in splits the cluster (click zooms to its hotels, so all three pins show); a resize afterwards keeps the user's view and the pins.
+    await page.locator(".area-map-cluster").click();
+    await expect(page.locator(".area-map-cluster")).toHaveCount(0);
+    await expect(page.locator(".leaflet-marker-icon.hotel-map-marker")).toHaveCount(3);
+    await page.setViewportSize({ width: 1100, height: 760 });
+    await expect(page.locator(".area-map-cluster")).toHaveCount(0);
+    await expect(page.locator(".leaflet-marker-icon.hotel-map-marker")).toHaveCount(3);
+  });
+
+  test("Arabic (RTL): controls, chip, radius and states lay out right-to-left without overflow; the map stays LTR", async ({ page }) => {
+    await mock(page, { map: nearbyReply([[1, "Pin A", 25.2700, 55.3160], [3, "Pin C", 25.2850, 55.3300]]) }, "ar");
+    for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      await page.goto(`${APP}/search?${stay("dubai")}`);
+      await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+      await page.locator("[data-view-on-map]").click();
+      await page.locator("#map-place").pressSequentially("dubai hosp", { delay: 20 });
+      await page.locator("[data-place-option]").filter({ hasText: "Dubai Hospital" }).click();
+      await expect(page.locator("[data-map-radius]")).toContainText("النطاق 2 كم");
+      await expect(page.locator("[data-distance-reference=place]")).toContainText("المسافات من");
+      await expect(page.locator("[data-area-map] > div").first()).toHaveAttribute("dir", "ltr");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      // RTL order: the Location field starts on the right, so it sits to the right of the Search-for-a-place field.
+      if (size.width >= 1100) {
+        const loc = await page.locator("[data-location-filter]").boundingBox();
+        const plc = await page.locator("[data-place-search] > div").first().boundingBox();
+        expect(loc!.x).toBeGreaterThan(plc!.x);
+      }
+      // The chip's clear control stays inside the field box.
+      const box = await page.locator("[data-place-chip]").boundingBox();
+      const field = await page.locator("[data-place-search] > div").first().boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(field!.x - 1);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(field!.x + field!.width + 1);
+    }
+  });
+
+  test("a failed map request shows a retry panel (not a blank page) and Retry recovers", async ({ page }) => {
+    let status = 503;
+    await mock(page, { map: (body) => defaultMap(body), mapStatus: 200 });
+    await page.route("https://api.royal.test/api/v1/b2b/hotels/map", async (route) => {
+      if (status === 503) return route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, json: { message: "down" } });
+      return route.fallback();
+    });
+    await openMapFromResults(page);
+    await expect(page.locator("[data-map-state=unavailable]")).toBeVisible();
+    await expect(page.locator("[data-map-retry]")).toBeVisible();
+    status = 200;
+    await page.locator("[data-map-retry]").click();
+    await expect(cards(page).first()).toBeVisible();
+  });
+
   test("a city without curated areas uses the city centre (no chip)", async ({ page }) => {
     const api = await mock(page);
     await openMapFromResults(page, "paris");

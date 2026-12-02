@@ -150,13 +150,14 @@ export function PlaceSearch({ destination, language, place, onChoose, onRadius, 
   const failure = detailsFailure ?? current?.failure ?? null;
 
   return (
-    <div className={styles.location} data-place-search>
+    <div className={styles.placeGroup} data-place-search>
+     <div className={styles.location}>
       <label htmlFor="map-place" className={styles.locationLabel}><Icon name="search" />{t("Search for a place", "ابحث عن مكان")}</label>
       <div className={`${styles.locationBox} ${auto.box}`}>
         {place && (
           <span className={styles.chip} data-place-chip>
             <bdi>{place.name}</bdi>
-            <button type="button" onClick={clear} aria-label={t(`Clear ${place.name}`, `مسح ${place.name}`)}>×</button>
+            <button type="button" onClick={clear} title={t("Clear place", "مسح المكان")} aria-label={t(`Clear ${place.name}`, `مسح ${place.name}`)}>×</button>
           </span>
         )}
         <input
@@ -193,14 +194,17 @@ export function PlaceSearch({ destination, language, place, onChoose, onRadius, 
           </div>
         )}
       </div>
+      {resolving && <p className={styles.note} role="status">{t("Finding this place…", "جارٍ تحديد المكان…")}</p>}
+      {failure && (
+        <p id={`${listId}-error`} className={`${styles.note} ${auto.error}`} role="alert" data-place-state={failure}>{t(...failureText[failure])}</p>
+      )}
+     </div>
       <label className={styles.sort}>
-        <span>{t("Radius", "النطاق")}</span>
+        <span className={styles.fieldLabel}>{t("Radius", "النطاق")}</span>
         <select id="map-radius" value={place?.radius ?? radius} onChange={(event) => { const next = Number(event.target.value); setRadius(next); if (place) onRadius(next); }}>
           {RADII.map((metres) => <option key={metres} value={metres}>{radiusLabel(metres)}</option>)}
         </select>
       </label>
-      {resolving && <p className={styles.note} role="status">{t("Finding this place…", "جارٍ تحديد المكان…")}</p>}
-      {failure && <p id={`${listId}-error`} className={`${styles.note} ${auto.error}`} role="alert" data-place-state={failure}>{t(...failureText[failure])}</p>}
     </div>
   );
 }
