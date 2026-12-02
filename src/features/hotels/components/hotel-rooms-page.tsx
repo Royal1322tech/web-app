@@ -39,9 +39,9 @@ import { AlternativeDates, HotelsYouMayLike, LiveHotelIntro } from "./live-hotel
 import { readStayQuery, stayQuery } from "../lib/stay-query";
 import { BookingDraftForm, type BookingStage } from "./booking-draft-form";
 // The original booking flow's cancellation card and policy sections, shown with what the API supplies (nothing yet).
-import { CancellationPolicyCard } from "@/features/demo/cancellation-policy-card";
 import { CancellationPolicySummary } from "@/features/bookings/live/cancellation-policy-view";
-import { HotelPolicySections } from "@/features/demo/hotel-policy-sections";
+import { policyKind, policyLine } from "@/features/bookings/live/cancellation-policy-model";
+import { BookingPolicyCard, PolicyAcknowledgement, UnsuppliedStayTerms, type SelectedPolicy } from "./booking-policy-step";
 import "@/features/demo/workspace.css";
 import type { ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
 import { CatalogShell } from "./catalog-shell";
@@ -617,8 +617,17 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
   const [reached, setReached] = useState<BookingStage>(1);
   const [draftCreated, setDraftCreated] = useState(false);
   const [confirmView, setConfirmView] = useState<ConfirmationView>("draft");
-  // Step 3's acknowledgement: that the information shown was reviewed, not that any terms were accepted.
-  const [policyReviewed, setPolicyReviewed] = useState(false);
+  // Step 3's terms: the price check's, else the selected rate's. One reading for every step.
+  const checkedPolicy = review.cancellation_policy ?? step.rate.cancellation_policy;
+  const kind = policyKind(checkedPolicy, now);
+  const selectedPolicy: SelectedPolicy = { policy: checkedPolicy, kind, source: review.cancellation_policy ? "prebook" : "rate" };
+  // The acknowledgement belongs to exactly these terms: a new price check, rate or term (a passed
+  // deadline included) clears it.
+  const policySignature = JSON.stringify([review.review_token, step.rate.rate_index, kind, checkedPolicy?.type, checkedPolicy?.is_refundable, checkedPolicy?.free_cancellation_until, checkedPolicy?.timezone, checkedPolicy?.message]);
+  const [acknowledged, setAcknowledged] = useState<string | null>(null);
+  const policyReviewed = acknowledged === policySignature;
+  if (stage === 4 && !policyReviewed && !draftCreated) setStage(3);
+  const policySummary = policyLine(checkedPolicy, kind, locale, t);
   const stageHeading = useRef<HTMLHeadingElement>(null);
   // The Result step opens only when the backend reports something other than a draft.
   const shown: BookingStage = draftCreated && confirmView !== "draft" ? 5 : draftCreated ? 4 : stage;
@@ -653,11 +662,11 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
   const children = request.guests.reduce((sum, room) => sum + room.children.length, 0);
   const stateName = expired && !draftCreated ? "review-expired" : changed && !step.accepted ? "review-price-changed" : "review";
   return (
-    <section className={styles.panel} aria-labelledby="review-title" data-rooms-state={stateName} data-booking-stage={shown}>
+    <section className={`${styles.panel} ${styles.bookingFlow}`} aria-labelledby="review-title" data-rooms-state={stateName} data-booking-stage={shown}>
       <h2 id="review-title" ref={headingRef} tabIndex={-1} className={styles.reviewTitle}>
         {changed && !step.accepted ? t("The price has changed", "تغيّر السعر") : t("Review your room", "راجع غرفتك")}
       </h2>
-      <BookingProgress current={shown} reached={reached} locked={draftCreated} onGo={go} />
+      <BookingProgress current={shown} reached={policyReviewed ? reached : (Math.min(reached, 3) as BookingStage)} locked={draftCreated} onGo={go} />
 
       {expired && !draftCreated ? (
         <p className={styles.expiredBar} role="alert">
@@ -729,29 +738,14 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
               <p className={styles.stepEyebrow}>{t("03 · CANCELLATION POLICY", "٠٣ · سياسة الإلغاء")}</p>
               <h3 id={`${ackId}-policy`} ref={stageHeading} tabIndex={-1} className={styles.policyTitle}>{t("Cancellation Policy", "سياسة الإلغاء")}</h3>
               <p className={styles.note}>{t("Review the conditions supplied for your selected room and rate.", "راجع الشروط المقدمة للغرفة والسعر المحددين.")}</p>
-              {/* The price check doesn't include cancellation terms, hotel norms or rate terms yet: each card says
-                  so instead of guessing. When the API supplies them, they belong in these same cards. */}
-              {(review.cancellation_policy ?? step.rate.cancellation_policy) ? (
-                <div data-policy="api">
-                  <CancellationPolicySummary policy={review.cancellation_policy ?? step.rate.cancellation_policy} />
-                </div>
-              ) : (
-                <div data-policy="not-provided">
-                  <CancellationPolicyCard roomName={roomName ?? t("Room type not provided", "لم يُذكر نوع الغرفة")} rateName={step.rate.meal_name ? mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en") : t("Meals not provided", "لم تُذكر الوجبات")} />
-                </div>
-              )}
-              <HotelPolicySections />
-              <section className="workspace-card policy-acknowledgement" data-policy-acknowledgement>
-                <label className="choice-label">
-                  <input type="checkbox" checked={policyReviewed} onChange={(event) => setPolicyReviewed(event.target.checked)} />
-                  {t("I have reviewed the cancellation and stay information shown above, including what wasn't supplied.", "راجعت معلومات الإلغاء والإقامة الموضحة أعلاه، بما في ذلك ما لم يُقدَّم.")}
-                </label>
-                <p className={styles.note}>{t("This isn't an acceptance of cancellation terms: none were supplied. Ask Royal Vacation for them before you confirm.", "هذا ليس قبولًا لشروط إلغاء، فلم تُقدَّم أي شروط. اطلبها من رويال فاكيشن قبل التأكيد.")} <Link to="/contact">{t("Contact Royal Vacation", "تواصل مع رويال فاكيشن")}</Link></p>
+              <BookingPolicyCard selected={selectedPolicy} roomName={roomName ?? t("Room type not provided", "لم يُذكر نوع الغرفة")} mealName={step.rate.meal_name ? mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en") : null} />
+              <UnsuppliedStayTerms />
+              <PolicyAcknowledgement selected={selectedPolicy} checked={policyReviewed} onChange={(checked) => setAcknowledged(checked ? policySignature : null)}>
                 <div className={styles.stepActions}>
                   <button type="button" className="button button--outline" onClick={() => go(2)}>{t("Back to guest details", "العودة إلى بيانات الضيوف")}</button>
                   <button type="button" className="button button--primary" disabled={expired || !policyReviewed} onClick={() => go(4)}>{t("Continue to Payment Details", "المتابعة إلى بيانات الدفع")}</button>
                 </div>
-              </section>
+              </PolicyAcknowledgement>
             </section>
           )}
 
@@ -769,7 +763,7 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
               onCreated={onCreated}
               onConfirmView={setConfirmView}
               prices={{ customer: latest.amount, agency: latest.agencyAmount ?? null, currency: latest.currency }}
-              stay={{ roomName: roomName ?? null, checkin: request.checkin, checkout: request.checkout }}
+              stay={{ roomName: roomName ?? null, checkin: request.checkin, checkout: request.checkout, cancellation: [policySummary.title, policySummary.detail].filter(Boolean).join(" · ") }}
             />
           )}
         </div>
@@ -798,7 +792,11 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
           <dl className={styles.sidebarFacts} data-sidebar-price>
             <div className={styles.sidebarTotal}><dt>{t("Customer price", "سعر العميل")}</dt><dd><Money amount={latest.amount} currency={latest.currency} /></dd></div>
           </dl>
-          <div className={styles.sidebarPolicy}><strong>{t("Cancellation terms", "شروط الإلغاء")}</strong><span>{t("Not provided", "غير متوفرة")}</span></div>
+          <div className={styles.sidebarPolicy} data-sidebar-policy={kind}>
+            <strong>{t("Cancellation terms", "شروط الإلغاء")}</strong>
+            <span>{policySummary.title}</span>
+            {policySummary.detail && <span>{policySummary.detail}</span>}
+          </div>
         </aside>
       </div>
     </section>

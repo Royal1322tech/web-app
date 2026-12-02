@@ -51,7 +51,13 @@
   .docToolbar :global(.button) { flex: 1 1 100%; justify-content: center; }
   .docHint { text-align: start; }
 }
+.screenOnly { justify-self: start; min-height: 44px; }
 @media print {
+  /* The workspace print rules hide every <header> (the site's); the document keeps its own, without the breadcrumb. */
+  .document > .docHeader { display: flex !important; }
+  :global(body:has([data-live-document]) main > nav) { display: none !important; }
+  .screenOnly { display: none !important; }
+  .section { break-inside: avoid; }
   .docToolbar, .docHint { display: none; }
   .document { border: 0; padding: 0; }
 }

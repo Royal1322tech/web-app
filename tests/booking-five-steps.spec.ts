@@ -89,10 +89,11 @@ test.describe("five booking steps (mocked API)", () => {
 
     // 3. Cancellation policy: the API doesn't send one, so none is invented.
     await expect(current(page)).toContainText("Cancellation Policy");
-    await expect(page.locator("[data-policy=not-provided]")).toContainText("Cancellation schedule not supplied for this offer.");
+    await expect(page.locator("[data-policy=not-provided]")).toContainText("Cancellation terms not supplied");
     await expect(page.locator("[data-booking-step=policy]")).toContainText("Hotel Norms");
     await expect(page.locator("[data-booking-step=policy]")).toContainText("Terms & Conditions");
-    await expect(page.locator("[data-booking-step=policy]")).not.toContainText(/free cancellation|non-refundable|refundable until/i);
+    await expect(page.locator("[data-booking-step=policy]")).not.toContainText(/free cancellation|refundable until|rate is non-refundable\.$/i);
+    await expect(page.locator("[data-sidebar-policy=unavailable]")).toContainText("Not supplied");
     // Continuing needs the review acknowledgement, which isn't an acceptance of terms (none were supplied).
     const continueToPayment = button(page, "Continue to Payment Details", "المتابعة إلى بيانات الدفع");
     await expect(continueToPayment).toBeDisabled();

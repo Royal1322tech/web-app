@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/money";
 import { bookingStatusLabel, classifyBookingError, getBooking, type LiveBooking, type LiveGuest } from "./b2b-bookings";
 import { bookingDate, bookingIsConfirmed, bookingNights } from "./live-booking-ui";
 import styles from "./live-bookings.module.css";
+import { useVoucherPolicy, VoucherCancellationPolicy } from "./voucher-cancellation";
 
 /*
  * Voucher and invoice pages for real bookings, in the original document layout. The API has no voucher
@@ -81,6 +82,9 @@ const stamp = (value: string | null) => (value ? `${value.slice(0, 16).replace("
 /** The voucher layout with the booking record only; not the supplier's voucher. */
 export function LiveVoucherPage() {
   const { t } = useLocale();
+  const { id = "" } = useParams();
+  // Read beside the booking; the voucher renders whether or not the terms arrive.
+  const policy = useVoucherPolicy(id);
   return (
     <DocumentShell title={t("Travel voucher", "قسيمة السفر")} kind="voucher">
       {(booking) => (
@@ -98,7 +102,7 @@ export function LiveVoucherPage() {
           </div>
           <section className={styles.section}>
             <h3>{t("Hotel", "الفندق")}</h3>
-            <div><p>{t("Hotel name, address and telephone aren't included in the booking record.", "لا يتضمن سجل الحجز اسم الفندق وعنوانه وهاتفه.")}</p></div>
+            <div><p>{t("Hotel name, address and telephone aren't available online for this booking yet. Confirm them with Royal Vacation before travel.", "اسم الفندق وعنوانه وهاتفه غير متاحة عبر الإنترنت لهذا الحجز بعد. تأكد منها مع رويال فاكيشن قبل السفر.")}</p></div>
           </section>
           <section className={styles.section}>
             <h3>{t("Booking details", "تفاصيل الحجز")}</h3>
@@ -127,10 +131,7 @@ export function LiveVoucherPage() {
               ) : <p>{t("No guests recorded.", "لا يوجد ضيوف مسجلون.")}</p>}
             </div>
           </section>
-          <section className={styles.section}>
-            <h3>{t("Cancellation policy", "سياسة الإلغاء")}</h3>
-            <div><p>{t("Cancellation policy information wasn't supplied for this booking. This doesn't mean it's non-refundable: confirm the terms with Royal Vacation before cancelling.", "لم تُقدَّم معلومات سياسة الإلغاء لهذا الحجز. هذا لا يعني أنه غير قابل للاسترداد: تأكد من الشروط مع رويال فاكيشن قبل الإلغاء.")}</p></div>
-          </section>
+          <VoucherCancellationPolicy resource={policy} />
           <p className={styles.footer}>{t("Royal Vacation partner workspace · Room allocation, check-in times and amenities are subject to the property.", "مساحة شركاء رويال فاكيشن · توزيع الغرف ومواعيد الوصول والمرافق تخضع للفندق.")}</p>
         </article>
       )}

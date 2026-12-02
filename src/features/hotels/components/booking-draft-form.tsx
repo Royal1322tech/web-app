@@ -76,7 +76,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
   /** The confirmed prices from the price check, exactly as sent (null when not provided). */
   prices: { customer: string; agency: string | null; currency: string };
   /** Display only, for the payment step's booking review; no business logic depends on it. */
-  stay?: { roomName: string | null; checkin: string; checkout: string };
+  stay?: { roomName: string | null; checkin: string; checkout: string; cancellation?: string };
 }) {
   const { t, locale } = useLocale();
   const b2b = useB2BSession();
@@ -384,6 +384,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
         <dl className={styles.reviewDetails}>
           {stay?.roomName && <div><dt>{t("Room", "الغرفة")}</dt><dd><bdi>{stay.roomName}</bdi></dd></div>}
           {stay && <div><dt>{t("Dates", "التواريخ")}</dt><dd><bdi dir="ltr">{formatCalendarDate(stay.checkin, locale)} – {formatCalendarDate(stay.checkout, locale)}</bdi></dd></div>}
+          {stay?.cancellation && <div data-payment-policy><dt>{t("Cancellation terms", "شروط الإلغاء")}</dt><dd><bdi>{stay.cancellation}</bdi></dd></div>}
           <div><dt>{t("Lead guest", "الضيف الرئيسي")}</dt><dd>{leadName ? <bdi>{leadName}</bdi> : t("Not entered yet", "لم يُدخل بعد")}</dd></div>
           <div><dt>{t("Contact", "التواصل")}</dt><dd><bdi dir="ltr">{[contactValue.email, contactValue.phone].filter(Boolean).join(" · ") || t("Not entered yet", "لم يُدخل بعد")}</bdi></dd></div>
         </dl>

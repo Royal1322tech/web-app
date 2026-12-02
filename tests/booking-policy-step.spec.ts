@@ -1,0 +1,220 @@
+import { expect, test, type Page, type Request } from "@playwright/test";
+
+/*
+ * One cancellation policy across booking step 3, the stay summary, the acknowledgement, payment and
+ * the voucher. MOCKED replies only (port 4176 calls api.royal.test); nothing is booked or charged.
+ */
+const APP = "http://127.0.0.1:4176";
+const COMPANY = "8f14e45f-ceea-467a-9575-3c4b1f0b5c1a";
+const BOOKING = "b6f0c1d2-0000-4000-8000-000000000001";
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Accept, Authorization, Content-Type, X-Locale, Idempotency-Key", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+const profile = { message: "ok", data: { user: { id: 7, name: "Laila Hassan", email: "laila@example.com" }, company: { id: COMPANY, name: "Nile Gate Tours", legal_name: "Nile Gate Tours LLC", display_name: "Nile Gate Tours", status: "approved", account_currency: "USD", preferred_locale: "en", country_code: "EG", city: "Alexandria", address: "1 Corniche Road", business_type: "travel_agency", registration_no: "CR-1", tax_no: null, employee_count: 12 }, membership: { role_code: "company_admin", status: "active" } } };
+const price = { verified: true, selling_price: "108.15", agency_purchase_price: "103.00", currency: "USD", price_on_request: false };
+const customers = { current_page: 1, data: [{ id: "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d", first_name: "Nour", last_name: "Adel", email: "nour@example.test", phone: null, created_at: "2030-11-01T10:00:00+00:00", updated_at: "2030-11-01T10:00:00+00:00" }], last_page: 1, per_page: 20, total: 1 };
+const policy = (extra: Record<string, unknown> = {}) => ({ verified: true, free_cancellation_until: "2030-12-05T20:00:00+00:00", timezone: "Asia/Dubai", type: "free_cancellation", is_refundable: true, message: null, booking_status: null, currency: "USD", paid_cents: null, estimated_refund_cents: null, can_request_cancellation: false, preview_token: null, ...extra });
+const roomsUrl = `${APP}/hotels/rooms/8675779?${new URLSearchParams({ destination: "dubai", nationality: "EG", checkIn: "2030-12-10", checkOut: "2030-12-12", rooms: JSON.stringify([{ adults: 1, childAges: [] }]) })}`;
+const START = new Date("2030-11-01T10:00:00Z");
+
+interface Scenario { ratePolicy?: unknown; prebookPolicy?: () => unknown; locale?: "en" | "ar"; expiresIn?: number; voucher?: () => { status?: number; json: unknown } }
+
+async function mock(page: Page, scenario: Scenario = {}) {
+  const calls: { path: string; request: Request }[] = [];
+  await page.clock.install({ time: START });
+  await page.addInitScript(({ companyId, locale }) => {
+    if (!sessionStorage.getItem("royal-travel.b2b-session.v1")) sessionStorage.setItem("royal-travel.b2b-session.v1", JSON.stringify({ token: "12|x", expiresAt: Date.now() + 36_000_000, companyId }));
+    localStorage.setItem("royal-vacation.locale", locale);
+  }, { companyId: COMPANY, locale: scenario.locale ?? "en" });
+  await page.route("https://api.royal.test/**", (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const path = new URL(request.url()).pathname;
+    calls.push({ path, request });
+    const reply = (json: unknown, status = 200) => route.fulfill({ status, headers: cors, json });
+    if (path === "/api/v1/b2b/me") return reply(profile);
+    if (path === "/api/v1/foundation-check") return reply({ locale: "en", direction: "ltr" });
+    if (path.endsWith("/rooms")) return reply({ hotel_hid: 8675779, rooms_token: "a".repeat(48), expires_in_seconds: 900, total: 1, rooms: [{ rate_index: 0, room_name: "Test Room", bedding_type: "double", meal_name: "breakfast", has_breakfast: true, price, selectable: true, booking_enabled: false, cancellation_policy: scenario.ratePolicy ?? null }] });
+    if (path.endsWith("/rooms/select")) return reply({ selection_token: "b".repeat(48), expires_in_seconds: 600, room_name: "Test Room", price, next_step: "prebook" });
+    if (path.endsWith("/rooms/prebook")) return reply({ status: "rechecked", review_token: "c".repeat(48), expires_in_seconds: scenario.expiresIn ?? 600, price_changed: false, review_required: true, room_name: "Test Room", price, booking_enabled: false, cancellation_policy: scenario.prebookPolicy?.() ?? null });
+    if (path === "/api/v1/b2b/customers") return reply(customers);
+    if (path === `/api/v1/b2b/bookings/${BOOKING}`) return reply({ data: { booking_id: BOOKING, booking_no: "HTL-TEST0000000001", order_no: "ORD-TEST0000000001", service_type: "hotel", status: "confirmed", currency: "USD", customer_total: "118.55", check_in: "2030-12-10", check_out: "2030-12-12", rooms_count: 1, confirmed_at: "2030-11-01T09:00:00+00:00", guests: [{ first_name: "Hana", last_name: "Adel", guest_type: "adult", is_lead: true }] } });
+    if (path.endsWith("/cancellation-policy")) { const r = scenario.voucher?.() ?? { json: { data: policy() } }; return reply(r.json, r.status ?? 200); }
+    return reply({ message: "Not found" }, 404);
+  });
+  return calls;
+}
+
+const card = (page: Page) => page.locator("[data-booking-step=policy] [data-policy]");
+const ack = (page: Page) => page.locator("[data-policy-acknowledgement] input[type=checkbox]");
+const sidebar = (page: Page) => page.locator("[data-sidebar-policy]");
+const toPaymentButton = (page: Page) => page.getByRole("button", { name: "Continue to Payment Details" });
+
+async function toPolicy(page: Page) {
+  await page.goto(roomsUrl);
+  await page.getByRole("button", { name: "Select room" }).click();
+  await page.getByRole("button", { name: "Continue to guest details" }).click();
+  await page.locator("[data-customer-picker]").getByRole("radio", { name: "Nour Adel" }).check();
+  await page.locator("[data-draft-contact] input[type=tel]").fill("+201000000001");
+  const row = page.locator("[data-guest]").first();
+  await row.locator("input").nth(0).fill("Laila");
+  await row.locator("input").nth(1).fill("Hassan");
+  await page.getByRole("button", { name: "Continue to cancellation policy" }).click();
+}
+
+test.describe("booking step 3", () => {
+  test("a verified free policy from the price check reads the same everywhere, in its timezone, with no booking call", async ({ page }) => {
+    const calls = await mock(page, { prebookPolicy: () => policy() });
+    await toPolicy(page);
+    await expect(card(page)).toHaveAttribute("data-policy-kind", "free");
+    // 20:00 UTC is 00:00 the next day in Dubai: the backend's instant, with nothing subtracted.
+    await expect(card(page).locator("[data-policy-deadline]")).toContainText("Dec 6, 2030");
+    await expect(card(page).locator("[data-policy-deadline]")).toContainText("Asia/Dubai");
+    await expect(sidebar(page)).toContainText("Free cancellation");
+    await expect(sidebar(page)).toContainText("Dec 6, 2030");
+    await expect(page.locator("[data-policy-acknowledgement]")).toContainText("free cancellation until Dec 6, 2030");
+    await expect(page.locator("[data-booking-stage]")).not.toContainText(/Not provided|none were supplied|103\.00/);
+    await expect(page.locator("[data-stay-terms]")).toContainText("Hotel Norms");
+    await expect(page.locator("[data-stay-terms]")).toContainText("Terms & Conditions");
+    await expect(toPaymentButton(page)).toBeDisabled();
+    await ack(page).check();
+    await toPaymentButton(page).click();
+    await expect(page.locator("[data-payment-policy]")).toContainText("Dec 6, 2030");
+    expect(calls.filter((call) => call.path.includes("/bookings"))).toHaveLength(0);
+  });
+
+  test("no estimated refund amount on any pre-confirmation stage, even when the reply carries one", async ({ page }) => {
+    const withRefund = policy({ estimated_refund_cents: 9999, paid_cents: 10300 });
+    await mock(page, { ratePolicy: withRefund, prebookPolicy: () => withRefund });
+    const clean = async () => expect(page.locator("main")).not.toContainText(/99\.99|103\.00|Estimated refund/i);
+    await page.goto(roomsUrl);
+    await expect(page.locator("[data-rate-index] [data-policy-kind=free]")).toBeVisible();
+    await clean();
+    await page.getByRole("button", { name: "Select room" }).click();
+    await clean();
+    await page.getByRole("button", { name: "Continue to guest details" }).click();
+    await page.locator("[data-customer-picker]").getByRole("radio", { name: "Nour Adel" }).check();
+    await page.locator("[data-draft-contact] input[type=tel]").fill("+201000000001");
+    const row = page.locator("[data-guest]").first();
+    await row.locator("input").nth(0).fill("Laila");
+    await row.locator("input").nth(1).fill("Hassan");
+    await page.getByRole("button", { name: "Continue to cancellation policy" }).click();
+    await expect(card(page).locator("[data-policy-deadline]")).toContainText("Dec 6, 2030");
+    await clean();
+    await ack(page).check();
+    await toPaymentButton(page).click();
+    await expect(page.locator("[data-payment-policy]")).toContainText("Dec 6, 2030");
+    await clean();
+  });
+
+  const cases: [string, Scenario, string, RegExp, RegExp][] = [
+    ["non-refundable, from the selected rate", { ratePolicy: policy({ type: "non_refundable", is_refundable: false, free_cancellation_until: null }) }, "non_refundable", /Non-refundable/, /this rate is non-refundable/],
+    ["expired free deadline", { prebookPolicy: () => policy({ free_cancellation_until: "2030-10-01T00:00:00+00:00" }) }, "free_expired", /Free cancellation ended/, /period has ended and charges may apply/],
+    ["a type the contract doesn't define", { prebookPolicy: () => policy({ type: "partial_charge", is_refundable: true, free_cancellation_until: null, message: "A charge applies to late changes." }) }, "conditional", /conditions apply/i, /cancellation conditions apply/],
+    ["an unverified price-check policy", { prebookPolicy: () => policy({ verified: false }) }, "unavailable", /Not supplied/, /no cancellation terms were supplied/],
+    ["no policy at all", {}, "unavailable", /Not supplied/, /no cancellation terms were supplied/],
+  ];
+  for (const [name, scenario, kind, summary, words] of cases) {
+    test(name, async ({ page }) => {
+      await mock(page, scenario);
+      await toPolicy(page);
+      await expect(card(page)).toHaveAttribute("data-policy-kind", kind);
+      await expect(sidebar(page)).toContainText(summary);
+      await expect(page.locator("[data-policy-acknowledgement]")).toContainText(words);
+      await expect(toPaymentButton(page)).toBeDisabled();
+    });
+  }
+
+  test("terms that change (the deadline passes) clear the acknowledgement and return from payment", async ({ page }) => {
+    await mock(page, { prebookPolicy: () => policy({ free_cancellation_until: "2030-11-01T10:03:00+00:00" }) });
+    await toPolicy(page);
+    await ack(page).check();
+    await toPaymentButton(page).click();
+    await expect(page.locator("[data-booking-step=payment]")).toBeVisible();
+    await page.clock.fastForward("04:00");
+    await expect(card(page)).toHaveAttribute("data-policy-kind", "free_expired");
+    await expect(ack(page)).not.toBeChecked();
+    await expect(toPaymentButton(page)).toBeDisabled();
+    await expect(page.getByRole("list", { name: "Booking progress" }).getByRole("button", { name: /Payment Details/ })).toHaveCount(0);
+  });
+
+  test("another price check starts unacknowledged, and an expired price check blocks continuing", async ({ page }) => {
+    let refundable = true;
+    await mock(page, { expiresIn: 300, prebookPolicy: () => (refundable ? policy() : policy({ type: "non_refundable", is_refundable: false })) });
+    await toPolicy(page);
+    await ack(page).check();
+    await expect(toPaymentButton(page)).toBeEnabled();
+    await page.clock.fastForward("06:00");
+    await expect(toPaymentButton(page)).toBeDisabled();
+    await expect(page.locator("[data-rooms-state=review-expired]")).toContainText("This price check has expired");
+    refundable = false;
+    await page.getByRole("button", { name: "Refresh rates" }).click();
+    await page.getByRole("button", { name: "Select room" }).click();
+    await page.getByRole("button", { name: "Continue to guest details" }).click();
+    await expect(sidebar(page)).toContainText("Non-refundable");
+  });
+
+  for (const locale of ["en", "ar"] as const) {
+    test(`${locale}: stepper colours, navy prices and no overflow`, async ({ page }) => {
+      await mock(page, { locale, prebookPolicy: () => policy() });
+      await page.goto(roomsUrl);
+      await page.getByRole("button", { name: /^(Select room|اختيار الغرفة)$/ }).click();
+      const steps = page.locator("[data-booking-stage] ol li");
+      await expect(steps.nth(0).locator("span[aria-hidden]").first()).toHaveCSS("background-color", "rgb(14, 77, 146)");
+      await expect(page.locator("[data-sidebar-price] dd")).toHaveCSS("color", "rgb(11, 37, 69)");
+      await expect(page.locator("[data-sidebar-price] dd")).toHaveCSS("font-weight", "600");
+      await expect(page.locator("[data-booking-step=summary] [data-price] strong")).toHaveCSS("color", "rgb(11, 37, 69)");
+      await page.getByRole("button", { name: /^(Continue to guest details|المتابعة إلى بيانات الضيوف)$/ }).click();
+      await expect(steps.nth(0).locator("span[aria-hidden]").first()).toHaveCSS("background-color", "rgb(18, 104, 77)");
+      for (const [width, height] of [[320, 640], [390, 844], [844, 390], [768, 1024], [1280, 800], [1920, 1080]] as const) {
+        await page.setViewportSize({ width, height });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}`).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+});
+
+test.describe("voucher cancellation policy", () => {
+  const section = (page: Page) => page.locator("[data-voucher-policy]");
+  const open = (page: Page) => page.goto(`${APP}/bookings/${BOOKING}/voucher`);
+
+  test("direct navigation: the wrapped policy prints with its deadline, and no amounts, token or actions", async ({ page }) => {
+    const calls = await mock(page, { voucher: () => ({ json: { data: policy({ estimated_refund_cents: 9999, paid_cents: 10300, can_request_cancellation: true, preview_token: "secret-preview-token" }) } }) });
+    await open(page);
+    await expect(section(page)).toHaveAttribute("data-voucher-policy", "free");
+    await expect(section(page)).toContainText("Dec 6, 2030");
+    await expect(section(page)).toContainText("Asia/Dubai");
+    await expect(section(page).getByRole("button")).toHaveCount(0);
+    await expect(page.locator("[data-live-document=voucher]")).not.toContainText(/99\.99|103\.00|secret-preview-token|refund estimate|Estimated refund/i);
+    await page.emulateMedia({ media: "print" });
+    await expect(section(page)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Accommodation Voucher" })).toBeVisible();
+    await expect(page.locator("[data-live-document=voucher] article header")).toContainText("HTL-TEST0000000001");
+    await expect(page.getByRole("button", { name: "Print" })).toBeHidden();
+    expect(calls.filter((call) => call.path.endsWith("/cancellation-policy"))).toHaveLength(1);
+    expect(calls.every((call) => call.request.method() === "GET")).toBe(true);
+  });
+
+  for (const [name, reply, kind, words] of [
+    ["non-refundable", { json: { data: policy({ type: "non_refundable", is_refundable: false, free_cancellation_until: null }) } }, "non_refundable", /Non-refundable/],
+    ["expired", { json: { data: policy({ free_cancellation_until: "2030-10-01T00:00:00+00:00" }) } }, "free_expired", /Free cancellation ended/],
+    ["conditional", { json: { data: policy({ type: "partial", is_refundable: null, free_cancellation_until: null }) } }, "conditional", /Cancellation conditions apply/],
+    ["no policy (404)", { status: 404, json: { message: "none" } }, "unavailable", /wasn't supplied/],
+    ["failure", { status: 503, json: { message: "down" } }, "error", /couldn't be loaded/],
+  ] as const) {
+    test(`${name}: the voucher still renders`, async ({ page }) => {
+      await mock(page, { voucher: () => reply });
+      await open(page);
+      await expect(section(page)).toHaveAttribute("data-voucher-policy", kind);
+      await expect(section(page)).toContainText(words);
+      await expect(page.locator("[data-live-document=voucher]")).toContainText("HTL-TEST0000000001");
+    });
+  }
+
+  test("Arabic RTL on a phone", async ({ page }) => {
+    await mock(page, { locale: "ar" });
+    await page.setViewportSize({ width: 320, height: 700 });
+    await open(page);
+    await expect(section(page)).toContainText("سياسة الإلغاء");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+});

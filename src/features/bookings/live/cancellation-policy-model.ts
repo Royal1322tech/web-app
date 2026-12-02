@@ -1,0 +1,57 @@
+import type { CancellationPolicy } from "./b2b-cancellation";
+import { isFreeDeadlineExpired } from "./cancellation-state";
+
+/*
+ * One reading of a backend cancellation policy, used by the room rates, the booking steps, Booking
+ * Details and the voucher, so they never contradict each other. Nothing is computed: the deadline is
+ * the backend's own instant (no days are subtracted), and a policy type the contract doesn't define is
+ * "conditional", never assumed to be free or non-refundable. The contract carries no charge schedule.
+ */
+export type PolicyKind = "free" | "free_expired" | "non_refundable" | "conditional" | "unavailable";
+type T = (en: string, ar: string) => string;
+
+export function policyKind(policy: CancellationPolicy | null, now: number = Date.now()): PolicyKind {
+  if (!policy || !policy.verified || policy.type === "unavailable") return "unavailable";
+  if (policy.type === "non_refundable" || policy.is_refundable === false) return "non_refundable";
+  if (policy.type !== "free_cancellation") return "conditional";
+  return isFreeDeadlineExpired(policy, now) ? "free_expired" : "free";
+}
+
+/** The deadline in the policy's own timezone (never the browser's), with the zone actually used. Bad zones fall back to UTC. */
+export function policyDeadline(policy: Pick<CancellationPolicy, "free_cancellation_until" | "timezone">, locale: string): { text: string; zone: string } | null {
+  const iso = policy.free_cancellation_until;
+  if (!iso || Number.isNaN(Date.parse(iso))) return null;
+  const format = (zone: string) => ({ text: new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone: zone }), zone });
+  try { return format(policy.timezone || "UTC"); } catch { return format("UTC"); }
+}
+
+export function policyTitle(policy: CancellationPolicy | null, kind: PolicyKind, t: T): string {
+  switch (kind) {
+    case "free": return t("Free cancellation", "إلغاء مجاني");
+    case "free_expired": return t("Free cancellation ended", "انتهى الإلغاء المجاني");
+    case "non_refundable": return t("Non-refundable", "غير قابل للاسترداد");
+    case "conditional": return policy?.is_refundable ? t("Refundable, conditions apply", "قابل للاسترداد بشروط") : t("Cancellation conditions apply", "تنطبق شروط الإلغاء");
+    default: return t("Not supplied", "غير متوفرة");
+  }
+}
+
+/** One short line for summaries: the title, plus the deadline where there is one. */
+export function policyLine(policy: CancellationPolicy | null, kind: PolicyKind, locale: string, t: T): { title: string; detail: string | null } {
+  const deadline = policy && (kind === "free" || kind === "free_expired") ? policyDeadline(policy, locale) : null;
+  const detail = !deadline ? null : kind === "free" ? t(`Until ${deadline.text} (${deadline.zone})`, `حتى ${deadline.text} (${deadline.zone})`) : `${deadline.text} (${deadline.zone})`;
+  return { title: policyTitle(policy, kind, t), detail };
+}
+
+/** The step 3 acknowledgement, worded for what was actually shown. */
+export function policyAcknowledgement(policy: CancellationPolicy | null, kind: PolicyKind, locale: string, t: T): string {
+  const deadline = policy ? policyDeadline(policy, locale) : null;
+  const base = t("I have reviewed the cancellation and stay information", "راجعت معلومات الإلغاء والإقامة");
+  const rest = {
+    free: deadline ? t(`free cancellation until ${deadline.text} (${deadline.zone}).`, `الإلغاء مجاني حتى ${deadline.text} (${deadline.zone}).`) : t("free cancellation, with no deadline supplied.", "إلغاء مجاني، دون موعد نهائي مقدَّم."),
+    free_expired: t("the free cancellation period has ended and charges may apply.", "انتهت فترة الإلغاء المجاني وقد تُطبَّق رسوم."),
+    non_refundable: t("this rate is non-refundable.", "هذا السعر غير قابل للاسترداد."),
+    conditional: t("cancellation conditions apply to this rate.", "تنطبق شروط إلغاء على هذا السعر."),
+    unavailable: t("no cancellation terms were supplied for this rate.", "لم تُقدَّم شروط إلغاء لهذا السعر."),
+  }[kind];
+  return `${base}: ${rest}`;
+}

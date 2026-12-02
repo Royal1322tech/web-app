@@ -96,3 +96,17 @@ Snapshot as of 2026-12-02. Branch `main`, HEAD `2b18d84` ("fix(support): restore
 - The empty "Price by date" section is removed from the rooms page (component and CSS deleted); `tests/live-hotel-details.spec.ts` updated.
 - To go live: backend endpoint + a real `AlternativeDatesSource` returned by `alternativeDatesSource()`; nothing else in the UI changes.
 - Tests: `tests/alternative-dates.spec.ts` (7, mocked): collapsed/no request until opened, states and lowest, no per-date rooms calls, date click keeps nights and reloads rooms, non-actionable days, loading/error/retry, 320/390/768/1280 no overflow and 44 px targets, Arabic RTL, off by default.
+
+## Booking-flow cancellation policy, voucher terms and stepper (released to staging)
+- Shared reading: `bookings/live/cancellation-policy-model.ts` (free / free_expired / non_refundable / conditional / unavailable; backend deadline in the policy's timezone, nothing subtracted). Used by rate rows, step 3, stay summary, acknowledgement, payment, Booking Details and the voucher. Fixed: an undocumented verified policy type was labelled "Non-refundable".
+- Source per stage: rooms rate `cancellation_policy`; after the price check, prebook `cancellation_policy`, else the selected rate's. No booking endpoint is called before a draft; confirmed bookings use `GET /b2b/bookings/{id}/cancellation-policy`.
+- Step 3 (`booking-policy-step.tsx`): one policy card, compact "not supplied" rows for Hotel Norms and Terms & Conditions, acknowledgement worded per state. The acknowledgement is tied to the price check, rate and terms; a change (including a deadline passing) clears it and returns from payment to step 3. Step 4 can't be reached from the stepper without it. Stay summary and payment review show the same terms (previously a fixed "Not provided").
+- Estimated Refund amounts are not shown before confirmation (room rates, step 3, stay summary, payment). They stay on confirmed Booking Details and in the cancellation dialog; the voucher shows no amounts from the policy.
+- Styling (booking flow only): primary-blue active step, green completed steps and connectors, neutral upcoming; customer prices navy semibold.
+- Voucher: cancellation terms from the cancellation-policy endpoint, read beside the booking; loading, missing, error with retry; no amounts, token or actions. Fixed a print bug: global print CSS hid the voucher/summary document header (brand, title, reference); the breadcrumb no longer prints.
+- Tests: `tests/booking-policy-step.spec.ts` (new, 18, mocked); `booking-five-steps` wording updated.
+
+### Backend blockers (hotel information and policy)
+- Backend blocker (confirmed by the owner from the real Booking Details reply): no hotel identifier, name, address, telephone, image, room name or supplier confirmation number. No hotel content endpoint exists (`GET /b2b/hotels/{hid}` isn't built). Needed: those fields on the booking record, or a `hotel_hid` plus a content endpoint. No frontend workaround.
+- Hotel telephone isn't in any reply the frontend reads. Rooms replies carry only coordinates for the hotel.
+- Cancellation replies carry no charge schedule or partial-charge periods; rooms/prebook replies carry no hotel norms or rate terms.

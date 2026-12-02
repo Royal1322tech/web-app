@@ -216,19 +216,21 @@
 
 /* ---------- Five booking steps (after the price check) ---------- */
 /* The original booking flow's look: numbered steps with a top rule, cards and a stay summary beside them. */
-.bookingSteps { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 18px 8px 6px; list-style: none; }
-.bookingSteps::before { content: ""; position: absolute; inset-inline: 10%; inset-block-start: 36px; height: 3px; background: var(--border); border-radius: 2px; z-index: 0; }
-.bookingSteps li { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 12.5px; text-align: center; }
-.bookingSteps li[data-state="current"] { color: var(--rv-navy); font-weight: var(--weight-bold); }
-.bookingSteps li[data-state="done"] { color: var(--rv-navy); }
-.bookingSteps li > button, .bookingStepStatic { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; }
+.bookingSteps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 18px 8px 6px; list-style: none; }
+.bookingSteps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding-inline: 2px; color: var(--muted); font-size: 12.5px; text-align: center; }
+/* The connector into each step: green once the step before it is complete. */
+.bookingSteps li + li::before { content: ""; position: absolute; z-index: 0; inset-block-start: 14px; inset-inline-end: 50%; width: 100%; height: 2px; background: var(--border); }
+.bookingSteps li[data-state="done"] + li::before { background: color-mix(in srgb, var(--success) 45%, var(--surface)); }
+.bookingSteps li[data-state="current"] { color: var(--primary); font-weight: var(--weight-semibold); }
+.bookingSteps li[data-state="done"] { color: var(--navy); }
+.bookingSteps li > button, .bookingStepStatic { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; }
 .bookingSteps li > button { cursor: pointer; }
 .bookingSteps li > button:hover .bookingStepMark { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent); }
 .bookingSteps li > button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 14px; }
-.bookingSteps li span:last-child { min-width: 0; max-width: 92px; overflow-wrap: anywhere; line-height: 1.3; }
-.bookingStepMark { display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; border: 2px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: var(--weight-bold); transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
-.bookingSteps li[data-state="current"] .bookingStepMark { border-color: var(--gold, #b7731e); background: var(--gold, #b7731e); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold, #b7731e) 20%, transparent); }
-.bookingSteps li[data-state="done"] .bookingStepMark { border-color: var(--success); background: var(--success); color: #fff; }
+.bookingSteps li span:last-child { min-width: 0; max-width: 100%; overflow-wrap: anywhere; line-height: 1.3; }
+.bookingStepMark { position: relative; z-index: 1; display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--subtle); box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); font-size: 13px; font-weight: var(--weight-semibold); transition: background-color .15s ease, color .15s ease; }
+.bookingSteps li[data-state="current"] .bookingStepMark { background: var(--primary); color: var(--on-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent); }
+.bookingSteps li[data-state="done"] .bookingStepMark { background: var(--success); color: #fff; box-shadow: none; }
 .bookingStepMark svg { width: 15px; height: 15px; }
 
 .bookingGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: var(--space-5); align-items: start; }
@@ -242,10 +244,6 @@
 .stepActions > :last-child { margin-inline-start: auto; }
 .stepActions :global(.button) { min-height: 44px; }
 
-.policyUnavailable { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid #dce6ee; border-inline-start: 3px solid var(--gold, #b7731e); border-radius: 10px; background: #f7f9fb; }
-.policyUnavailable h4 { margin: 0; color: var(--rv-navy); font-size: 15px; font-weight: var(--weight-bold); }
-.policyUnavailable p { margin: 0; color: #34485f; line-height: 1.55; }
-.policyUnavailable a { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--weight-bold); }
 
 .paymentMethods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .reviewDetails { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: #f8fafc; }
@@ -269,7 +267,7 @@
 .paymentPrices > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding-block-end: 8px; border-block-end: 1px solid var(--border); }
 .paymentPrices dt { color: var(--muted); }
 .paymentPrices dd { margin: 0; font-weight: var(--weight-bold); }
-.paymentPrices > [data-price="customer-preview"] dd { color: var(--gold, #b7731e); font-size: 17px; font-weight: var(--weight-heavy); }
+.paymentPrices > [data-price="customer-preview"] dd { color: var(--navy); font-size: 18px; font-weight: var(--weight-semibold); }
 .paymentSteps { display: grid; gap: 6px; margin: 0; padding-inline-start: 22px; list-style: decimal; color: #34485f; font-size: var(--font-size-sm); line-height: 1.5; }
 
 .bookingSidebar { position: sticky; inset-block-start: 20px; display: grid; gap: var(--space-3); min-width: 0; padding: clamp(16px, 2vw, 22px); border: 1px solid var(--border); border-block-start: 3px solid var(--gold, #b7731e); border-radius: var(--rounded-lg); background: var(--surface); box-shadow: var(--elevation-1); }
@@ -281,7 +279,7 @@
 .sidebarFacts dt { color: var(--muted); }
 .sidebarFacts dd { margin: 0; font-weight: var(--weight-semibold); text-align: end; }
 .sidebarTotal dt { color: var(--rv-navy) !important; font-weight: var(--weight-semibold); }
-.sidebarTotal dd { font-size: 20px; font-weight: var(--weight-heavy) !important; color: var(--gold, #b7731e) !important; }
+.sidebarTotal dd { color: var(--navy) !important; font-size: 18px; font-weight: var(--weight-semibold) !important; }
 .sidebarPolicy { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid #dce6ee; border-radius: 10px; background: #f4f8fa; font-size: var(--font-size-sm); }
 .sidebarPolicy span { color: var(--muted); }
 .draftDoneGroup .stepEyebrow { margin: 0; }
@@ -291,12 +289,14 @@
 .requestsUnavailable { display: grid; gap: 4px; padding: 12px 14px; border: 1px dashed #c9d6e3; border-radius: 10px; background: #f7f9fb; }
 .requestsUnavailable strong { color: var(--rv-navy); font-size: var(--font-size-sm); }
 .requestsUnavailable p { margin: 0; color: #4f5d6b; font-size: var(--font-size-sm); line-height: 1.5; }
+/* Customer prices in the booking steps: navy and semibold (the confirmation panel included). */
+.bookingFlow .price strong, .bookingFlow .compare dd:not(:has(s)) { color: var(--navy); font-size: var(--font-size-lg); font-weight: var(--weight-semibold); }
+.bookingFlow .price[data-emphasis] strong { font-size: 22px; }
+.bookingFlow .ack .money { color: var(--navy); font-weight: var(--weight-semibold); }
+.bookingMain [data-price] > dd { color: var(--navy); font-weight: var(--weight-semibold); }
 .policyStep { display: grid; gap: var(--space-3); min-width: 0; }
-.policyStep :global(.cancellation-policy), .policyStep :global(.policy-acknowledgement) { box-shadow: var(--elevation-1); }
-.policyTitle { margin: 0; color: var(--rv-navy); font-size: var(--font-size-lg); font-weight: var(--weight-bold); outline: none; }
-.policyStep :global(.policy-acknowledgement) { display: grid; gap: var(--space-3); margin: 0; padding: clamp(16px, 2.4vw, 22px); }
-.policyStep :global(.choice-label) { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; font-weight: var(--weight-semibold); line-height: 1.5; }
-.policyStep :global(.choice-label input) { flex: none; width: 20px; height: 20px; margin-block-start: 2px; }
+.policyTitle { margin: 0; color: var(--navy); font-size: var(--font-size-lg); font-weight: var(--weight-semibold); outline: none; }
+.policyTitle:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 4px; }
 @media (max-width: 620px) { .paymentMethods { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
 
 /* Tablets: the summary moves under the steps. */
@@ -309,7 +309,7 @@
   .bookingSteps { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
   .bookingSteps li { font-size: 12.5px; }
   /* The connecting line only reads correctly on one row. */
-  .bookingSteps::before { display: none; }
+  .bookingSteps li + li::before { display: none; }
 }
 @media (max-width: 479px) {
   .bookingSteps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
