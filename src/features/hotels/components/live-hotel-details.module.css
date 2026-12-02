@@ -28,18 +28,13 @@
 .stay { display: grid; gap: 8px; margin: 0; font-size: var(--font-size-sm); }
 
 .overview { display: grid; gap: var(--space-2); }
-.overview h2, .priceByDate h2, .mayLike h2 { margin: 0; color: var(--navy); font-size: 22px; font-weight: 800; }
+.overview h2, .mayLike h2 { margin: 0; color: var(--navy); font-size: 22px; font-weight: 800; }
 .overview summary, .alternative summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; color: var(--navy); font-weight: 700; cursor: pointer; }
 .overview p, .alternative p { margin: 0; color: #34485f; line-height: 1.6; }
 .alternative { padding: 4px 16px 12px; border: 1px solid var(--border); border-radius: 14px; background: #f5f8fc; }
 .alternative summary { justify-content: center; }
 .alternative summary svg { width: 18px; height: 18px; }
 .alternative summary span { color: var(--muted); font-size: var(--font-size-sm); font-weight: 500; }
-
-.priceByDate { display: grid; gap: var(--space-3); }
-.chartEmpty { position: relative; display: grid; place-items: center; min-height: 180px; padding: 24px; border: 1px dashed #c9d6e3; border-radius: 14px; background: linear-gradient(#fff, #f7f9fb); text-align: center; }
-.chartEmpty p { max-width: 60ch; margin: 0; color: #4f5d6b; line-height: 1.6; }
-.chartAxis { position: absolute; inset: 24px 24px 24px 56px; border-block-end: 1px solid #dce6ee; border-inline-start: 1px solid #dce6ee; pointer-events: none; }
 
 .mayLike { display: grid; gap: var(--space-3); }
 .mayLikeNote { margin: -6px 0 0; color: var(--muted); font-size: var(--font-size-sm); }

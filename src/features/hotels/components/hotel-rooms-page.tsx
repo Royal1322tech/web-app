@@ -1,5 +1,5 @@
 import { formatMoney } from "@/lib/money";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { BackLink } from "@/components/ui/back-link";
 import { Icon } from "@/components/ui/icon";
@@ -33,7 +33,9 @@ import { readHotelSummary, readSimilarHotels, roomsPath, type RoomsHotelSummary 
 import type { HotelCoordinates } from "../lib/map-link";
 import { HotelSearchForm } from "@/features/home/components/hotel-search-form";
 import { CollapsibleSearch } from "./collapsible-search";
-import { AlternativeDates, HotelsYouMayLike, LiveHotelIntro, PriceByDate } from "./live-hotel-details";
+import { AlternativeDatesSection } from "./alternative-dates-section";
+import { alternativeDatesSource, shiftedStay } from "../lib/alternative-dates";
+import { AlternativeDates, HotelsYouMayLike, LiveHotelIntro } from "./live-hotel-details";
 import { readStayQuery, stayQuery } from "../lib/stay-query";
 import { BookingDraftForm, type BookingStage } from "./booking-draft-form";
 // The original booking flow's cancellation card and policy sections, shown with what the API supplies (nothing yet).
@@ -66,6 +68,7 @@ export function HotelRoomsPage() {
   const summary = isHotelHid(hid) ? readHotelSummary(location.state, hid) : null;
   const similar = isHotelHid(hid) ? readSimilarHotels(location.state, hid) : null;
   const navigate = useNavigate();
+  const altSource = useMemo(() => alternativeDatesSource(), []);
   // The hotel's discovery sections show while rooms are listed; the booking steps take the page after.
   const [browsing, setBrowsing] = useState(true);
   const backToResults = criteria ? `/search?${stayQuery(criteria)}` : "/search";
@@ -106,7 +109,9 @@ export function HotelRoomsPage() {
                 <span aria-hidden="true"><Icon name="bed" /></span>
                 <div><h2 id="rooms-boards">{t("Rooms & Boards", "الغرف والوجبات")}</h2><p>{t("Live rates for your stay. Prices are confirmed by the price check when you choose a room.", "أسعار مباشرة لإقامتك. تتأكد الأسعار بالتحقق من السعر عند اختيار غرفة.")}</p></div>
               </div>
-              {browsing && <AlternativeDates />}
+              {browsing && (altSource
+                ? <AlternativeDatesSection key={stayQuery(criteria)} source={altSource} selectedDate={criteria.checkIn} onSelect={(date) => navigate(roomsPath(hid, stayQuery(shiftedStay(criteria, date))), { state: location.state })} />
+                : <AlternativeDates />)}
             {/* Keyed by the request: new dates, guests, language or currency start again and drop every token. */}
             <RoomsFlow
               key={`${hid}:${JSON.stringify(request)}`}
@@ -125,7 +130,6 @@ export function HotelRoomsPage() {
               }}
             />
             </section>
-            {browsing && <PriceByDate />}
             {browsing && <HotelsYouMayLike similar={similar} query={stayQuery(criteria)} />}
           </>
         )}

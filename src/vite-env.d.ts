@@ -14,6 +14,8 @@ interface ImportMetaEnv {
   readonly VITE_HOTEL_SEARCH_FILTERS?: string;
   /** "true" shows "Search for a place" on the map (backend Photon/OpenStreetMap places on the Leaflet map; on in the production build). */
   readonly VITE_ENABLE_PLACES_SEARCH?: string;
+  /** Alternative dates chart on the rooms page. Off by default; "mock" is for test builds only (days come from the test page). No backend source exists yet. */
+  readonly VITE_ENABLE_ALTERNATIVE_DATES?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

@@ -88,3 +88,11 @@ Snapshot as of 2026-12-02. Branch `main`, HEAD `2b18d84` ("fix(support): restore
 ## Known limitations
 - A 401 from Places goes through the app's global sign-out, by design.
 - No Google Place ID data exists, so View location never sends `query_place_id`.
+
+## Alternative dates UI (frontend only, disabled by default)
+- Investigation result: no existing endpoint gives per-date prices; per-date `/rooms` calls were rejected (supplier cost, 429, tokens). A dedicated backend endpoint is still required; no contract is defined or assumed here.
+- Built: `alternative-dates-chart.tsx` (bar chart: selected, available, unavailable, "price not retrieved", loading, error + retry, lowest price, tooltip, legend, price-confirmation note), `alternative-dates-section.tsx` (collapsed `<details>`, loads only when opened, one request at a time, abort on unmount), `lib/alternative-dates.ts` (UI model, `normalizeDays`: an "available" day without a valid price becomes "not retrieved", past days dropped; `lowestDay`; `shiftedStay` keeps nights, rooms, guests, nationality). Selecting an available date navigates to the rooms route for the same stay shifted to that check-in, so rooms reload through the existing rooms request.
+- Flag `VITE_ENABLE_ALTERNATIVE_DATES`: unset/off (default, all real builds) keeps the existing "Alternative Date" note; `true` is enabled but has no source yet, so it still shows the note; `mock` is for the test build only (port 4178 in `playwright.config.ts`), where days come from `window.__royalAlternativeDatesMock` set by the test. No fixture price is bundled.
+- The empty "Price by date" section is removed from the rooms page (component and CSS deleted); `tests/live-hotel-details.spec.ts` updated.
+- To go live: backend endpoint + a real `AlternativeDatesSource` returned by `alternativeDatesSource()`; nothing else in the UI changes.
+- Tests: `tests/alternative-dates.spec.ts` (7, mocked): collapsed/no request until opened, states and lowest, no per-date rooms calls, date click keeps nights and reloads rooms, non-actionable days, loading/error/retry, 320/390/768/1280 no overflow and 44 px targets, Arabic RTL, off by default.

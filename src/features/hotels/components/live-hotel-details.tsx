@@ -123,20 +123,6 @@ export function AlternativeDates() {
   );
 }
 
-/** "Price by date": the chart needs daily prices; none are drawn without them. */
-export function PriceByDate() {
-  const { t } = useLocale();
-  return (
-    <section className={styles.priceByDate} aria-labelledby="price-by-date" data-price-chart="unavailable">
-      <h2 id="price-by-date">{t("Price by date", "السعر حسب التاريخ")}</h2>
-      <div className={styles.chartEmpty}>
-        <span aria-hidden="true" className={styles.chartAxis} />
-        <p>{t("Daily prices aren't provided by the supplier yet, so no chart is shown. Listed prices are confirmed only by the price check when you choose a room.", "لا يقدّم المورد الأسعار اليومية بعد، لذلك لا يُعرض رسم بياني. لا تتأكد الأسعار المعروضة إلا بالتحقق من السعر عند اختيار غرفة.")}</p>
-      </div>
-    </section>
-  );
-}
-
 /** Other hotels from the same search page (no extra request). Omitted when there are none. */
 export function HotelsYouMayLike({ similar, query }: { similar: SimilarHotels | null; query: string }) {
   const { t } = useLocale();

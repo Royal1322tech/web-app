@@ -1,0 +1,5 @@
+.section { padding: 4px 16px 16px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+.section summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 44px; color: var(--navy); font-weight: 700; cursor: pointer; }
+.section summary:focus-visible { outline: var(--focus-ring-width, 3px) solid var(--focus-ring-color, var(--primary)); outline-offset: 2px; border-radius: 8px; }
+.section summary svg { width: 18px; height: 18px; }
+.section summary span { color: var(--muted); font-size: var(--font-size-sm); font-weight: 500; }

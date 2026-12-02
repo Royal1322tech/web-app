@@ -11,6 +11,7 @@ export default tseslint.config(
       "dist-auth-*/**",
       "dist-hotel-api/**",
       "dist-hotel-filters/**",
+      "dist-alt-dates/**",
       "node_modules/**",
       "playwright-report/**",
       "test-results/**",

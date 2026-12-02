@@ -4,6 +4,7 @@ dist/
 dist-auth-*/
 dist-hotel-api/
 dist-hotel-filters/
+dist-alt-dates/
 
 .env*
 !.env.example

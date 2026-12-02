@@ -76,8 +76,9 @@ test.describe("hotel discovery in the original layout (mocked API)", () => {
     await expect(page.locator("[data-overview=not-provided]")).toBeVisible();
     await page.locator("[data-alternative-dates=unavailable] summary").click();
     await expect(page.locator("[data-alternative-dates=unavailable]")).toContainText("aren't available yet");
-    await expect(page.locator("[data-price-chart=unavailable]")).toContainText("no chart is shown");
-    await expect(page.locator("[data-price-chart] svg, [data-price-chart] [role=img]")).toHaveCount(0);
+    // The empty "Price by date" section is gone; the alternative-dates note stays while the feature is off.
+    await expect(page.locator("[data-price-chart]")).toHaveCount(0);
+    await expect(page.getByText("Price by date")).toHaveCount(0);
     // Rooms & Boards: the live rates, filtered by the boards they actually have.
     await expect(page.locator("[data-rate-index]")).toHaveCount(2);
     await page.locator("[data-board-preference] summary").click();
