@@ -3,3 +3,17 @@
 .badgeFree { background: color-mix(in srgb, var(--success, #1a7f4b) 15%, white); color: var(--success, #1a7f4b); }
 .deadline, .message, .refund { color: var(--muted); font-size: 13px; }
 .refund { color: var(--rv-navy, var(--navy)); font-weight: 700; }
+
+/* Cancel booking section on Booking Details: loading, error, unavailable and eligible states. */
+.section { display: grid; gap: 10px; flex: 1 1 100%; min-width: 0; padding: 12px 14px; border: 1px solid #dce6ee; border-radius: 12px; background: #fff; }
+.sectionHead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+.sectionTitle { margin: 0; color: var(--navy); font-size: 15px; font-weight: 700; }
+.state { margin: 0; color: #34485f; font-size: 14px; line-height: 1.5; }
+.stateError { color: #b42336; }
+.sectionActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sectionActions :global(.button) { min-height: 44px; }
+.facts { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #f4f8fa; }
+.facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; color: var(--navy); font-weight: 700; text-align: end; }
+@media (max-width: 480px) { .sectionActions > * { flex: 1 1 100%; } }

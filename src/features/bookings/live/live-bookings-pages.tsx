@@ -30,6 +30,7 @@ import {
   type CancellationPolicy,
 } from "./b2b-cancellation";
 import { CancellationPolicySummary } from "./cancellation-policy-view";
+import cx from "./cancellation-policy-view.module.css";
 import { LiveBookingCard, LiveStatusBadge, NoPhoto, bookingDate, bookingIsConfirmed, bookingNights, bookingTotal } from "./live-booking-ui";
 
 const failureText: Record<BookingFailure | "signed_out", [string, string]> = {
@@ -308,14 +309,35 @@ function CancelBookingPanel({ booking }: { booking: LiveBooking }) {
   }
 
   const nonRefundable = preview.data && (preview.data.type === "non_refundable" || preview.data.is_refundable === false);
+  const loaded = policy.state.status === "done" ? policy.state.data : null;
+  const eligible = !!loaded && loaded.verified && loaded.can_request_cancellation;
   return (
-    <>
-      {/* Never gated on the displayed status badge: only a verified policy that permits it shows this. */}
-      {policy.state.status === "done" && policy.state.data.can_request_cancellation && (
-        <button ref={trigger} type="button" className="button button--outline" onClick={open}>{t("Cancel booking", "إلغاء الحجز")}</button>
+    <section className={cx.section} data-cancel-section aria-label={t("Cancel booking", "إلغاء الحجز")}>
+      <div className={cx.sectionHead}>
+        <h3 className={cx.sectionTitle}>{t("Cancellation", "الإلغاء")}</h3>
+      </div>
+      {policy.state.status === "loading" && <p className={cx.state} role="status" aria-busy="true" data-cancel-state="loading">{t("Checking the cancellation policy…", "جارٍ التحقق من سياسة الإلغاء…")}</p>}
+      {policy.state.status === "error" && (
+        <>
+          <p className={`${cx.state} ${cx.stateError}`} role="alert" data-cancel-state="error">{policy.state.failure === "network" ? t("We couldn't reach the server. Check your connection.", "تعذر الوصول إلى الخادم. تحقق من اتصالك.") : t(...cancelFailureText[policy.state.failure])}</p>
+          <div className={cx.sectionActions}><button type="button" className="button button--outline" onClick={() => policy.retry()}>{t("Try again", "حاول مرة أخرى")}</button></div>
+        </>
       )}
-      {policy.state.status === "done" && !policy.state.data.can_request_cancellation && (
-        <p className={live.unsupported}>{t("Cancellation isn't available for this booking right now.", "الإلغاء غير متاح لهذا الحجز حاليًا.")}</p>
+      {loaded && !eligible && (
+        <div data-cancel-state="unavailable">
+          <p className={cx.state}>{t("Cancellation isn't available for this booking right now.", "الإلغاء غير متاح لهذا الحجز حاليًا.")}</p>
+          {loaded.message && <p className={cx.state}><bdi>{loaded.message}</bdi></p>}
+        </div>
+      )}
+      {loaded && eligible && (
+        <div data-cancel-state="eligible">
+          {/* Terms, deadline and Estimated Refund come from the backend policy only (never from the customer total). */}
+          <CancellationPolicySummary policy={loaded} />
+          <div className={cx.sectionActions}>
+            {/* Never gated on the displayed status badge: only a verified policy that permits it shows this. */}
+            <button ref={trigger} type="button" className="button button--outline" onClick={open}>{t("Cancel booking", "إلغاء الحجز")}</button>
+          </div>
+        </div>
       )}
       <dialog ref={dialog} className="workspace-dialog" aria-labelledby={`${id}-title`} onClose={() => trigger.current?.focus()}>
         <div className="workspace">
@@ -358,7 +380,7 @@ function CancelBookingPanel({ booking }: { booking: LiveBooking }) {
           </div>
         </div>
       </dialog>
-    </>
+    </section>
   );
 }
 

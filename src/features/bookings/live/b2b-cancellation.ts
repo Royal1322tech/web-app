@@ -55,21 +55,29 @@ const cancellationStatusSchema = z.object({
 });
 export type CancellationStatus = z.infer<typeof cancellationStatusSchema>;
 
+/**
+ * Every cancellation reply is wrapped as `{ data: … }` (the policy, the preview, the 202 result, and
+ * the status, which is `{ data: null }` when no cancellation request exists). A bare body is still
+ * accepted. Parsing the wrapper itself was the root cause of "Cancellation isn't available": every
+ * policy field fell back to its default, so `can_request_cancellation` read false.
+ */
+export const unwrapData = (value: unknown): unknown => (value !== null && typeof value === "object" && !Array.isArray(value) && "data" in value ? (value as { data: unknown }).data : value);
+
 type Options = { token: string; signal?: AbortSignal; locale?: "en" | "ar" };
 const path = (bookingId: string, action: string) => `api/v1/b2b/bookings/${encodeURIComponent(bookingId)}/${action}`;
 
 export function getCancellationPolicy(bookingId: string, options: Options): Promise<CancellationPolicy> {
-  return apiRequest(path(bookingId, "cancellation-policy"), { ...options, parse: (value) => policySchema.parse(value) });
+  return apiRequest(path(bookingId, "cancellation-policy"), { ...options, parse: (value) => policySchema.parse(unwrapData(value)) });
 }
 
 export function previewCancellation(bookingId: string, options: Options): Promise<CancellationPolicy> {
-  return apiRequest(path(bookingId, "cancellation-preview"), { method: "POST", ...options, parse: (value) => policySchema.parse(value) });
+  return apiRequest(path(bookingId, "cancellation-preview"), { method: "POST", ...options, parse: (value) => policySchema.parse(unwrapData(value)) });
 }
 
 export function getCancellationStatus(bookingId: string, options: Options): Promise<CancellationStatus | null> {
   return apiRequest(path(bookingId, "cancellation-status"), {
     ...options,
-    parse: (value) => (value === null ? null : cancellationStatusSchema.parse(value)),
+    parse: (value) => { const data = unwrapData(value); return data === null || data === undefined ? null : cancellationStatusSchema.parse(data); },
   });
 }
 
@@ -88,7 +96,7 @@ export function submitCancellation(bookingId: string, body: CancelBody, idempote
     headers: { "Idempotency-Key": idempotencyKey },
     timeoutMs: 30000,
     ...options,
-    parse: (value) => cancelResultSchema.parse(value),
+    parse: (value) => cancelResultSchema.parse(unwrapData(value)),
   });
 }
 

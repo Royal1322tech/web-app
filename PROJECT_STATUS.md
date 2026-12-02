@@ -45,6 +45,13 @@ Snapshot as of 2026-12-02. Branch `main`, HEAD `2b18d84` ("fix(support): restore
 - Resizing: `ResizeObserver` on the map container calls `invalidateSize` and refits the reference, radius circle and hotels unless the user has panned/zoomed; clusters recompute on `zoomend` and `resize`. Fixed a desktop bug where the map was not fitted because the mobile pane flag was false.
 - Tests added (`results-map-view.spec.ts`): real reply, retry, resize/orientation/cluster, Arabic RTL (field order, chip, radius chip, LTR map, no overflow).
 
+### 7. Cancellation integration fix (staging bug, uncommitted)
+- Root cause: every cancellation reply is wrapped as `{ data: … }` (policy, preview, the 202 result; status is `{ data: null }` when no request exists). `b2b-cancellation.ts` parsed the wrapper itself, so each policy field fell back to its default (`verified` false, `can_request_cancellation` false) and Booking Details said "Cancellation isn't available". The status parser also rejected `{ data: null }`. The earlier mocks returned unwrapped bodies, so tests passed.
+- Fix: `unwrapData` for policy, preview, status and cancel results (a bare body is still accepted). Preview, terms acceptance, non-refundable acknowledgement, idempotency key and status polling are unchanged.
+- UI: a "Cancellation" section on Booking Details with designed loading, error (with Try again; previously an error showed nothing), unavailable (with the backend message) and eligible states. The eligible state shows the free-cancellation terms, the deadline in the policy's own timezone (it used the browser's timezone beside a "(UTC)" label) and Estimated Refund from backend `estimated_refund_cents` and `currency` (never from `customer_total`). Customer Total stays visible; Agency Price stays hidden.
+- Tests (`b2b-cancellation.spec.ts`): the existing mocks now wrap replies like the backend; new tests use the real staging fixtures (eligible, timezone, ineligible, policy error and retry, null status, Arabic RTL on a phone).
+- Backend contract gap (not worked around): the Booking Details API omits hotel name, address, room name and image, so those are shown as not provided.
+
 ## Verified results
 - `npm run lint`, `npx tsc --noEmit`, `npm run build`, `git diff --check` pass.
 - Playwright (mocked): `hotel-view-location`, `hotel-name-search`, `results-map-view`, `b2b-hotel-rooms` (75 passed); `mobile-polish`, `b2b-hotel-search`, `b2b-cancellation` (75 passed). Earlier: 137 passed across the map/search/rooms/home specs.
