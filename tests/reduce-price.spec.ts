@@ -68,7 +68,7 @@ test.describe("Reduce Price request (mocked API)", () => {
     const { posts } = await signedIn(page);
     await openFromRooms(page, 0);
     // The rate's room is carried over: shown with the stay, not asked again.
-    await expect(page.getByLabel("Your stay")).toContainText("Deluxe King");
+    await expect(page.getByLabel("Your stay", { exact: true })).toContainText("Deluxe King");
     await expect(page.getByLabel(/^Room/)).toHaveCount(0);
     await page.getByLabel(/Requested price/).fill("150");
     await page.getByRole("button", { name: "Send request" }).click();
@@ -100,12 +100,12 @@ test.describe("Reduce Price request (mocked API)", () => {
     await openFromRooms(page);
     await expect(page.getByRole("heading", { level: 1, name: "Request a Lower Price" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Palm Court" })).toBeVisible();
-    await expect(page.getByLabel("Your stay")).toContainText("2 adults");
+    await expect(page.getByLabel("Your stay", { exact: true })).toContainText("2 adults");
     await expect(page.getByRole("link", { name: "Back to rooms" })).toHaveAttribute("href", /\/hotels\/rooms\/4242\?/);
     await expect(page.getByLabel("Hotel name")).toHaveCount(0); // known from the search, so not asked
 
     // The room of the rate the action was used on is carried over and not asked again.
-    await expect(page.getByLabel("Your stay")).toContainText("Family Suite");
+    await expect(page.getByLabel("Your stay", { exact: true })).toContainText("Family Suite");
     await expect(page.getByLabel(/^Room/)).toHaveCount(0);
 
     const price = page.getByLabel(/Requested price/);
