@@ -3,6 +3,8 @@ import { test, expect } from "@playwright/test";
 import { visit } from "./helpers/demo-login";
 import { openHeaderTools } from "./helpers/header";
 
+const LINKS = ["/bookings", "/car-rental/bookings", "/tickets", "/wallet", "/points", "/transactions", "/invoices", "/profile", "/account/settings"];
+
 for (const width of [320, 375, 768, 1440]) {
   for (const locale of ["en", "ar"]) {
     test(`single profile dropdown supports keyboard and dismissal at ${width}px ${locale}`, async ({ page }) => {
@@ -20,9 +22,9 @@ for (const width of [320, 375, 768, 1440]) {
       await trigger.click();
       await expect(panel).toBeVisible();
       const menuLinks = panel.getByRole("link");
-      // 10 with Points (Finance, after Wallet).
-      await expect(menuLinks).toHaveCount(10);
-      await expect(panel.locator('a[href="/points"]')).toHaveCount(1);
+      // Bookings, Finance, then Account, in order. Accounting Review belongs to the dashboard, not here.
+      await expect(menuLinks).toHaveCount(LINKS.length);
+      expect(await menuLinks.evaluateAll((links) => links.map((link) => link.getAttribute("href")))).toEqual(LINKS);
       await expect(panel.getByRole("link").first()).toBeVisible();
       await expect(panel.locator('a[href="/agency"]')).toHaveCount(0);
       await expect(trigger).toHaveCSS("background-color", "rgb(217, 242, 238)");
@@ -35,7 +37,7 @@ for (const width of [320, 375, 768, 1440]) {
       await page.keyboard.press("Enter");
       await page.keyboard.press("Tab");
       await expect(panel.getByRole("link").first()).toBeFocused();
-      for (let index = 1; index < 10; index++) {
+      for (let index = 1; index < LINKS.length; index++) {
         await page.keyboard.press("Tab");
         await expect(panel.getByRole("link").nth(index)).toBeFocused();
       }
