@@ -49,7 +49,7 @@ export function UploadDocumentsForm() {
       >
         <RegistrationSection
           title="Upload Documents"
-          description="Select your agency documents. Files remain on this device and are not uploaded."
+          description="Select your company documents. Files are uploaded when you submit your registration."
           icon="upload"
           contentClassName="document-fields"
         >

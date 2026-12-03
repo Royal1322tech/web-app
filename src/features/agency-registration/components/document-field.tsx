@@ -10,7 +10,7 @@ export type RegistrationFilePath =
   | "documents.taxCertificate"
   | "contact.idDocument";
 
-/** Client-side file picker: the File stays in form memory and is never uploaded or stored. */
+/** Client-side file picker: the file stays in form memory until submission. */
 export function DocumentField({
   path,
   id,

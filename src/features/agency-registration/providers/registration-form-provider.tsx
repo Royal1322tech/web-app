@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -6,6 +6,19 @@ import {
   registrationSchema,
   type RegistrationValues,
 } from "../schemas/registration.schema";
+
+type RegistrationCredentials = { password: string; confirmation: string };
+const emptyCredentials: RegistrationCredentials = { password: "", confirmation: "" };
+const RegistrationCredentialsContext = createContext<[
+  RegistrationCredentials,
+  Dispatch<SetStateAction<RegistrationCredentials>>,
+] | null>(null);
+
+export function useRegistrationCredentials() {
+  const context = useContext(RegistrationCredentialsContext);
+  if (!context) throw new Error("RegistrationFormProvider is required");
+  return context;
+}
 
 export function RegistrationFormProvider({
   children,
@@ -19,5 +32,12 @@ export function RegistrationFormProvider({
     reValidateMode: "onChange",
   });
 
-  return <FormProvider {...form}>{children}</FormProvider>;
+  const credentials = useState(emptyCredentials);
+  return (
+    <FormProvider {...form}>
+      <RegistrationCredentialsContext.Provider value={credentials}>
+        {children}
+      </RegistrationCredentialsContext.Provider>
+    </FormProvider>
+  );
 }
