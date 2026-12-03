@@ -30,7 +30,7 @@ export function detectLogoFormat(bytes: Uint8Array): "png" | "jpeg" | "webp" | u
 /**
  * Full check of a selected file, run before it enters the form: the rules above, then its real
  * content, then whether the browser can decode it. Returns the problem, or undefined when valid.
- * The file stays in this browser; nothing is uploaded.
+ * File inspection runs locally before submission.
  */
 export async function inspectLogoFile(file: File): Promise<string | undefined> {
   const issue = logoFileIssue(file);

@@ -539,7 +539,7 @@ test.describe("API mode", () => {
     await expect(page.getByText(/Sample data: this page isn't connected/)).toHaveCount(0);
   });
 
-  async function completeRegistration(page: Page) {
+  async function completeRegistration(page: Page, business = "Corporate") {
     await page.goto("/register/agency/company");
     await fillCompanyStep(page, { name: "Delta Voyages", registration: "CR-REG-1" });
     await page.getByLabel("Full Name").fill("Mona Said");
@@ -549,7 +549,8 @@ test.describe("API mode", () => {
     await page.getByPlaceholder("Enter phone number").fill("1001234567");
     await page.getByLabel("Email", { exact: false }).fill("mona@example.test");
     await page.getByRole("button", { name: "Next", exact: true }).click();
-    await page.getByLabel("Corporate", { exact: true }).check();
+    await page.getByLabel(business, { exact: true }).check();
+    if (business === "Travel Agency") await page.locator("#document-tourismLicence").setInputFiles(samplePdf("licence.pdf"));
     await page.locator("#document-commercialRegistration").setInputFiles(samplePdf("cr.pdf"));
     await page.locator("#document-taxCertificate").setInputFiles(samplePdf("tax.pdf"));
     await page.getByRole("button", { name: "Next", exact: true }).click();
@@ -557,10 +558,10 @@ test.describe("API mode", () => {
   }
 
   test("registration sends the API contract and shows the company ID to sign in with", async ({ page }) => {
-    const api = await mockApi(page, { "POST /b2b/auth/register": () => ({ status: 201, json: { message: "Registration submitted. Awaiting admin approval.", company_id: COMPANY, status: "pending" } }) });
+    const api = await mockApi(page, { "POST /b2b/auth/register": () => ({ status: 201, json: { message: "Registration submitted. Awaiting admin approval.", company_id: COMPANY, status: "pending", documents_saved: 4 } }) });
     await completeRegistration(page);
     await expect(page.getByText("Preview demo submission")).toHaveCount(0);
-    await expect(page.locator(".registration-password")).toContainText("not uploaded yet");
+    await expect(page.locator(".registration-password")).toContainText("uploaded when you submit");
 
     await page.getByRole("button", { name: "Submit registration" }).click();
     await expect(page.locator("#registration-password-error")).toHaveText("Use a password that meets every rule below.");
@@ -579,25 +580,77 @@ test.describe("API mode", () => {
     await expect(page.locator(".registration-success")).toContainText("Awaiting Approval");
 
     const [request] = api.called("POST /b2b/auth/register");
-    expect(request.request.postDataJSON()).toEqual({
-      legal_name: "Delta Voyages", business_type: "corporate", registration_no: "CR-REG-1", country_code: "EG", city: "Alexandria",
-      address: "Alexandria", employee_count: 12, contact_name: "Mona Said", contact_email: "mona@example.test", contact_phone: "+201001234567",
+    const headers = request.request.headers();
+    expect(headers["content-type"]).toContain("multipart/form-data; boundary=");
+    const body = await new Response(new Uint8Array(request.request.postDataBuffer()!), { headers }).formData();
+    expect(Object.fromEntries([...body].filter(([, value]) => typeof value === "string"))).toEqual({
+      registration_documents_required: "1", legal_name: "Delta Voyages", business_type: "corporate", registration_no: "CR-REG-1", country_code: "EG", city: "Alexandria",
+      address: "Alexandria", employee_count: "12", contact_name: "Mona Said", contact_email: "mona@example.test", contact_phone: "+201001234567",
       contact_nationality: "Egypt", contact_id_number: "ID-778", password: "Royal-Partner-2027", password_confirmation: "Royal-Partner-2027",
     });
-    // Files are not part of the contract and are never sent.
-    expect(request.request.headers()["content-type"]).toContain("application/json");
+    for (const [field, filename] of Object.entries({
+      company_logo: "logo.png", contact_id_document: "id.pdf", commercial_registration: "cr.pdf", tax_certificate: "tax.pdf",
+    })) expect((body.get(field) as File).name).toBe(filename);
+    expect(body.has("tourism_license")).toBe(false);
+  });
+
+  test("registration does not display success when the API did not save the attachments", async ({ page }) => {
+    await mockApi(page, { "POST /b2b/auth/register": () => ({
+      status: 201, json: { company_id: COMPANY, status: "pending_admin_approval", documents_saved: 0 },
+    }) });
+    await completeRegistration(page);
+    await page.locator("#registration-password").fill("Royal-Partner-2027");
+    await page.locator("#registration-password-confirmation").fill("Royal-Partner-2027");
+    await page.getByRole("button", { name: "Submit registration" }).click();
+    await expect(page.getByRole("alert")).toContainText("unexpected response");
+    await expect(page.locator(".registration-success")).toHaveCount(0);
+    await expect(page.getByText("tax.pdf", { exact: true })).toBeVisible();
+  });
+
+  test("agency attachments survive rejection and can be replaced before retry", async ({ page }) => {
+    let attempts = 0;
+    const api = await mockApi(page, {
+      "POST /b2b/auth/register": () => ++attempts === 1
+        ? { status: 422, json: { errors: { tourism_license: ["Replace the unreadable file."] } } }
+        : { status: 201, json: { company_id: COMPANY, status: "pending_admin_approval", documents_saved: 5 } },
+    });
+    await completeRegistration(page, "Travel Agency");
+    await expect(page.getByText("licence.pdf", { exact: true })).toBeVisible();
+
+    async function submit() {
+      await page.locator("#registration-password").fill("Royal-Partner-2027");
+      await page.locator("#registration-password-confirmation").fill("Royal-Partner-2027");
+      await page.getByRole("button", { name: "Submit registration" }).click();
+    }
+
+    await submit();
+    await expect(page.getByRole("alert")).toContainText("Replace the unreadable file.");
+    await page.getByRole("alert").getByRole("link", { name: "Tourism Licence" }).click();
+    await expect(page.getByText("Replace the unreadable file.", { exact: true })).toBeVisible();
+    await expect(page.getByText("tax.pdf", { exact: true })).toBeVisible();
+    await page.locator("#document-tourismLicence").setInputFiles(samplePdf("replacement.pdf"));
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByText("replacement.pdf", { exact: true })).toBeVisible();
+    await expect(page.locator("#registration-password")).toHaveValue("Royal-Partner-2027");
+    await expect(page.locator("#registration-password-confirmation")).toHaveValue("Royal-Partner-2027");
+    await page.getByRole("button", { name: "Submit registration" }).click();
+    await expect(page.locator(".registration-success")).toContainText(COMPANY);
+    const request = api.called("POST /b2b/auth/register")[1].request;
+    const body = await new Response(new Uint8Array(request.postDataBuffer()!), { headers: request.headers() }).formData();
+    expect((body.get("tourism_license") as File).name).toBe("replacement.pdf");
+    expect((body.get("tax_certificate") as File).name).toBe("tax.pdf");
   });
 
   test("the success animation waits for the API, sends once, and keeps the real company ID copyable", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
-    const api = await mockApi(page, { "POST /b2b/auth/register": async () => { await gate; return { status: 201, json: { company_id: COMPANY, status: "pending" } }; } });
+    const api = await mockApi(page, { "POST /b2b/auth/register": async () => { await gate; return { status: 201, json: { company_id: COMPANY, status: "pending", documents_saved: 4 } }; } });
     await completeRegistration(page);
     await page.locator("#registration-password").fill("Royal-Partner-2027");
     await page.locator("#registration-password-confirmation").fill("Royal-Partner-2027");
     await page.getByRole("button", { name: "Submit registration" }).dblclick();
-    await expect(page.getByRole("button", { name: "Submitting…" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Uploading files and submitting…" })).toBeDisabled();
     // Nothing celebrates before the backend answers.
     await expect(page.locator(".registration-success")).toHaveCount(0);
     release();
@@ -621,7 +674,7 @@ test.describe("API mode", () => {
 
   test("with reduced motion the success state is complete and still", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await mockApi(page, { "POST /b2b/auth/register": () => ({ status: 201, json: { company_id: COMPANY, status: "pending" } }) });
+    await mockApi(page, { "POST /b2b/auth/register": () => ({ status: 201, json: { company_id: COMPANY, status: "pending", documents_saved: 4 } }) });
     await completeRegistration(page);
     await page.locator("#registration-password").fill("Royal-Partner-2027");
     await page.locator("#registration-password-confirmation").fill("Royal-Partner-2027");
@@ -648,7 +701,7 @@ test.describe("API mode", () => {
   for (const width of [390, 768, 1024, 1440]) {
     test(`registration in Arabic at ${width}px is RTL, fits and passes axe through to success`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await mockApi(page, { "POST /b2b/auth/register": () => ({ status: 201, json: { company_id: COMPANY, status: "pending" } }) });
+      await mockApi(page, { "POST /b2b/auth/register": () => ({ status: 201, json: { company_id: COMPANY, status: "pending", documents_saved: 4 } }) });
       await completeRegistration(page);
       await selectLanguage(page, "ar");
       await expect(page.locator("main.registration-page")).toHaveAttribute("dir", "rtl");

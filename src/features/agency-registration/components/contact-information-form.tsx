@@ -71,8 +71,8 @@ export function ContactInformationForm() {
               id="contact-id-document"
               label={t("Attach ID Document", "إرفاق مستند الهوية")}
               help={t(
-                "PDF, JPG/JPEG or PNG. Maximum 5 MB. The file stays on this device and is not uploaded.",
-                "PDF أو JPG/JPEG أو PNG. الحد الأقصى ٥ ميغابايت. يبقى الملف على هذا الجهاز ولا يتم رفعه.",
+                "PDF, JPG/JPEG or PNG. Maximum 5 MB. The document is uploaded when you submit.",
+                "PDF أو JPG/JPEG أو PNG. الحد الأقصى ٥ ميغابايت. يُرفع المستند عند إرسال التسجيل.",
               )}
               uploadLabel={t("Upload ID Document", "رفع مستند الهوية")}
               replaceLabel={t("Replace ID Document", "استبدال مستند الهوية")}

@@ -34,7 +34,7 @@ export const companySchema = z.object({
   }
 });
 
-/** Identity documents stay in the browser; they are never uploaded or stored. */
+/** Size and format rules for the identity document. */
 export const idDocumentPolicy: FilePolicy = { maxBytes: 5 * 1024 * 1024, help: "PDF, JPG/JPEG or PNG. Maximum 5 MB." };
 
 export const contactSchema = z.object({

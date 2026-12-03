@@ -1,5 +1,12 @@
 # Project status
 
+## B2B Registration Documents — 2026-12-03
+
+- **PASS locally:** The registration form sends actual multipart files and requires the API to confirm 5 saves for Travel Agency or 4 for Corporate before showing success. Real Chromium/Laravel/PostgreSQL tests verified both counts on disk and in the database, Blade previews, View/Download, refresh, authorization and cross-company denial. The legacy fixture retained its original document and accepted an upload for a missing type.
+- **PASS regressions:** 5 focused Playwright tests and 10 Laravel tests (210 assertions), including Admin Approval and OTP. The Blade dashboard and upload routes belong to the backend.
+- **BLOCKED on Staging:** Backend prerequisite is satisfied at `51d1e63316b640172009d8cee6c12798c28588bd`. The running web-app image `sha-05604d4a67a56b48767e7076a1a9290453380dbb` predates the multipart fix. No existing files were found for New_Org. It needs a genuine re-upload through Edit Company.
+- **Release:** Release approved for the web-app branch `fix/b2b-registration-documents-staging` through **Frontend CI/CD** after PR checks. Afterward, run the two synthetic registrations on Staging with an authorized admin and access to their OTP inboxes.
+
 Snapshot as of 2026-12-02. Branch `main`, HEAD `2b18d84` ("fix(support): restore report issue access for confirmed bookings"). Released to staging in one commit (see git log); all work below is part of it.
 
 ## Uncommitted work (verified locally)

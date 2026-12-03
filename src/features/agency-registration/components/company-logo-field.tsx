@@ -11,7 +11,7 @@ const ID = "company-logo";
 
 /**
  * Required logo picker. A file enters the form only after its content is verified; a rejected
- * replacement leaves the current logo in place. The File stays in form memory and is not uploaded.
+ * replacement leaves the current logo in place. The file stays in form memory until submission.
  */
 export function CompanyLogoField() {
   const { t, locale } = useLocale();
@@ -90,7 +90,7 @@ export function CompanyLogoField() {
           )}
         </div>
         <p className="document-help" id={`${ID}-help`}>
-          {t("PNG, JPG or WEBP. Maximum 2MB. The file stays on this device and is not uploaded.", "PNG أو JPG أو WEBP. الحد الأقصى 2 ميجابايت. يبقى الملف على هذا الجهاز ولا يتم رفعه.")}
+          {t("PNG, JPG or WEBP. Maximum 2MB. The logo is uploaded when you submit.", "PNG أو JPG أو WEBP. الحد الأقصى 2 ميجابايت. يُرفع الشعار عند إرسال التسجيل.")}
         </p>
       </FormField>
     </div>
