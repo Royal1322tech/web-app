@@ -156,14 +156,14 @@ test("voucher shows booking guests and references without prices or invented hot
   await expect(voucher.locator('a[href^="tel:"]')).toHaveCount(0);
 });
 
-test("bookings without an invoice and accounting stay empty without supporting records", async ({ page }) => {
+test("bookings without an invoice stay empty; the removed accounting page is not found", async ({ page }) => {
   // Only a pending or failed booking has no invoice; no number or amount is generated for it.
   await visit(page, "/bookings/DEMO-1005/invoice");
   await expect(page.getByRole("heading", { name: "Invoice not available" })).toBeVisible();
   await expect(page.getByText(/No invoice number or financial values have been generated/)).toBeVisible();
   await page.goto("/accounting-review");
-  await expect(page.getByRole("heading", { name: "No payment reviews" })).toBeVisible();
-  await expect(page.getByText(/No payment approval, reconciliation or settlement happens on this page/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/payment review/i);
 });
 
 test("booking summary filters update results while preserving search and can be cleared", async ({ page }) => {

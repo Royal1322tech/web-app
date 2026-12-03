@@ -1,5 +1,8 @@
 # Project status
 
+## Accounting Review removed from the website — 2026-12-03
+It belongs to the dashboard only. Removed: sidebar and account-menu links, the `/accounting-review` route (now the normal 404), its page, demo types and styles. Wallet, Points, Transactions and Invoices are unchanged.
+
 ## B2B invoices, profile editing and loyalty — 2026-12-03 (approved for staging)
 Built against backend release `73b96ae` as described in the owner's brief; verified with mocked replies only.
 - **Invoices:** `features/invoices/*`. `GET /b2b/bookings/{id}/invoice` and `/invoice/download` (authenticated binary, checked for PDF type and signature). Replaces the booking price summary at `bookings/:id/invoice`, in the shared invoice layout. Amounts are shown as sent; null charge/refund reads "Not confirmed". "View invoice" also shows on cancelled bookings. No list endpoint: Invoice History points to My Bookings. Booking details (order number, lead traveller, guest counts) are added from the booking record when readable.

@@ -9,9 +9,9 @@ import { useDemo } from "./demo-provider";
 import { buildInvoiceView, type InvoiceView } from "./booking-invoice";
 import { formatInvoiceMoney, InvoiceDocument } from "./invoice-document";
 import { StatusBadge, Workspace } from "./shared";
-import type { AccountingReviewStatus, PaymentSettlementStatus } from "./types";
+import type { PaymentSettlementStatus } from "./types";
 import { useState } from "react";
-import { formatCalendarDate, formatDateTime } from "@/lib/format-date";
+import { formatCalendarDate } from "@/lib/format-date";
 
 const formatMoney = formatInvoiceMoney;
 
@@ -79,28 +79,5 @@ export function InvoiceDetailPage() {
       <button type="button" className="button button--primary" onClick={() => window.print()}><Icon name="printer" aria-hidden="true" />{t("Print / Save as PDF", "طباعة / حفظ PDF")}</button>
     </div>
     <InvoiceDocument booking={booking} hotel={hotel} profile={profile} view={view} />
-  </Workspace>;
-}
-
-const reviewStatuses: readonly AccountingReviewStatus[] = ["not_submitted", "pending_review", "approved", "rejected", "reconciled"];
-function reviewStatusLabel(status: AccountingReviewStatus, t: (en: string, ar?: string) => string) {
-  return {
-    not_submitted: t("Not Submitted", "لم يُرسل"),
-    pending_review: t("Pending Review", "قيد المراجعة"),
-    approved: t("Approved", "موافق عليه"),
-    rejected: t("Rejected", "مرفوض"),
-    reconciled: t("Reconciled", "تمت التسوية"),
-  }[status];
-}
-
-export function AccountingReviewPage() {
-  const { locale, t } = useLocale();
-  const demo = useDemo();
-  const records = apiAuthEnabled ? [] : demo.records;
-  const items = records.filter((booking) => booking.paymentReview);
-  return <Workspace title={t("Accounting Review", "مراجعة الحسابات")}>
-    <p className="accounting-local-note">{t("No payment approval, reconciliation or settlement happens on this page.", "لا تتم الموافقة على الدفع أو المطابقة أو التسوية في هذه الصفحة.")}</p>
-    <section className="workspace-card accounting-status-key" aria-labelledby="accounting-status-title"><h2 id="accounting-status-title">{t("Review status definitions", "تعريفات حالات المراجعة")}</h2><ul>{reviewStatuses.map((status) => <li key={status}><span className="status-badge">{reviewStatusLabel(status, t)}</span></li>)}</ul></section>
-    {items.length ? <section className="workspace-card"><h2>{t("Payment review records", "سجلات مراجعة الدفع")}</h2><ul className="accounting-records">{items.map((booking) => <li key={booking.id}><Link to={`/bookings/${booking.id}`}>{booking.id}</Link><span>{reviewStatusLabel(booking.paymentReview!.status, t)}</span>{booking.paymentReview!.submittedAt && <time dateTime={booking.paymentReview!.submittedAt}>{formatDateTime(booking.paymentReview!.submittedAt, locale)}</time>}{booking.paymentReview!.amountMinor !== undefined && booking.paymentReview!.currency && <bdi>{formatMoney(booking.paymentReview!.amountMinor, booking.paymentReview!.currency, locale)}</bdi>}</li>)}</ul></section> : <SystemState title={t("No payment reviews", "لا توجد مراجعات دفع")} description={t("No payment review records have been supplied for this workspace.", "لم تُقدم سجلات مراجعة دفع لمساحة العمل هذه.")} />}
   </Workspace>;
 }

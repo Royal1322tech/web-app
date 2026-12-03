@@ -9,7 +9,6 @@ export type DemoStatus = "confirmed" | "pending" | "failed" | "cancelled";
 export type PaymentMethod = "instapay" | "fawry" | "card" | "agency_credit";
 export type InvoiceLifecycleStatus = "draft" | "issued";
 export type PaymentSettlementStatus = "unpaid" | "partially_paid" | "fully_settled";
-export type AccountingReviewStatus = "not_submitted" | "pending_review" | "approved" | "rejected" | "reconciled";
 export interface InvoiceLineItem {
   description: string;
   amountMinor: number;
@@ -27,13 +26,6 @@ export interface InvoiceRecord {
   totalMinor: number;
   /** Authoritative cancellation amounts, when supplied. Never derived from policy text. */
   cancellation?: { chargeMinor?: number; refundMinor?: number };
-}
-export interface AccountingPaymentReview {
-  status: AccountingReviewStatus;
-  reference?: string;
-  submittedAt?: string;
-  amountMinor?: number;
-  currency?: string;
 }
 export interface DemoSelection {
   hotelId: string;
@@ -60,7 +52,6 @@ export interface DemoBooking extends Omit<SampleBooking, "status"> {
   total: number;
   timeline: { label: string; at: string }[];
   invoice?: InvoiceRecord;
-  paymentReview?: AccountingPaymentReview;
 }
 export interface AgencyProfile {
   name: string;

@@ -91,7 +91,7 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
           {/* Grouped the same way as the workspace sidebar: bookings, finance, then the account. */}
           {([
             [t("Bookings", "الحجوزات"), [["/bookings", t("My Bookings", "حجوزاتي")], ["/car-rental/bookings", t("My Rentals", "تأجيراتي")], ["/tickets", t("My Tickets", "تذاكري")], ...(apiAuthEnabled ? [["/customers", t("Customers", "العملاء")], ["/price-requests", t("Price Requests", "طلبات الأسعار")]] : [])]],
-            [t("Finance", "المالية"), [["/wallet", t("Wallet", "المحفظة")], ["/points", t("Points", "النقاط")], ["/transactions", t("Transactions", "المعاملات")], ["/invoices", t("Invoices", "الفواتير")], ["/accounting-review", t("Accounting Review", "مراجعة الحسابات")]]],
+            [t("Finance", "المالية"), [["/wallet", t("Wallet", "المحفظة")], ["/points", t("Points", "النقاط")], ["/transactions", t("Transactions", "المعاملات")], ["/invoices", t("Invoices", "الفواتير")]]],
             [t("Account", "الحساب"), [["/profile", t("My Profile", "ملفي الشخصي")], ["/account/settings", t("Account Settings", "إعدادات الحساب")]]],
           ] as [string, string[][]][]).map(([group, links]) => (
             <div key={group} className={styles.accountGroup} role="group" aria-label={group}>

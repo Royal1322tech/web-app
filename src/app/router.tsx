@@ -260,7 +260,6 @@ export const router = createBrowserRouter([
           // The company's price reduction requests (GET /b2b/price-reduction-requests).
           { path: "price-requests", lazy: async () => ({ Component: (await import("@/features/hotels/components/price-requests-page")).PriceRequestsPage }) },
           { path: "invoices", lazy: async () => ({ Component: (await import("@/features/demo/invoices")).InvoiceHistoryPage }) },
-          { path: "accounting-review", lazy: async () => ({ Component: (await import("@/features/demo/invoices")).AccountingReviewPage }) },
           // My Profile: the real profile (GET/PATCH /b2b/me) with real sign-in; the example otherwise.
           { path: "profile", lazy: async () => ({ Component: apiAuthEnabled ? (await import("@/features/account/live-profile-page")).LiveProfilePage : (await import("@/features/demo/profile-settings")).ProfilePage }) },
           { path: "account/settings", lazy: async () => ({ Component: (await import("@/features/account/account-settings-page")).AccountSettingsPage }) },

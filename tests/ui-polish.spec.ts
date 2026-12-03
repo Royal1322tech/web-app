@@ -69,14 +69,16 @@ test.describe("authenticated pages (mocked API)", () => {
     await expect(page.locator("[data-finance-state=no-entries]").getByRole("link", { name: "View wallet" })).toHaveAttribute("href", "/wallet");
   });
 
-  test("no example records on authenticated invoices, accounting review or notifications; no example cart", async ({ page }) => {
+  test("no example records on authenticated invoices or notifications; no example cart", async ({ page }) => {
     await signedIn(page);
-    for (const path of ["/invoices", "/accounting-review", "/notifications"]) {
+    for (const path of ["/invoices", "/notifications"]) {
       await page.goto(`${API}${path}`);
       await expect(page.locator("main h1")).toBeVisible();
       await expect(page.locator("main")).not.toContainText(/DEMO-\d+|Examples are built/);
     }
     await expect(page.locator('header a[href="/booking/summary"]')).toHaveCount(0);
+    await page.goto(`${API}/accounting-review`);
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
   });
 
   test("account menu is grouped; the sidebar lists Customers and Price Requests", async ({ page }) => {

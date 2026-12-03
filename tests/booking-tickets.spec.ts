@@ -268,15 +268,20 @@ test("account navigation offers My Tickets and the complete grouped account map"
   await visit(page, "/tickets");
   const workspace = page.getByRole("navigation", { name: "Workspace navigation" });
   for (const group of ["Bookings", "Finance", "Account"]) await expect(workspace.getByRole("group", { name: group })).toBeVisible();
-  for (const label of ["My Bookings", "My Rentals", "My Tickets", "Wallet", "Transactions", "Invoices", "Accounting Review", "Points", "My Profile", "Notifications", "Account Settings"]) {
+  for (const label of ["My Bookings", "My Rentals", "My Tickets", "Wallet", "Transactions", "Invoices", "Points", "My Profile", "Notifications", "Account Settings"]) {
     await expect(workspace.getByRole("link", { name: label, exact: true })).toHaveCount(1);
   }
+  // Accounting Review belongs to the dashboard, not the website.
+  await expect(page.getByRole("link", { name: "Accounting Review" })).toHaveCount(0);
+  await expect(page.locator('a[href="/accounting-review"]')).toHaveCount(0);
   // Agency Profile is hidden for now.
   await expect(workspace.getByRole("link", { name: "Agency Profile", exact: true })).toHaveCount(0);
   await expect(workspace.getByRole("link", { name: "My Tickets", exact: true })).toHaveAttribute("aria-current", "page");
   await openHeaderTools(page);
   await page.getByRole("button", { name: "Account menu" }).click();
   await expect(page.locator("header").getByRole("link", { name: "My Tickets", exact: true })).toHaveAttribute("href", "/tickets");
+  await expect(page.locator("header").getByRole("link", { name: "Invoices", exact: true })).toHaveAttribute("href", "/invoices");
+  await expect(page.locator('a[href="/accounting-review"]')).toHaveCount(0);
   await visit(page, "/group-quotation");
   await expect(page.getByRole("navigation", { name: "Workspace navigation" })).toHaveCount(0);
 });
