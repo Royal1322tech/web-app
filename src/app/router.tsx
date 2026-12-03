@@ -246,8 +246,8 @@ export const router = createBrowserRouter([
       {
         path: "bookings/:id/invoice",
         handle: { workspace: true },
-        // Real sign-in: the booking's own amount in the invoice layout (no invoice API); the example otherwise.
-        lazy: async () => ({ Component: apiAuthEnabled ? (await import("@/features/bookings/live/live-booking-documents")).LiveInvoicePage : (await import("@/features/demo/invoices")).InvoiceDetailPage }),
+        // Real sign-in: the issued invoice from the API; the example otherwise.
+        lazy: async () => ({ Component: apiAuthEnabled ? (await import("@/features/invoices/live-invoice-page")).LiveInvoicePage : (await import("@/features/demo/invoices")).InvoiceDetailPage }),
       },
       {
         Component: Outlet,

@@ -1,0 +1,22 @@
+/* Additions to the shared invoice layout (features/demo/invoice-document.css) for issued invoices. */
+.page { display: grid; gap: var(--space-4); min-width: 0; }
+.toolbar { width: 100%; margin-block: 0; margin-inline: auto; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.message { width: 100%; max-width: 900px; margin: 0 auto; padding: 10px 14px; border-radius: 10px; font-size: var(--font-size-sm); font-weight: 600; }
+.message[data-download="success"] { background: var(--success-bg); color: var(--success); }
+.message[data-download="error"] { background: var(--error-bg); color: var(--error); }
+.document { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.skeleton { display: grid; gap: var(--space-4); width: 100%; min-height: 520px; align-content: start; }
+.skeleton span { display: block; height: 90px; border-radius: 12px; background: var(--subtle); }
+.money { color: var(--navy); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.items :is(th, td):last-child { width: 1%; padding-inline-start: 16px; }
+@media (max-width: 599px) {
+  .actions { width: 100%; }
+  .actions > :global(.button) { flex: 1 1 140px; justify-content: center; }
+}
+@media print {
+  :global(body:has([data-live-document="invoice"]) main > nav) { display: none !important; }
+  .page { display: block; }
+  /* The workspace shell's tinted page and bottom spacing don't belong on paper. */
+  :global(body:has([data-live-document="invoice"]) div:has(> main)) { padding: 0 !important; background: #fff !important; }
+}

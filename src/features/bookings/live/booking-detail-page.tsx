@@ -95,7 +95,7 @@ function BookingDetail({ booking, refetch }: { booking: BookingDetail; refetch: 
         {/* Document availability is unchanged; support access uses its own shared eligibility check. */}
         <div className={styles.toolbar} role="group" aria-label={t("Booking actions", "إجراءات الحجز")} data-booking-actions>
           {confirmed && !cancelled && <Link className="button button--primary" to={`${path}/voucher`}>{t("View voucher", "عرض القسيمة")}</Link>}
-          {confirmed && <Link className="button button--outline" to={`${path}/invoice`}>{t("View invoice", "عرض الفاتورة")}</Link>}
+          {(confirmed || cancelled) && <Link className="button button--outline" to={`${path}/invoice`}>{t("View invoice", "عرض الفاتورة")}</Link>}
           {!hasRequest && !cancelled && (
             <button ref={modifyTrigger} type="button" className="button button--outline" onClick={() => modifyDialog.current?.showModal()}>{t("Modify booking", "تعديل الحجز")}</button>
           )}

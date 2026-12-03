@@ -25,8 +25,6 @@
 .docMeta strong { color: var(--navy); }
 .banner { display: grid; gap: 4px; padding: 12px 14px; border: 1px dashed #d98c8c; border-radius: 10px; background: #fff3f3; color: #5c2323; }
 .banner strong { color: #a3262f; letter-spacing: .04em; }
-.banner[data-tone="invoice"] { border-color: #e0b062; background: #fff7e8; color: #5a3d0a; }
-.banner[data-tone="invoice"] strong { color: #8a5300; }
 .section { display: grid; overflow: hidden; border: 1px solid #dce6ee; border-radius: 12px; }
 .section > h3 { margin: 0; padding: 8px 14px; background: var(--navy); color: #fff; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
 .section > div { padding: 14px; }
@@ -38,12 +36,6 @@
 .table th { padding: 8px 10px; background: #eef3f8; color: var(--navy); text-align: start; }
 .table td { padding: 8px 10px; border-block-end: 1px solid #e6edf2; overflow-wrap: anywhere; }
 .tableWrap { overflow-x: auto; }
-.totals { display: grid; gap: 6px; justify-self: end; width: min(100%, 320px); margin: 0; }
-.totals > div { display: flex; justify-content: space-between; gap: 12px; }
-.totals dt { color: #34485f; }
-.totals dd { margin: 0; font-weight: 700; }
-.grandTotal { padding-block-start: 8px; border-block-start: 2px solid var(--navy); font-size: 18px; }
-.grandTotal dd { color: var(--gold, #b7731e); }
 .footer { margin: 0; padding-block-start: 10px; border-block-start: 1px solid var(--border); color: var(--muted); font-size: 12px; }
 
 @media (max-width: 599px) {

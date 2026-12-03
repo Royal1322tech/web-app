@@ -109,9 +109,7 @@ function errorKindFor(status: number): ApiErrorKind {
  * for success.
  */
 export async function apiRequest<T>(path: string, options: ApiRequestOptions<T>): Promise<T> {
-  const base = apiBaseUrl();
-  const url = new URL(path.replace(/^\/+/, ""), base.href.endsWith("/") ? base : new URL(`${base.href}/`));
-  if (url.origin !== base.origin) throw new ApiError("configuration");
+  const url = apiUrl(path);
 
   const headers = new Headers({ ...options.headers, Accept: "application/json", "X-Locale": options.locale ?? currentLocale() });
   // FormData (file uploads) sets its own multipart Content-Type with the boundary.
@@ -162,6 +160,38 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions<T>)
   } catch {
     throw new ApiError("invalid_response", response.status);
   }
+}
+
+/**
+ * An authenticated GET of a file (such as a PDF). Errors are the same categories as `apiRequest`;
+ * the timeout covers the whole body. The caller validates the content before using it.
+ */
+export async function apiDownload(path: string, options: { token: string; accept: string; locale?: "en" | "ar"; timeoutMs?: number; signal?: AbortSignal }): Promise<{ blob: Blob; contentType: string }> {
+  const url = apiUrl(path);
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), options.timeoutMs ?? 60000);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout.signal]) : timeout.signal;
+  try {
+    const response = await fetch(url, { headers: { Accept: `${options.accept}, application/json`, "X-Locale": options.locale ?? currentLocale(), Authorization: `Bearer ${options.token}` }, credentials: "omit", signal });
+    if (!response.ok) {
+      if (response.status === 401) unauthorizedHandler?.();
+      throw new ApiError(errorKindFor(response.status), response.status, {}, undefined, response.status === 429 ? parseRetryAfter(response.headers.get("Retry-After")) : undefined);
+    }
+    return { blob: await response.blob(), contentType: response.headers.get("Content-Type") ?? "" };
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(timeout.signal.aborted ? "timeout" : "network");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The request URL, never leaving the configured API origin. */
+function apiUrl(path: string): URL {
+  const base = apiBaseUrl();
+  const url = new URL(path.replace(/^\/+/, ""), base.href.endsWith("/") ? base : new URL(`${base.href}/`));
+  if (url.origin !== base.origin) throw new ApiError("configuration");
+  return url;
 }
 
 /** Unauthenticated GET, kept for existing callers. Supply a runtime parser for the confirmed contract. */

@@ -34,6 +34,7 @@ async function signedIn(page: Page, locale: "en" | "ar" = "en") {
     for (const item of [DRAFT, CONFIRMED]) if (path === `/api/v1/b2b/bookings/${item.booking_id}`) return reply({ data: { ...item, guests } });
     if (path.endsWith("/cancellation-policy")) return reply({ verified: true, free_cancellation_until: null, timezone: null, type: "unavailable", is_refundable: null, message: null, booking_status: null, currency: null, paid_cents: null, estimated_refund_cents: null, can_request_cancellation: false, preview_token: null });
     if (path.endsWith("/cancellation-status")) return reply(null);
+    if (path === `/api/v1/b2b/bookings/${CONFIRMED.booking_id}/invoice`) return reply({ data: { invoice_id: "i-1", invoice_no: "INV-1", booking_id: CONFIRMED.booking_id, currency: "USD", total: "118.55", items: [], cancellation: null } });
     return reply({ message: "Not found" }, 404);
   });
   return writes;
@@ -93,22 +94,14 @@ test.describe("live booking pages in the original layout (mocked API)", () => {
     expect(writes).toEqual([]);
   });
 
-  test("voucher and invoice say what they aren't, show the record's own amount, and print", async ({ page }) => {
+  test("the voucher says what it isn't; a draft has none", async ({ page }) => {
     const writes = await signedIn(page);
     await page.goto(`${APP}/bookings/${CONFIRMED.booking_id}/voucher`);
     await expect(page.locator("[data-document-banner=voucher]")).toContainText("NOT THE SUPPLIER VOUCHER");
     await expect(page.locator("[data-live-document=voucher]")).toContainText("HTL-TEST0000000002");
     await expect(page.locator("[data-live-document=voucher]")).toContainText("Lead traveller");
     await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
-    await page.goto(`${APP}/bookings/${CONFIRMED.booking_id}/invoice`);
-    await expect(page.locator("[data-document-banner=invoice]")).toContainText("NOT AN ISSUED INVOICE");
-    await expect(page.locator("[data-live-document=invoice]")).toContainText("Not issued");
-    await expect(page.locator("[data-live-document=invoice]")).toContainText("Nile Gate Tours");
-    // The total is the booking's own, and taxes aren't invented.
-    await expect(page.locator("[data-live-document=invoice]")).toContainText("USD 118.55");
-    await expect(page.locator("[data-live-document=invoice]")).toContainText("Taxes and fees");
-    await expect(page.locator("[data-live-document=invoice]")).toContainText("Not supplied");
-    // A draft has neither.
+    // A draft has none.
     await page.goto(`${APP}/bookings/${DRAFT.booking_id}/voucher`);
     await expect(page.locator("[data-document-state=not-confirmed]")).toContainText("No voucher for this booking yet");
     expect(writes).toEqual([]);

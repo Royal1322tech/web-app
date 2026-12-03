@@ -23,10 +23,16 @@
 .facts dd { margin: 0; color: var(--navy, #02143c); font-weight: 700; overflow-wrap: anywhere; }
 .form { display: grid; gap: 14px; }
 .field { display: grid; gap: 6px; min-width: 0; color: var(--navy, #02143c); font-size: 14px; font-weight: 700; }
-.field input { min-height: 46px; }
-.required { color: #8a5a12; font-size: 12px; font-weight: 600; }
+.field :is(input, select) { width: 100%; min-height: 46px; }
+.field textarea { width: 100%; min-height: 88px; resize: vertical; }
+.formWide { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.span { grid-column: 1 / -1; }
+.subhead { display: flex; align-items: center; gap: 8px; margin: 0; padding-top: 16px; border-top: 1px solid var(--border, #d6dbde); color: var(--navy, #02143c); font-size: 15px; }
+.subhead svg { width: 16px; height: 16px; color: #5b6470; }
+.required { display: inline; color: #8a5a12; font-size: 12px; font-weight: 600; }
+.field > small { font-weight: 400; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.actions > :global(.button) { min-height: 44px; }
+.actions > :global(.button), .cardHead > :global(.button) { min-height: 44px; }
 .success, .error { margin: 0; padding: 10px 12px; border-radius: 10px; font-weight: 600; }
 .success { background: #edf8f2; color: #17603a; }
 .error { background: #fff1f2; color: #a21c2c; }
@@ -57,7 +63,7 @@
 @media (max-width: 599px) {
   .overview { align-items: flex-start; gap: 14px; }
   .avatar { flex-basis: 56px; height: 56px; border-radius: 16px; font-size: 20px; }
-  .factsWide { grid-template-columns: minmax(0, 1fr); }
+  .factsWide, .formWide { grid-template-columns: minmax(0, 1fr); }
   .actions > :global(.button) { flex: 1 1 100%; justify-content: center; }
   .segmented { grid-template-columns: minmax(0, 1fr); }
 }

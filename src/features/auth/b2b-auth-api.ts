@@ -131,13 +131,23 @@ export async function fetchCurrentUser(token: string): Promise<B2BIdentity> {
   };
 }
 
+/** The fields PATCH /api/v1/b2b/me accepts; the company ones need the company_admin role. */
+export interface ProfileChanges {
+  name?: string;
+  phone?: string;
+  display_name?: string | null;
+  employee_count?: number | null;
+  city?: string;
+  address?: string;
+  preferred_locale?: "ar" | "en";
+}
+
 /**
- * PATCH /api/v1/b2b/me: updates the signed-in user's own name and phone. Checked on staging
- * (2026-11-25, rejected requests only): `name` (string, ≤255) and `phone` (string, ≤30) are the only
- * validated fields, at least one is required ("profile"), and other fields (email, company details) are
- * ignored. The reply body isn't relied on: callers reload the profile from GET /me afterwards.
+ * PATCH /api/v1/b2b/me (backend release 73b96ae): partial update of the signed-in user and, for
+ * company administrators, the company. Email, legal, registration, tax, country, business type,
+ * currency and status are read-only. The reply body isn't relied on: callers reload GET /me.
  */
-export async function updateCurrentUser(token: string, changes: { name?: string; phone?: string }): Promise<void> {
+export async function updateCurrentUser(token: string, changes: ProfileChanges): Promise<void> {
   await apiRequest("api/v1/b2b/me", { method: "PATCH", token, body: changes, parse: () => undefined });
 }
 

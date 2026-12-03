@@ -9,7 +9,6 @@ import { ApiError, apiRequest } from "@/lib/api/client";
  * note, created_at}], redemption_enabled}. Each field is read on its own and anything missing becomes
  * null: nothing is calculated, awarded or invented here.
  */
-const number = z.number().finite().catch(0);
 const text = z.string().trim().min(1).nullable().optional().catch(null).transform((value) => value ?? null);
 const points = z.union([z.number(), z.string()]).nullable().optional().catch(null)
   .transform((value) => (value === null || value === undefined || value === "" || Number.isNaN(Number(value)) ? null : Number(value)));
@@ -39,13 +38,14 @@ const transactionSchema = z.object({
 export type LoyaltyTransaction = z.infer<typeof transactionSchema>;
 
 const loyaltySchema = z.object({
-  balances: z.object({ pending: number, available: number }),
+  balances: z.object({ pending: points, available: points }),
   transactions: z.array(z.unknown()).catch([]),
   redemption_enabled: z.boolean().catch(false),
 });
 export interface Loyalty {
-  available: number;
-  pending: number;
+  /** null when the reply carries no readable balance: shown as unavailable, never as zero. */
+  available: number | null;
+  pending: number | null;
   transactions: LoyaltyTransaction[];
   redemptionEnabled: boolean;
 }
@@ -59,6 +59,13 @@ export function parseLoyalty(value: unknown): Loyalty {
     transactions: data.transactions.slice(0, 100).flatMap((item) => { const parsed = transactionSchema.safeParse(item); return parsed.success ? [parsed.data] : []; }),
     redemptionEnabled: data.redemption_enabled,
   };
+}
+
+export type LoyaltyStatus = "available" | "pending" | "reversed";
+/** An entry's badge: a voided booking's entry is a reversal; otherwise the balance it belongs to. */
+export function loyaltyStatus(entry: LoyaltyTransaction): LoyaltyStatus | null {
+  if (entry.type === "booking_void") return "reversed";
+  return entry.status === "pending" || entry.status === "available" ? entry.status : null;
 }
 
 export function fetchLoyalty(options: { token: string; signal?: AbortSignal }): Promise<Loyalty> {

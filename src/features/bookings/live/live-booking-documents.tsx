@@ -1,22 +1,20 @@
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { BrandLogo } from "@/components/brand-logo";
 import { BackLink } from "@/components/ui/back-link";
 import { Icon } from "@/components/ui/icon";
 import { SystemState } from "@/components/ui/system-state";
-import { useB2BSession } from "@/features/auth/b2b-session";
 import { Workspace } from "@/features/demo/shared";
 import { useLocale } from "@/features/localization/locale-provider";
 import { useB2BResource } from "@/lib/api/use-b2b-resource";
-import { formatMoney } from "@/lib/money";
 import { bookingStatusLabel, classifyBookingError, getBooking, type LiveBooking, type LiveGuest } from "./b2b-bookings";
 import { bookingDate, bookingIsConfirmed, bookingNights } from "./live-booking-ui";
 import styles from "./live-bookings.module.css";
 import { useVoucherPolicy, VoucherCancellationPolicy } from "./voucher-cancellation";
 
 /*
- * Voucher and invoice pages for real bookings, in the original document layout. The API has no voucher
- * or invoice endpoints (see b2b-bookings.ts), so each page shows only the booking record's own values
- * and says plainly what it isn't: not a supplier voucher, not an issued invoice. Nothing is calculated.
+ * The voucher page for real bookings, in the original document layout. The API has no voucher endpoint
+ * (see b2b-bookings.ts), so it shows only the booking record's own values and says plainly that it isn't
+ * the supplier voucher. Issued invoices live in features/invoices.
  */
 type Booking = LiveBooking & { guests: LiveGuest[] };
 
@@ -25,13 +23,13 @@ function useBooking() {
   return { id, ...useB2BResource(`document:${id}`, (token, signal) => getBooking(id, { token, signal }), classifyBookingError) };
 }
 
-function DocumentShell({ title, kind, children }: { title: string; kind: "voucher" | "invoice"; children: (booking: Booking) => React.ReactNode }) {
+function DocumentShell({ title, children }: { title: string; children: (booking: Booking) => React.ReactNode }) {
   const { t } = useLocale();
   const { id, state, retry } = useBooking();
   const back = `/bookings/${encodeURIComponent(id)}`;
   return (
     <Workspace title={title} trail={[{ to: "/bookings", label: t("My Bookings", "حجوزاتي") }, { to: back, label: t("Booking details", "تفاصيل الحجز") }]}>
-      <div className={styles.main} data-live-document={kind}>
+      <div className={styles.main} data-live-document="voucher">
         {state.status === "loading" && <p role="status">{t("Loading booking…", "جارٍ تحميل الحجز…")}</p>}
         {state.status === "error" && (
           <div role="alert" data-booking-state={state.failure}>
@@ -41,14 +39,14 @@ function DocumentShell({ title, kind, children }: { title: string; kind: "vouche
         {state.status === "done" && !bookingIsConfirmed(state.data) && (
           <div data-document-state="not-confirmed">
             <BackLink to={back}>{t("Back to booking", "العودة إلى الحجز")}</BackLink>
-            <SystemState title={kind === "voucher" ? t("No voucher for this booking yet", "لا توجد قسيمة لهذا الحجز بعد") : t("No invoice for this booking yet", "لا توجد فاتورة لهذا الحجز بعد")} description={t("This page is available once the supplier has confirmed the booking.", "تتوفر هذه الصفحة بعد أن يؤكد المورد الحجز.")} />
+            <SystemState title={t("No voucher for this booking yet", "لا توجد قسيمة لهذا الحجز بعد")} description={t("This page is available once the supplier has confirmed the booking.", "تتوفر هذه الصفحة بعد أن يؤكد المورد الحجز.")} />
           </div>
         )}
         {state.status === "done" && bookingIsConfirmed(state.data) && (
           <>
             <div className={styles.docToolbar}>
               <BackLink to={back}>{t("Back to booking", "العودة إلى الحجز")}</BackLink>
-              <button type="button" className="button button--primary" onClick={() => window.print()}><Icon name="printer" aria-hidden="true" />{kind === "voucher" ? t("Print", "طباعة") : t("Print / Save as PDF", "طباعة / حفظ PDF")}</button>
+              <button type="button" className="button button--primary" onClick={() => window.print()}><Icon name="printer" aria-hidden="true" />{t("Print", "طباعة")}</button>
             </div>
             <p className={styles.docHint}>{t("To save a PDF, choose “Save as PDF” in the print dialog.", "لحفظ ملف PDF، اختر «حفظ كملف PDF» في نافذة الطباعة.")}</p>
             {children(state.data)}
@@ -86,7 +84,7 @@ export function LiveVoucherPage() {
   // Read beside the booking; the voucher renders whether or not the terms arrive.
   const policy = useVoucherPolicy(id);
   return (
-    <DocumentShell title={t("Travel voucher", "قسيمة السفر")} kind="voucher">
+    <DocumentShell title={t("Travel voucher", "قسيمة السفر")}>
       {(booking) => (
         <article className={styles.document} aria-labelledby="voucher-title">
           <header className={styles.docHeader}>
@@ -135,65 +133,6 @@ export function LiveVoucherPage() {
           <p className={styles.footer}>{t("Royal Vacation partner workspace · Room allocation, check-in times and amenities are subject to the property.", "مساحة شركاء رويال فاكيشن · توزيع الغرف ومواعيد الوصول والمرافق تخضع للفندق.")}</p>
         </article>
       )}
-    </DocumentShell>
-  );
-}
-
-/** The invoice layout with the booking's own amounts; not an issued invoice or tax document. */
-export function LiveInvoicePage() {
-  const { t } = useLocale();
-  const session = useB2BSession();
-  const identity = session.status === "active" ? session.identity : null;
-  return (
-    <DocumentShell title={t("Invoice", "الفاتورة")} kind="invoice">
-      {(booking) => {
-        const total = booking.customer_total ? formatMoney(booking.customer_total, booking.currency) : null;
-        return (
-          <article className={styles.document} aria-labelledby="invoice-title">
-            <header className={styles.docHeader}>
-              <BrandLogo withName />
-              <div className={styles.docMeta}><h2 id="invoice-title">{t("Booking price summary", "ملخص سعر الحجز")}</h2><strong>{bookingStatusLabel(booking.status, t)}</strong></div>
-            </header>
-            <div className={styles.banner} data-tone="invoice" role="note" data-document-banner="invoice">
-              <strong>{t("NOT AN ISSUED INVOICE", "ليست فاتورة صادرة")}</strong>
-              <span>{t("Invoices aren't issued online yet. This summary shows the booking's own amount and isn't a tax document or a payment receipt.", "لا تصدر الفواتير عبر الإنترنت بعد. يعرض هذا الملخص مبلغ الحجز نفسه وليس مستندًا ضريبيًا أو إيصال دفع.")}</span>
-            </div>
-            <dl className={styles.grid}>
-              <div><dt>{t("Invoice number", "رقم الفاتورة")}</dt><dd>{t("Not issued", "لم تصدر")}</dd></div>
-              <div><dt>{t("Booking reference", "مرجع الحجز")}</dt><dd><bdi dir="ltr">{booking.booking_no}</bdi></dd></div>
-              {booking.order_no && <div><dt>{t("Order number", "رقم الطلب")}</dt><dd><bdi dir="ltr">{booking.order_no}</bdi></dd></div>}
-              <div><dt>{t("Currency", "العملة")}</dt><dd><bdi dir="ltr">{booking.currency ?? t("Not provided", "غير متوفرة")}</bdi></dd></div>
-            </dl>
-            <section className={styles.section}>
-              <h3>{t("Billed to", "فاتورة إلى")}</h3>
-              <div>
-                <dl className={styles.grid}>
-                  <div><dt>{t("Agency", "الوكالة")}</dt><dd>{identity ? <bdi>{identity.company.name}</bdi> : t("Not provided", "غير متوفر")}</dd></div>
-                  <div><dt>{t("Customer", "العميل")}</dt><dd>{booking.customer ? <bdi>{booking.customer.first_name} {booking.customer.last_name}</bdi> : t("Not provided", "غير متوفر")}</dd></div>
-                </dl>
-              </div>
-            </section>
-            <section className={styles.section}>
-              <h3>{t("Stay", "الإقامة")}</h3>
-              <div><StayFacts booking={booking} /></div>
-            </section>
-            <section className={styles.section}>
-              <h3>{t("Charges", "الرسوم")}</h3>
-              <div className={styles.tableWrap}>
-                <table className={styles.table}>
-                  <thead><tr><th>{t("Description", "الوصف")}</th><th>{t("Amount", "المبلغ")}</th></tr></thead>
-                  <tbody><tr><td>{t("Hotel booking", "حجز فندقي")} · <bdi dir="ltr">{booking.booking_no}</bdi></td><td>{total ? <bdi dir="ltr">{total}</bdi> : t("Not provided", "غير متوفر")}</td></tr></tbody>
-                </table>
-              </div>
-            </section>
-            <dl className={styles.totals}>
-              <div><dt>{t("Taxes and fees", "الضرائب والرسوم")}</dt><dd>{t("Not supplied", "غير متوفرة")}</dd></div>
-              <div className={styles.grandTotal}><dt>{t("Booking total", "إجمالي الحجز")}</dt><dd>{total ? <bdi dir="ltr">{total}</bdi> : t("Not provided", "غير متوفر")}</dd></div>
-            </dl>
-            <p className={styles.footer}>{t("Royal Vacation · Travel agency partner platform. The total is the booking's customer total as recorded; nothing here is calculated.", "رويال فاكيشن · منصة شركاء وكالات السفر. الإجمالي هو إجمالي العميل المسجل في الحجز، ولا يُحسب هنا أي شيء.")} <Link to="/invoices">{t("Invoices", "الفواتير")}</Link></p>
-          </article>
-        );
-      }}
     </DocumentShell>
   );
 }

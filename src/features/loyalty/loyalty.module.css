@@ -1,0 +1,30 @@
+/* Points page additions to the shared .points-metrics / .points-list styles. */
+.metrics:global(.points-metrics) { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: 0 20px; }
+.metrics section { display: grid; gap: 8px; align-content: start; }
+.metrics h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--navy); }
+.metrics h2 svg { width: 18px; height: 18px; color: #b7731e; }
+.metrics strong { color: var(--navy); font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.missing { color: var(--muted); font-style: normal; font-weight: 600; }
+.rules { display: grid; gap: 10px; margin-block: 0 20px; }
+.rules > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.rules h2 { margin: 0; color: var(--navy); font-size: 16px; }
+.rules ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 32px; margin: 0; padding-inline-start: 18px; color: var(--muted); font-size: 14px; line-height: 1.55; list-style: disc; }
+.redemption { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: var(--subtle); color: var(--navy); font-size: 13px; font-weight: 600; }
+.redemption svg { width: 14px; height: 14px; }
+.list :is(h3, p) { overflow-wrap: anywhere; }
+.list h3 { color: var(--navy); }
+.list li > strong { color: var(--navy); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+.list li > strong:global(.points-positive) { color: #08705f; }
+.kind { display: grid; justify-items: start; gap: 6px; min-width: 0; color: var(--muted); font-size: 14px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+.badge svg { width: 13px; height: 13px; }
+.badge[data-points-status="available"] { background: var(--success-bg); color: var(--success); }
+.badge[data-points-status="pending"] { background: var(--warning-bg); color: var(--warning); }
+.badge[data-points-status="reversed"] { background: var(--error-bg); color: var(--error); }
+.neutral { color: var(--navy); }
+@media (max-width: 599px) {
+  .metrics:global(.points-metrics) { gap: 12px; }
+  .metrics section { padding: 14px; }
+  .metrics strong { font-size: 24px; }
+  .rules ul { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,5 +1,13 @@
 # Project status
 
+## B2B invoices, profile editing and loyalty — 2026-12-03 (approved for staging)
+Built against backend release `73b96ae` as described in the owner's brief; verified with mocked replies only.
+- **Invoices:** `features/invoices/*`. `GET /b2b/bookings/{id}/invoice` and `/invoice/download` (authenticated binary, checked for PDF type and signature). Replaces the booking price summary at `bookings/:id/invoice`, in the shared invoice layout. Amounts are shown as sent; null charge/refund reads "Not confirmed". "View invoice" also shows on cancelled bookings. No list endpoint: Invoice History points to My Bookings. Booking details (order number, lead traveller, guest counts) are added from the booking record when readable.
+- **Profile:** `PATCH /b2b/me` with changed fields only; company fields (display name, employees, city, address, preferred language) editable by `company_admin`. Stored phone, city and address can't be cleared from the UI.
+- **Loyalty:** unreadable balances read "Not available" (previously 0); "How points work" text; Available / Pending / Reversed (`booking_void`) badges. Nothing is calculated; redemption stays disabled.
+- **Tests:** `tests/b2b-invoice-profile.spec.ts` (new, mocked).
+- **Needs staging check:** real invoice and PDF (including CORS on the download), 403 for a non-creator, 404/409, profile PATCH validation and roles, new loyalty entries.
+
 ## B2B Registration Documents — 2026-12-03
 
 - **PASS locally:** The registration form sends actual multipart files and requires the API to confirm 5 saves for Travel Agency or 4 for Corporate before showing success. Real Chromium/Laravel/PostgreSQL tests verified both counts on disk and in the database, Blade previews, View/Download, refresh, authorization and cross-company denial. The legacy fixture retained its original document and accepted an upload for a missing type.
