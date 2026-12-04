@@ -140,11 +140,15 @@ test.describe("booking draft (mocked API)", () => {
         { first_name: "Youssef", last_name: "Said", guest_type: "child", room_index: 1, age: 7, is_lead: false, nationality_code: "EG" },
       ],
     });
-    // The draft is followed by the confirmation step: the customer price and exact wallet debit, clearly told apart; nothing charged yet.
+    // The confirmation step shows one price, the customer's; the exact wallet debit is stated only in the authorization.
     const panel = page.locator("[data-confirm-view=draft]");
-    await expect(panel.locator("[data-price=wallet-debit]")).toContainText("USD 103.00");
-    await expect(panel.locator("[data-price=wallet-debit]")).toContainText("Wallet debit on confirmation");
+    await expect(panel.locator("[data-price]")).toHaveCount(1);
+    await expect(panel.locator("[data-price=customer]")).toContainText("Customer selling price");
     await expect(panel.locator("[data-price=customer]")).toContainText("USD 108.15");
+    await expect(panel.locator("[data-price=customer] dd")).toHaveCSS("font-weight", "600");
+    await expect(panel).not.toContainText("Wallet debit on confirmation");
+    await expect(panel.getByLabel("I authorize a wallet debit of USD 103.00 when I confirm this booking.")).not.toBeChecked();
+    await expect(page.locator("[data-booking-step=payment] [data-price]")).toHaveCount(1);
     await expect(panel).not.toContainText(/agency(?: purchase)? price|agent price/i);
     await expect(panel.getByRole("button", { name: "Confirm booking" })).toBeDisabled();
     expect(isIdempotencyKey(request.headers()["idempotency-key"])).toBe(true);
@@ -443,7 +447,8 @@ test.describe("booking confirmation (mocked API)", () => {
     await row.getByLabel("اسم العائلة").fill("Hassan");
     await toPayment(page);
     await page.getByRole("button", { name: "إنشاء مسودة حجز" }).click();
-    await expect(page.locator("[data-price=wallet-debit]")).toContainText("الخصم من المحفظة عند التأكيد");
+    await expect(page.locator("[data-confirm-view=draft] [data-price=customer]")).toContainText("سعر البيع للعميل");
+    await expect(page.locator("[data-price=wallet-debit]")).toHaveCount(0);
     await page.getByLabel(/أوافق على خصم 103\.00 دولار أمريكي/).check();
     await page.getByRole("button", { name: "تأكيد الحجز" }).click();
     await expect(page.locator("[data-confirm-view=uncertain]")).toContainText("لم تتأكد النتيجة بعد");

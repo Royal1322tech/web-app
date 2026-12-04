@@ -25,6 +25,14 @@ export function policyDeadline(policy: Pick<CancellationPolicy, "free_cancellati
   try { return format(policy.timezone || "UTC"); } catch { return format("UTC"); }
 }
 
+/** The deadline's calendar date only (for example "07 Dec 2026"), in the policy's own timezone; bad zones fall back to UTC. */
+export function policyDeadlineDate(policy: Pick<CancellationPolicy, "free_cancellation_until" | "timezone">, locale: string): string | null {
+  const iso = policy.free_cancellation_until;
+  if (!iso || Number.isNaN(Date.parse(iso))) return null;
+  const format = (zone: string) => new Date(iso).toLocaleDateString(locale === "ar" ? "ar" : "en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: zone });
+  try { return format(policy.timezone || "UTC"); } catch { return format("UTC"); }
+}
+
 export function policyTitle(policy: CancellationPolicy | null, kind: PolicyKind, t: T): string {
   switch (kind) {
     case "free": return t("Free cancellation", "إلغاء مجاني");

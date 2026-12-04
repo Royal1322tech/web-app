@@ -137,7 +137,7 @@ export function BookingTicketsSection({ booking }: { booking: Pick<LiveBooking, 
       )}
       {eligible
         ? <div className={styles.actions}><Link className="button button--primary" to={`/bookings/${encodeURIComponent(booking.booking_id)}/tickets/new`}>{t("Open a support ticket", "افتح تذكرة دعم")}</Link></div>
-        : <p className={styles.muted} data-ticket-eligible="false">{t("Support tickets can be opened once the supplier has confirmed the booking.", "يمكن فتح تذاكر الدعم بعد أن يؤكد المورد الحجز.")}</p>}
+        : <p className={styles.muted} data-ticket-eligible="false">{t("Support tickets can be opened for confirmed or cancelled bookings.", "يمكن فتح تذاكر الدعم للحجوزات المؤكدة أو الملغاة.")}</p>}
     </section>
   );
 }
@@ -206,7 +206,7 @@ export function LiveNewTicketPage() {
         {booking.state.status === "loading" && <p className={styles.muted} role="status">{t("Loading…", "جارٍ التحميل…")}</p>}
         {booking.state.status === "error" && <div role="alert"><SystemState title={t("Booking couldn't be loaded", "تعذر تحميل الحجز")} description={t("This booking wasn't found for your company, or it can't be loaded right now.", "لم يُعثر على هذا الحجز لشركتك، أو تعذر تحميله حاليًا.")} onRetry={booking.retry} /></div>}
         {booking.state.status === "done" && !eligible && (
-          <div data-ticket-eligible="false"><SystemState title={t("Tickets aren't available for this booking yet", "التذاكر غير متاحة لهذا الحجز بعد")} description={t("Support tickets can be opened once the supplier has confirmed the booking.", "يمكن فتح تذاكر الدعم بعد أن يؤكد المورد الحجز.")} /></div>
+          <div data-ticket-eligible="false"><SystemState title={t("Tickets aren't available for this booking yet", "التذاكر غير متاحة لهذا الحجز بعد")} description={t("Support tickets can be opened for confirmed or cancelled bookings.", "يمكن فتح تذاكر الدعم للحجوزات المؤكدة أو الملغاة.")} /></div>
         )}
         {booking.state.status === "done" && eligible && (
           <div className="ticket-layout">

@@ -1,5 +1,12 @@
 # Project status
 
+## Voucher deadline, ticket eligibility, rate labels, payment price — 2026-12-04 (local, not committed)
+- Voucher Cancellation Policy shows only the backend's free-cancellation deadline (date, time and the policy's timezone); otherwise the policy's state or "Not supplied". No date is invented and nothing is subtracted.
+- Room rate cards: "Free cancellation until 07 Dec 2030" from each rate's own policy, date in its timezone; expired, non-refundable, conditional and missing states keep their own toned labels.
+- Support tickets: offered for confirmed and cancelled bookings (completed ones still need `confirmed_at`); the API still decides.
+- Payment step and draft confirmation show only the Customer selling price; the exact wallet debit stays in the mandatory authorization checkbox. Payloads and amounts are unchanged.
+- Tests: `booking-policy-step`, `b2b-booking-draft`, `b2b-live-account` updated (mocked).
+
 ## Accounting Review removed from the website — 2026-12-03
 It belongs to the dashboard only. Removed: sidebar and account-menu links, the `/accounting-review` route (now the normal 404), its page, demo types and styles. Wallet, Points, Transactions and Invoices are unchanged.
 

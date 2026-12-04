@@ -12,6 +12,7 @@ import styles from "./live-bookings.module.css";
 export const useVoucherPolicy = (bookingId: string) =>
   useB2BResource(`voucher-policy:${bookingId}`, (token, signal) => getCancellationPolicy(bookingId, { token, signal }), classifyCancellationError);
 
+/** The voucher prints the free-cancellation deadline (the backend's own, in the policy's timezone) and nothing more. */
 export function VoucherCancellationPolicy({ resource }: { resource: ReturnType<typeof useVoucherPolicy> }) {
   const { t, locale } = useLocale();
   const { state, retry } = resource;
@@ -19,28 +20,26 @@ export function VoucherCancellationPolicy({ resource }: { resource: ReturnType<t
   const kind = policyKind(policy);
   const deadline = policy && (kind === "free" || kind === "free_expired") ? policyDeadline(policy, locale) : null;
   const failed = state.status === "error" && !isMissingPolicyFailure(state.failure);
+  // Without a deadline: the policy's own state, or "not supplied". A date is never made up.
+  const fallback = kind === "unavailable" || !policy ? t("Not supplied. Confirm with Royal Vacation.", "غير متوفرة. تأكد منها مع رويال فاكيشن.") : policyTitle(policy, kind, t);
   return (
     <section className={styles.section} data-voucher-policy={state.status === "loading" ? "loading" : failed ? "error" : kind}>
       <h3>{t("Cancellation policy", "سياسة الإلغاء")}</h3>
       <div>
         {state.status === "loading" ? (
-          <p role="status">{t("Loading cancellation terms…", "جارٍ تحميل شروط الإلغاء…")}</p>
+          <p role="status">{t("Loading…", "جارٍ التحميل…")}</p>
         ) : failed ? (
-          <div role="alert">
-            <p>{t("Cancellation terms couldn't be loaded. Confirm them with Royal Vacation before cancelling.", "تعذر تحميل شروط الإلغاء. تأكد منها مع رويال فاكيشن قبل الإلغاء.")}</p>
+          <div role="alert" className={styles.voucherPolicyError}>
+            <p>{t("Couldn't be loaded.", "تعذر التحميل.")}</p>
             <button type="button" className={`button button--outline ${styles.screenOnly}`} onClick={retry}>{t("Try again", "حاول مرة أخرى")}</button>
           </div>
-        ) : !policy || kind === "unavailable" ? (
-          <p>{t("Cancellation policy information wasn't supplied for this booking. This doesn't mean it's non-refundable: confirm the terms with Royal Vacation before cancelling.", "لم تُقدَّم معلومات سياسة الإلغاء لهذا الحجز. هذا لا يعني أنه غير قابل للاسترداد: تأكد من الشروط مع رويال فاكيشن قبل الإلغاء.")}</p>
+        ) : deadline ? (
+          <dl className={styles.voucherDeadline}>
+            <dt>{kind === "free" ? t("Free cancellation until", "الإلغاء مجاني حتى") : t("Free cancellation ended on", "انتهى الإلغاء المجاني في")}</dt>
+            <dd data-voucher-deadline>{deadline.text} <bdi dir="ltr">({deadline.zone})</bdi></dd>
+          </dl>
         ) : (
-          <>
-            <dl className={styles.grid}>
-              <div><dt>{t("Policy", "السياسة")}</dt><dd>{policyTitle(policy, kind, t)}</dd></div>
-              {deadline && <div><dt>{kind === "free" ? t("Free cancellation until", "الإلغاء مجاني حتى") : t("Free cancellation ended on", "انتهى الإلغاء المجاني في")}</dt><dd>{deadline.text} <bdi dir="ltr">({deadline.zone})</bdi></dd></div>}
-            </dl>
-            {policy.message && <p><bdi>{policy.message}</bdi></p>}
-            {(kind === "free" || kind === "free_expired") && <p>{t("Charges after the free-cancellation deadline weren't supplied.", "لم تُقدَّم الرسوم بعد الموعد النهائي للإلغاء المجاني.")}</p>}
-          </>
+          <p data-voucher-deadline="none">{fallback}</p>
         )}
       </div>
     </section>

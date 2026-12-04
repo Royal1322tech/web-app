@@ -1,7 +1,8 @@
+import { Icon, type IconName } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
 import { formatMoney } from "@/lib/money";
 import { centsToAmount, type CancellationPolicy } from "./b2b-cancellation";
-import { policyDeadline, policyKind, policyTitle } from "./cancellation-policy-model";
+import { policyDeadline, policyDeadlineDate, policyKind, policyTitle, type PolicyKind } from "./cancellation-policy-model";
 import styles from "./cancellation-policy-view.module.css";
 
 /** The deadline as text in the policy's own timezone, or null. */
@@ -17,6 +18,7 @@ export function formatDeadline(iso: string | null, timezone: string | null, loca
 export function CancellationPolicySummary({ policy, compact = false }: { policy: CancellationPolicy | null; compact?: boolean }) {
   const { t, locale } = useLocale();
   const kind = policyKind(policy);
+  if (compact) return <RatePolicyLabel policy={policy} kind={kind} />;
   if (!policy || kind === "unavailable") {
     return (
       <p className={styles.line} data-cancellation-policy="unavailable">
@@ -29,11 +31,33 @@ export function CancellationPolicySummary({ policy, compact = false }: { policy:
   return (
     <div className={styles.line} data-cancellation-policy={policy.type} data-policy-kind={kind} data-refundable={refundable || undefined}>
       <span className={`${styles.badge}${refundable ? ` ${styles.badgeFree}` : ""}`}>{policyTitle(policy, kind, t)}</span>
-      {!compact && deadline && refundable && (
+      {deadline && refundable && (
         <span className={styles.deadline}>{t(`Free until ${deadline.text}`, `مجاني حتى ${deadline.text}`)} <bdi dir="ltr">({deadline.zone})</bdi></span>
       )}
-      {!compact && policy.message && <span className={styles.message}><bdi>{policy.message}</bdi></span>}
+      {policy.message && <span className={styles.message}><bdi>{policy.message}</bdi></span>}
     </div>
+  );
+}
+
+const rateTone: Record<PolicyKind, "positive" | "warning" | "negative" | "neutral"> = { free: "positive", free_expired: "warning", conditional: "warning", non_refundable: "negative", unavailable: "neutral" };
+const rateIcon: Record<PolicyKind, IconName> = { free: "check", free_expired: "info", conditional: "info", non_refundable: "close", unavailable: "info" };
+
+/**
+ * One compact label for a room rate, from that rate's own verified policy: "Free cancellation until
+ * 07 Dec 2026" (the backend's deadline as given, in its timezone), or the rate's actual state. A free
+ * policy without a deadline says only "Free cancellation"; an expired one never reads as free.
+ */
+function RatePolicyLabel({ policy, kind }: { policy: CancellationPolicy | null; kind: PolicyKind }) {
+  const { t, locale } = useLocale();
+  const date = policy && kind === "free" ? policyDeadlineDate(policy, locale) : null;
+  const text = kind === "unavailable" ? t("Cancellation policy not available", "سياسة الإلغاء غير متوفرة")
+    : date ? t(`Free cancellation until ${date}`, `إلغاء مجاني حتى ${date}`)
+    : policyTitle(policy, kind, t);
+  return (
+    <p className={styles.rateLabel} data-cancellation-policy={policy?.type ?? "unavailable"} data-policy-kind={kind} data-tone={rateTone[kind]} data-refundable={kind === "free" || undefined}>
+      <Icon name={rateIcon[kind]} aria-hidden="true" />
+      <span>{date ? <>{t("Free cancellation until", "إلغاء مجاني حتى")} <bdi>{date}</bdi></> : text}</span>
+    </p>
   );
 }
 

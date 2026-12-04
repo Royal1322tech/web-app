@@ -262,10 +262,13 @@ test.describe("support tickets (mocked API)", () => {
       { status: "pending_supplier", confirmation_state: "confirmed", confirmed_at: null },
       { status: "draft", confirmation_state: " Confirmed ", confirmed_at: null },
     ]) expect(bookingAcceptsTickets(value)).toBe(true);
-    for (const status of ["completed", "cancelled"]) {
+    // Cancelled bookings get tickets whether or not they were confirmed first; completed ones only if they were.
+    for (const status of ["cancelled", "Cancelled", " cancelled "]) {
       expect(bookingAcceptsTickets({ status, confirmed_at: confirmed.confirmed_at })).toBe(true);
-      expect(bookingAcceptsTickets({ status, confirmed_at: null })).toBe(false);
+      expect(bookingAcceptsTickets({ status, confirmed_at: null })).toBe(true);
     }
+    expect(bookingAcceptsTickets({ status: "completed", confirmed_at: confirmed.confirmed_at })).toBe(true);
+    expect(bookingAcceptsTickets({ status: "completed", confirmed_at: null })).toBe(false);
     for (const status of ["draft", "pending", "pending_supplier", "failed", "future_status"]) {
       for (const confirmation_state of [null, "processing", "prepared", "finish_unknown"]) {
         expect(bookingAcceptsTickets({ status, confirmation_state, confirmed_at: null })).toBe(false);
@@ -415,6 +418,40 @@ test.describe("support tickets (mocked API)", () => {
     expect(posts).toHaveLength(0);
   });
 
+  for (const confirmed_at of [confirmed.confirmed_at, null]) test(`a cancelled booking (confirmed_at ${confirmed_at ? "set" : "null"}) offers Report an issue and sends one ticket for its UUID; a backend refusal is explained`, async ({ page }) => {
+    const record = { ...confirmed, status: "cancelled", confirmation_state: null, confirmed_at };
+    const posts: Request[] = [];
+    await signedIn(page, (request, url) => {
+      if (url.pathname === `/api/v1/b2b/bookings/${record.booking_id}`) return { json: { data: { ...record, guests: [] } } };
+      if (url.pathname === `/api/v1/b2b/bookings/${record.booking_id}/tickets` && request.method() === "POST") { posts.push(request); return posts.length === 1 ? { status: 403, json: {} } : { status: 201, json: ticket() }; }
+      if (url.pathname === `/api/v1/b2b/bookings/${record.booking_id}/tickets`) return { json: paginator([ticket("resolved")]) };
+      if (url.pathname === "/api/v1/b2b/tickets/categories") return { json: ["booking_issue"] };
+      if (url.pathname === `/api/v1/b2b/tickets/${TICKET}`) return { json: { ticket: ticket(), messages: messages() } };
+      if (url.pathname.endsWith("/cancellation-policy")) return { status: 404, json: {} };
+      if (url.pathname.endsWith("/cancellation-status")) return { json: null };
+      return undefined;
+    });
+    await page.goto(`${APP}/bookings/${record.booking_id}`);
+    const detail = page.locator("[data-live-booking]");
+    // Its earlier ticket stays listed, and a new one can be opened.
+    await expect(page.locator("[data-booking-tickets]")).toContainText("TKT-TEST000000000001");
+    await expect(page.locator("[data-booking-tickets] [data-ticket-eligible=false]")).toHaveCount(0);
+    await detail.locator("[data-booking-actions]").getByRole("link", { name: "Report an issue", exact: true }).click();
+    await expect(page).toHaveURL(`${APP}/bookings/${record.booking_id}/tickets/new`);
+    const form = page.locator("[data-ticket-form]");
+    await form.getByLabel("Issue category").selectOption("booking_issue");
+    await form.getByLabel("Subject", { exact: false }).fill("Refund question");
+    await form.getByLabel("Description", { exact: false }).fill("Please confirm the refund for this cancellation.");
+    await form.getByRole("button", { name: "Create ticket" }).click();
+    await expect(form.locator("[data-ticket-failure]")).toBeVisible();
+    await expect(form.getByLabel("Subject", { exact: false })).toHaveValue("Refund question");
+    await form.getByRole("button", { name: "Create ticket" }).click();
+    await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET}$`));
+    expect(posts).toHaveLength(2);
+    expect(posts[1].url()).toContain(`/api/v1/b2b/bookings/${record.booking_id}/tickets`);
+    expect(posts[1].postDataJSON()).toEqual({ category: "booking_issue", subject: "Refund question", description: "Please confirm the refund for this cancellation." });
+  });
+
   test("a booking that isn't confirmed can't have a ticket", async ({ page }) => {
     await signedIn(page, (_request, url) => {
       if (url.pathname === "/api/v1/b2b/tickets/categories") return { json: ["room_issue"] };
@@ -423,6 +460,7 @@ test.describe("support tickets (mocked API)", () => {
     });
     await page.goto(`${APP}/bookings/${booking(1).booking_id}/tickets/new`);
     await expect(page.locator("[data-ticket-eligible=false]")).toBeVisible();
+    await expect(page.locator("[data-ticket-eligible=false]")).toContainText("confirmed or cancelled bookings");
     await expect(page.locator("[data-ticket-form]")).toHaveCount(0);
   });
 

@@ -161,10 +161,12 @@ export function BookingConfirmPanel({ bookingId, agencyPurchasePrice, customerTo
 
       {view === "draft" && (
         <>
-          <dl className={styles.prices}>
-            {money(agencyPurchasePrice) && <div data-price="wallet-debit"><dt>{t("Wallet debit on confirmation", "الخصم من المحفظة عند التأكيد")}</dt><dd><bdi dir="ltr">{money(agencyPurchasePrice)}</bdi></dd></div>}
-            {money(customerTotal) && <div data-price="customer"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd><bdi dir="ltr">{money(customerTotal)}</bdi></dd></div>}
-          </dl>
+          {/* Only the customer's price is shown as a price; the exact wallet debit is stated in the authorization below. */}
+          {money(customerTotal) && (
+            <dl className={styles.prices}>
+              <div data-price="customer"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd><bdi dir="ltr">{money(customerTotal)}</bdi></dd></div>
+            </dl>
+          )}
           {!usd && <p className={styles.note} data-confirm-blocked="currency">{t("Confirmation is available for USD bookings only.", "التأكيد متاح لحجوزات الدولار الأمريكي فقط.")}</p>}
           {usd && !agencyPurchasePrice && <p className={styles.note} data-confirm-blocked="price">{t("This draft can't be confirmed from this page. To book, choose the room again from the hotel's rates and confirm right after creating the draft, or contact Royal Vacation.", "لا يمكن تأكيد هذه المسودة من هذه الصفحة. للحجز، اختر الغرفة مرة أخرى من أسعار الفندق وأكّد مباشرة بعد إنشاء المسودة، أو تواصل مع رويال فاكيشن.")}</p>}
           {expired && (

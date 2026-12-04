@@ -15,7 +15,7 @@ const policy = (extra: Record<string, unknown> = {}) => ({ verified: true, free_
 const roomsUrl = `${APP}/hotels/rooms/8675779?${new URLSearchParams({ destination: "dubai", nationality: "EG", checkIn: "2030-12-10", checkOut: "2030-12-12", rooms: JSON.stringify([{ adults: 1, childAges: [] }]) })}`;
 const START = new Date("2030-11-01T10:00:00Z");
 
-interface Scenario { ratePolicy?: unknown; prebookPolicy?: () => unknown; locale?: "en" | "ar"; expiresIn?: number; voucher?: () => { status?: number; json: unknown } }
+interface Scenario { extraRates?: unknown[]; ratePolicy?: unknown; prebookPolicy?: () => unknown; locale?: "en" | "ar"; expiresIn?: number; voucher?: () => { status?: number; json: unknown } }
 
 async function mock(page: Page, scenario: Scenario = {}) {
   const calls: { path: string; request: Request }[] = [];
@@ -32,7 +32,7 @@ async function mock(page: Page, scenario: Scenario = {}) {
     const reply = (json: unknown, status = 200) => route.fulfill({ status, headers: cors, json });
     if (path === "/api/v1/b2b/me") return reply(profile);
     if (path === "/api/v1/foundation-check") return reply({ locale: "en", direction: "ltr" });
-    if (path.endsWith("/rooms")) return reply({ hotel_hid: 8675779, rooms_token: "a".repeat(48), expires_in_seconds: 900, total: 1, rooms: [{ rate_index: 0, room_name: "Test Room", bedding_type: "double", meal_name: "breakfast", has_breakfast: true, price, selectable: true, booking_enabled: false, cancellation_policy: scenario.ratePolicy ?? null }] });
+    if (path.endsWith("/rooms")) return reply({ hotel_hid: 8675779, rooms_token: "a".repeat(48), expires_in_seconds: 900, total: 1, rooms: [...(scenario.extraRates ?? []), { rate_index: 0, room_name: "Test Room", bedding_type: "double", meal_name: "breakfast", has_breakfast: true, price, selectable: true, booking_enabled: false, cancellation_policy: scenario.ratePolicy ?? null }] });
     if (path.endsWith("/rooms/select")) return reply({ selection_token: "b".repeat(48), expires_in_seconds: 600, room_name: "Test Room", price, next_step: "prebook" });
     if (path.endsWith("/rooms/prebook")) return reply({ status: "rechecked", review_token: "c".repeat(48), expires_in_seconds: scenario.expiresIn ?? 600, price_changed: false, review_required: true, room_name: "Test Room", price, booking_enabled: false, cancellation_policy: scenario.prebookPolicy?.() ?? null });
     if (path === "/api/v1/b2b/customers") return reply(customers);
@@ -180,8 +180,9 @@ test.describe("voucher cancellation policy", () => {
     const calls = await mock(page, { voucher: () => ({ json: { data: policy({ estimated_refund_cents: 9999, paid_cents: 10300, can_request_cancellation: true, preview_token: "secret-preview-token" }) } }) });
     await open(page);
     await expect(section(page)).toHaveAttribute("data-voucher-policy", "free");
-    await expect(section(page)).toContainText("Dec 6, 2030");
-    await expect(section(page)).toContainText("Asia/Dubai");
+    // Only the heading and the backend's deadline, in its timezone (20:00 UTC is 00:00 the next day in Dubai; nothing subtracted).
+    await expect(section(page).locator("[data-voucher-deadline]")).toHaveText("Dec 6, 2030, 12:00 AM (Asia/Dubai)");
+    await expect(section(page)).toHaveText(/^Cancellation policyFree cancellation untilDec 6, 2030, 12:00\sAM \(Asia\/Dubai\)$/);
     await expect(section(page).getByRole("button")).toHaveCount(0);
     await expect(page.locator("[data-live-document=voucher]")).not.toContainText(/99\.99|103\.00|secret-preview-token|refund estimate|Estimated refund/i);
     await page.emulateMedia({ media: "print" });
@@ -197,14 +198,20 @@ test.describe("voucher cancellation policy", () => {
     ["non-refundable", { json: { data: policy({ type: "non_refundable", is_refundable: false, free_cancellation_until: null }) } }, "non_refundable", /Non-refundable/],
     ["expired", { json: { data: policy({ free_cancellation_until: "2030-10-01T00:00:00+00:00" }) } }, "free_expired", /Free cancellation ended/],
     ["conditional", { json: { data: policy({ type: "partial", is_refundable: null, free_cancellation_until: null }) } }, "conditional", /Cancellation conditions apply/],
-    ["no policy (404)", { status: 404, json: { message: "none" } }, "unavailable", /wasn't supplied/],
-    ["failure", { status: 503, json: { message: "down" } }, "error", /couldn't be loaded/],
+    ["no policy (404)", { status: 404, json: { message: "none" } }, "unavailable", /Not supplied/],
+    ["failure", { status: 503, json: { message: "down" } }, "error", /Couldn't be loaded/],
   ] as const) {
     test(`${name}: the voucher still renders`, async ({ page }) => {
       await mock(page, { voucher: () => reply });
       await open(page);
       await expect(section(page)).toHaveAttribute("data-voucher-policy", kind);
       await expect(section(page)).toContainText(words);
+      // Without a free-cancellation deadline, no date is shown at all.
+      if (kind === "free_expired") await expect(section(page).locator("[data-voucher-deadline]")).toHaveText("Oct 1, 2030, 4:00 AM (Asia/Dubai)");
+      else {
+        await expect(section(page)).not.toContainText(/20\d\d/);
+        await expect(section(page).locator("p")).toHaveCount(1);
+      }
       await expect(page.locator("[data-live-document=voucher]")).toContainText("HTL-TEST0000000001");
     });
   }
@@ -216,5 +223,60 @@ test.describe("voucher cancellation policy", () => {
     await expect(section(page)).toContainText("سياسة الإلغاء");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe("room rate cancellation labels", () => {
+  const rate = (index: number, name: string, cancellation_policy: unknown) => ({ rate_index: index, room_name: name, bedding_type: "double", meal_name: "breakfast", has_breakfast: true, price, selectable: true, booking_enabled: false, cancellation_policy });
+  const extraRates = [
+    rate(1, "Deluxe King", policy({ free_cancellation_until: "2030-12-07T06:00:00+00:00", timezone: "UTC" })),
+    rate(2, "Family Suite", policy({ type: "non_refundable", is_refundable: false, free_cancellation_until: null })),
+    rate(3, "Classic Room", policy({ free_cancellation_until: "2030-10-01T06:00:00+00:00" })),
+    rate(4, "Garden Room", policy({ free_cancellation_until: null })),
+    rate(5, "Partial Room", policy({ type: "partial", is_refundable: true, free_cancellation_until: null })),
+    rate(6, "Unknown Room", null),
+  ];
+  const label = (page: Page, index: number) => page.locator(`[data-rate-index='${index}'] [data-policy-kind]`);
+
+  test("each rate shows its own verified deadline, in its timezone, and its real state otherwise", async ({ page }) => {
+    await mock(page, { extraRates, ratePolicy: policy() });
+    await page.goto(roomsUrl);
+    // 20:00 UTC in Dubai is 6 Dec 00:00; the other rate's 06:00 UTC deadline stays 7 Dec. Nothing is subtracted.
+    await expect(label(page, 0)).toHaveText("Free cancellation until 06 Dec 2030");
+    await expect(label(page, 1)).toHaveText("Free cancellation until 07 Dec 2030");
+    for (const index of [0, 1]) {
+      await expect(label(page, index)).toHaveAttribute("data-tone", "positive");
+      await expect(label(page, index).locator("svg")).toHaveCount(1);
+    }
+    await expect(label(page, 2)).toHaveText("Non-refundable");
+    await expect(label(page, 2)).toHaveAttribute("data-tone", "negative");
+    // An expired deadline is never shown as an active benefit.
+    await expect(label(page, 3)).toHaveText("Free cancellation ended");
+    await expect(label(page, 3)).toHaveAttribute("data-tone", "warning");
+    await expect(label(page, 3)).not.toContainText("until");
+    // A free policy without a deadline gets no invented date.
+    await expect(label(page, 4)).toHaveText("Free cancellation");
+    await expect(label(page, 5)).toHaveText("Refundable, conditions apply");
+    await expect(label(page, 5)).toHaveAttribute("data-tone", "warning");
+    // A rate without any policy gets no label (as before), never another rate's deadline.
+    await expect(page.locator("[data-rate-index='6'] [data-policy-kind]")).toHaveCount(0);
+    // Prices, room selection and Reduce Price are untouched.
+    await expect(page.locator("[data-rate-index='1'] [data-price=confirmed]")).toContainText("USD 108.15");
+    await expect(page.locator("[data-rate-index='1']").getByRole("button", { name: "Select room" })).toBeEnabled();
+    await expect(page.locator("[data-rate-index='1']").getByRole("link", { name: /Reduce Price/ })).toBeVisible();
+  });
+
+  for (const locale of ["en", "ar"] as const) test(`${locale}: labels fit every width`, async ({ page }) => {
+    await mock(page, { extraRates, ratePolicy: policy(), locale });
+    await page.goto(roomsUrl);
+    await expect(label(page, 1)).toContainText(locale === "ar" ? "إلغاء مجاني حتى" : "Free cancellation until");
+    for (const [width, height] of [[320, 700], [390, 844], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
+      const box = (await label(page, 1).boundingBox())!;
+      const card = (await page.locator("[data-rate-index='1']").boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(card.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+    }
   });
 });

@@ -20,10 +20,16 @@ export const ticketStatuses = ["open", "in_progress", "waiting_for_customer", "r
 export const SUBJECT_MAX = 150;
 export const BODY_MAX = 5000;
 export const ticketAcceptsReplies = (status: string) => status !== "resolved" && status !== "closed";
-/** Support UI access follows a confirmed status or supplier confirmation; the API enforces submission eligibility. */
-export const bookingAcceptsTickets = (booking: { status: string; confirmation_state?: string | null; confirmed_at: string | null }) =>
-  booking.status.trim().toLowerCase() === "confirmed" || booking.confirmation_state?.trim().toLowerCase() === "confirmed" ||
-  (!!booking.confirmed_at && ["completed", "cancelled"].includes(booking.status));
+/**
+ * Booking tickets are offered for confirmed bookings (by status or supplier confirmation), cancelled
+ * bookings, and completed bookings that were confirmed. Drafts, pending and failed bookings get none.
+ * This only decides what the UI offers: the API still decides whether a ticket is accepted.
+ */
+export const bookingAcceptsTickets = (booking: { status: string; confirmation_state?: string | null; confirmed_at: string | null }) => {
+  const status = booking.status.trim().toLowerCase();
+  return status === "confirmed" || status === "cancelled" || booking.confirmation_state?.trim().toLowerCase() === "confirmed" ||
+    (!!booking.confirmed_at && status === "completed");
+};
 
 const text = z.string().nullable().optional().catch(null).transform((value) => (value?.trim() ? value : null));
 const ticketSchema = z.object({

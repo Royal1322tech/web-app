@@ -44,6 +44,10 @@
   .docHint { text-align: start; }
 }
 .screenOnly { justify-self: start; min-height: 44px; }
+.voucherDeadline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; }
+.voucherDeadline dt { color: var(--muted); }
+.voucherDeadline dd { margin: 0; color: var(--navy); font-weight: 700; }
+.voucherPolicyError { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 @media print {
   /* The workspace print rules hide every <header> (the site's); the document keeps its own, without the breadcrumb. */
   .document > .docHeader { display: flex !important; }
