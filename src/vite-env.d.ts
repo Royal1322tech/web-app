@@ -16,6 +16,8 @@ interface ImportMetaEnv {
   readonly VITE_ENABLE_PLACES_SEARCH?: string;
   /** Alternative dates chart on the rooms page. Off by default; "mock" is for test builds only (days come from the test page). No backend source exists yet. */
   readonly VITE_ENABLE_ALTERNATIVE_DATES?: string;
+  /** Driving route in the hotel location dialog. Off by default; "mock" is for test builds only. Needs a backend routing endpoint. */
+  readonly VITE_ENABLE_DRIVING_ROUTES?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

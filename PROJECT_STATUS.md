@@ -1,5 +1,17 @@
 # Project status
 
+## In-site hotel location, driving route (pending backend), voucher cleanup — 2026-12-05 (local)
+- "View location" (search cards, results map list, rooms page) opens `hotel-location-dialog.tsx`: a centred modal (full screen under 600 px) with the hotel's OpenStreetMap marker, name and address; zoom, pan, keyboard map, Escape/close returning focus; no new tab, URL and scroll unchanged. Verified coordinates only: without them the button is disabled ("Location unavailable"); the Google Maps link is gone. The dialog, Leaflet and routing code load on first click only.
+- With a chosen place (`place`/`plat`/`plng` from the results map): straight-line distance, plus driving distance, estimated time and the route line once a routing source exists. Today every real build shows "Not available yet" (`VITE_ENABLE_DRIVING_ROUTES` unset; "mock" is test-only). One request per hotel/place pair, cached, deduplicated and cancelled when the dialog closes or the place changes; only on explicit click, never per result card.
+- Voucher: the red "NOT THE SUPPLIER VOUCHER" banner is removed (all languages, print). "Partner booking record" and "Hotel confirmation reference: Not provided" stay.
+- Routing dependency (backend): public OSRM (router.project-osrm.org) and FOSSGIS Valhalla demo servers forbid production/heavy use and have no SLA; OpenRouteService and GraphHopper need an API key (must stay server-side) and have quotas. Recommended: self-hosted OSRM or Valhalla on Royal infrastructure with OSM extracts for the served regions (GCC, Egypt, Europe as needed; ODbL attribution), behind a backend endpoint with caching and rate limits. Proposed contract (not built):
+  `GET /api/v1/b2b/routes/driving?from_lat=&from_lng=&to_lat=&to_lng=` (Bearer) → `{ "distance_meters": 12345, "duration_seconds": 1080, "path": [[lat, lng], ...], "provider": "osrm", "traffic": false }`; 422 invalid coordinates, 404 no route, 429 limit, 503 routing unavailable. Frontend parser: `parseRoute` in `lib/driving-route.ts`.
+
+## Authenticated Home follow-up — 2026-12-05 (local)
+- Added a preconnect to the API origin (only with a stored sign-in, credentials mode matching the API client).
+- Measured the deployed staging frontend with only the API mocked: mobile 93 (LCP 2.9 s, FCP 1.2 s), desktop 91–97. The 82 / 4.4 s in the owner's report comes from outside the bundle: real `/b2b/me` latency plus its CORS preflight (`Access-Control-Max-Age: 0`) on the LCP path, staging HTML TTFB varying 0.28–1.3 s (Cloudflare DYNAMIC), and real supplier images (not reproducible without a session). Early resource hints don't delay FCP in these runs.
+- Decision pending: render the signed-in page shell while `/me` verifies (and start a page's first search in parallel) — removes `/me` from the LCP path but changes the session-gate policy.
+
 ## PageSpeed (mobile LCP) — 2026-12-05 (local, not committed)
 Measured with Lighthouse 12.8 mobile on local production builds (same preview server, 3 runs each): 79 → 95, LCP 5.0 s → 2.7 s, FCP 2.3 s → 1.7 s; desktop 98 → 100; SEO 92 → 100 (robots.txt). LCP element: the Welcome image shown at "/" to signed-out visitors.
 - "/" no longer loads the home page's code for signed-out visitors (home is lazy inside the route); the welcome image, its code and styles are preloaded from the HTML.

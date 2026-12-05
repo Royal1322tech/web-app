@@ -1,0 +1,34 @@
+/* Hotel location: a modal on larger screens, full screen on phones. */
+.dialog { inset: 0; margin: auto; width: min(920px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 0; border-radius: 16px; background: var(--surface, #fff); color: var(--navy); box-shadow: 0 24px 64px rgb(2 20 60 / 28%); overflow: hidden; }
+.dialog[open] { display: flex; flex-direction: column; }
+.dialog::backdrop { background: rgb(2 20 60 / 55%); }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px; border-block-end: 1px solid var(--border); }
+.heading { display: grid; gap: 4px; min-width: 0; }
+.heading h2 { margin: 0; color: var(--navy); font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.heading p { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.heading p svg { flex: none; width: 16px; height: 16px; margin-block-start: 2px; }
+.close { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); color: var(--navy); cursor: pointer; }
+.close:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent); outline-offset: 2px; }
+.close svg { width: 18px; height: 18px; }
+.map { position: relative; flex: 1 1 auto; min-height: 0; }
+.canvas { width: 100%; height: min(60dvh, 520px); }
+.canvas:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent); outline-offset: -3px; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; margin: 0; padding: 14px 20px 16px; border-block-start: 1px solid var(--border); }
+.facts > div { display: grid; gap: 2px; min-width: 0; }
+.facts dt { color: var(--muted); font-size: 13px; }
+.facts dd { margin: 0; color: var(--navy); font-weight: 600; overflow-wrap: anywhere; }
+.facts > .place { grid-column: 1 / -1; }
+.muted { color: var(--muted); font-weight: 500; }
+.failed { color: var(--error); font-weight: 500; }
+.failed button { min-height: 32px; padding: 0 6px; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.footnote { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12px; }
+:global(.leaflet-div-icon).placePin, .placePin { border: 0; background: none; }
+.placePin span { display: block; width: 22px; height: 22px; border: 3px solid #fff; border-radius: 50%; background: #c2410c; box-shadow: 0 2px 6px rgb(0 0 0 / 30%); }
+@media (max-width: 599px) {
+  .dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+  .canvas { height: 100%; min-height: 240px; }
+  .map { display: flex; flex-direction: column; }
+  .map > .canvas { flex: 1 1 auto; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block-end: calc(16px + env(safe-area-inset-bottom)); }
+  .facts > [data-straight-distance] { grid-column: 1 / -1; }
+}

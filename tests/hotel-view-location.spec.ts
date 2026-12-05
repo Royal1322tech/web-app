@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { googleMapsUrl, hotelMapsLink, readCoordinate } from "../src/features/hotels/lib/map-link";
+import { readCoordinate } from "../src/features/hotels/lib/map-link";
 import { parseB2BHotelSearch } from "../src/features/hotels/api/b2b-hotel-search";
 
 /*
@@ -14,8 +14,6 @@ const ROOMS = [{ adults: 2, childAges: [] }];
 const stay = new URLSearchParams({ destination: "dubai", nationality: "EG", checkIn: "2030-12-06", checkOut: "2030-12-09", rooms: JSON.stringify(ROOMS) }).toString();
 const searchUrl = `${APP}/search?${stay}`;
 const roomsUrl = (hid: number) => `${APP}/hotels/rooms/${hid}?${stay}`;
-const PLACE = (name: string, address: string, city = "Dubai") => `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: `${name}, ${address}, ${city}` })}`;
-const MAPS = (lat: number, lng: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 
 const profile = { message: "ok", data: { user: { id: 7, name: "Laila Hassan", email: "laila@example.com" }, company: { id: COMPANY, name: "Nile Gate Tours", legal_name: "Nile Gate Tours LLC", display_name: "Nile Gate Tours", status: "approved", account_currency: "USD", preferred_locale: "en", country_code: "EG", city: "Alexandria", address: "1 Corniche Road", business_type: "travel_agency", registration_no: "CR-1", tax_no: null, employee_count: 12 }, membership: { role_code: "company_admin", status: "active" } } };
 
@@ -58,12 +56,23 @@ async function mock(page: Page, { search, rooms }: { search?: unknown; rooms?: (
   return { roomsCalls, unexpected };
 }
 
-async function expectEnabled(scope: ReturnType<Page["locator"]>, href: string, label = "View location") {
-  const link = scope.getByRole("link", { name: label });
-  await expect(link).toBeVisible();
-  await expect(link).toHaveAttribute("href", href);
-  await expect(link).toHaveAttribute("target", "_blank");
-  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+/** "View location" opens the in-site map dialog (no link, no new tab) with the hotel's marker, name and address. */
+async function expectEnabled(page: Page, scope: ReturnType<Page["locator"]>, hotel: { name: string; address?: string }, label = "View location") {
+  const button = scope.getByRole("button", { name: label, exact: true });
+  await expect(button).toBeEnabled();
+  await expect(scope.locator("a[target=_blank]")).toHaveCount(0);
+  const pages = page.context().pages().length;
+  await button.click();
+  const dialog = page.locator("dialog[data-hotel-location-dialog]");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: hotel.name })).toBeVisible();
+  if (hotel.address) await expect(dialog).toContainText(hotel.address);
+  await expect(dialog.locator(".leaflet-marker-icon")).toHaveCount(1);
+  await expect(dialog.locator(".leaflet-marker-icon")).toHaveAttribute("title", hotel.name);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(button).toBeFocused();
+  expect(page.context().pages().length).toBe(pages);
 }
 
 async function expectDisabled(scope: ReturnType<Page["locator"]>, tooltip = "Location unavailable", label = "View location") {
@@ -72,16 +81,14 @@ async function expectDisabled(scope: ReturnType<Page["locator"]>, tooltip = "Loc
   const button = wrap.getByRole("button", { name: new RegExp(label) });
   await expect(button).toBeDisabled();
   await expect(scope.getByRole("link", { name: label })).toHaveCount(0);
+  await expect(scope.getByRole("button", { name: label, exact: true })).toHaveCount(0);
 }
 
 test.describe("View location: helpers and schema", () => {
-  test("builds the Google Maps link only for valid coordinates", () => {
-    expect(googleMapsUrl(25.0753, 55.1385)).toBe(MAPS(25.0753, 55.1385));
-    expect(googleMapsUrl(-90, 180)).toBe(MAPS(-90, 180));
-    for (const [lat, lng] of [[null, 55], [25, null], [91, 55], [25, -181], [Number.NaN, 1], ["25", "55"], [undefined, undefined]] as const) {
-      expect(googleMapsUrl(lat, lng)).toBeNull();
-    }
-    expect(readCoordinate(Infinity, 90)).toBeNull();
+  test("reads only finite coordinates in range", () => {
+    expect(readCoordinate(25.0753, 90)).toBe(25.0753);
+    expect(readCoordinate(-90, 90)).toBe(-90);
+    for (const value of [null, undefined, 91, -181, Number.NaN, Infinity, "25"]) expect(readCoordinate(value, value === -181 ? 180 : 90)).toBeNull();
   });
 
   test("search schema keeps valid coordinates and nulls anything else, including an older backend", () => {
@@ -94,22 +101,8 @@ test.describe("View location: helpers and schema", () => {
   });
 });
 
-test.describe("View location: link rules", () => {
-  test("identity link needs name plus address or city; a Place ID is only added when verified; else coordinates", () => {
-    const url = (href: string) => new URL(href).searchParams;
-    const savoy = hotelMapsLink({ name: "Savoy Suites Hotel Apartments", address: "Bur Dubai", city: "Dubai", latitude: 25.25, longitude: 55.29 });
-    expect(savoy?.kind).toBe("place");
-    expect(url(savoy!.href).get("query")).toBe("Savoy Suites Hotel Apartments, Bur Dubai, Dubai");
-    expect(url(savoy!.href).get("query_place_id")).toBeNull();
-    expect(url(hotelMapsLink({ name: "A", address: "B, Dubai", city: "Dubai", googlePlaceId: "ChIJverified" })!.href).get("query_place_id")).toBe("ChIJverified");
-    expect(url(hotelMapsLink({ name: "A", address: "B, Dubai", city: "Dubai" })!.href).get("query")).toBe("A, B, Dubai");
-    expect(hotelMapsLink({ name: "Savoy Suites", latitude: 25.25, longitude: 55.29 })).toEqual({ href: MAPS(25.25, 55.29), kind: "coordinates" });
-    expect(hotelMapsLink({ name: null, address: "x", city: "Dubai" })).toBeNull();
-  });
-});
-
 test.describe("View location: search result cards", () => {
-  test("enabled with the maps link when the card has coordinates, disabled with a tooltip when not", async ({ page }) => {
+  test("opens the in-site map when the card has coordinates, disabled with a tooltip when not", async ({ page }) => {
     const { unexpected } = await mock(page, { search: searchReply([
       card(0, 7001, { latitude: 25.0753, longitude: 55.1385 }),
       card(1, 7002, { latitude: null, longitude: null }),
@@ -118,10 +111,10 @@ test.describe("View location: search result cards", () => {
     await page.goto(searchUrl);
     const cards = page.locator("[data-live-hotel]");
     await expect(cards).toHaveCount(3);
-    // Identity (name, address, city) wins over coordinates; no coordinates are needed for it.
-    await expectEnabled(cards.nth(0), PLACE("Test Hotel 1", "1 Test Street"));
-    await expectEnabled(cards.nth(1), PLACE("Test Hotel 2", "2 Test Street"));
-    await expectEnabled(cards.nth(2), PLACE("Test Hotel 3", "3 Test Street"));
+    // Only verified coordinates open the map; a name and address alone don't.
+    await expectEnabled(page, cards.nth(0), { name: "Test Hotel 1", address: "1 Test Street" });
+    await expectDisabled(cards.nth(1));
+    await expectDisabled(cards.nth(2));
     // The rooms link is still there next to it.
     await expect(cards.nth(0).getByRole("link", { name: "View rooms" })).toBeVisible();
     expect(unexpected).toEqual([]);
@@ -132,8 +125,8 @@ test.describe("View location: search result cards", () => {
     await page.goto(searchUrl);
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     const cards = page.locator("[data-live-hotel]");
-    await expectEnabled(cards.nth(0), PLACE("Test Hotel 1", "1 Test Street"), "عرض الموقع");
-    await expectEnabled(cards.nth(1), PLACE("Test Hotel 2", "2 Test Street"), "عرض الموقع");
+    await expectEnabled(page, cards.nth(0), { name: "Test Hotel 1", address: "1 Test Street" }, "عرض الموقع");
+    await expectDisabled(cards.nth(1), "الموقع غير متاح", "عرض الموقع");
   });
 });
 
@@ -148,15 +141,15 @@ test.describe("View location: rooms page header", () => {
     await page.locator("[data-live-hotel]").first().getByRole("link", { name: "View rooms" }).click();
     await expect(page).toHaveURL(/\/hotels\/rooms\/7201\?/);
     await expect.poll(() => roomsCalls.length).toBe(1);
-    await expectEnabled(page.locator("[data-hotel-intro] [data-hotel-location]"), PLACE("Test Hotel 1", "1 Test Street"));
+    await expectEnabled(page, page.locator("[data-hotel-intro] [data-hotel-location]"), { name: "Test Hotel 1", address: "1 Test Street" });
     // Other cards on the rooms page (similar hotels) do not get the button.
     await expect(page.locator("[data-similar-hotels] [data-view-location]")).toHaveCount(0);
   });
 
-  test("falls back to the rooms reply's coordinates on a direct link or refresh", async ({ page }) => {
+  test("falls back to the rooms reply's coordinates on a direct link or refresh (no name known: \"Hotel\")", async ({ page }) => {
     await mock(page, { rooms: (hid) => roomsReply(hid, { hotel: { latitude: 48.84324, longitude: 2.3136 } }) });
     await page.goto(roomsUrl(7301));
-    await expectEnabled(page.locator("[data-hotel-intro] [data-hotel-location]"), MAPS(48.84324, 2.3136), "View coordinates");
+    await expectEnabled(page, page.locator("[data-hotel-intro] [data-hotel-location]"), { name: "Hotel" });
   });
 
   test("disabled with a tooltip when the backend has no coordinates or is an older version", async ({ page }) => {

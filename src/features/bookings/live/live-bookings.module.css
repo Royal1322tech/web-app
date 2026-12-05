@@ -23,8 +23,6 @@
 .docMeta { display: grid; gap: 2px; text-align: end; }
 .docMeta small { color: var(--muted); font-size: 11.5px; }
 .docMeta strong { color: var(--navy); }
-.banner { display: grid; gap: 4px; padding: 12px 14px; border: 1px dashed #d98c8c; border-radius: 10px; background: #fff3f3; color: #5c2323; }
-.banner strong { color: #a3262f; letter-spacing: .04em; }
 .section { display: grid; overflow: hidden; border: 1px solid #dce6ee; border-radius: 12px; }
 .section > h3 { margin: 0; padding: 8px 14px; background: var(--navy); color: #fff; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
 .section > div { padding: 14px; }

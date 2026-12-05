@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
 import { directionsUrl, haversineKm, type GeoPoint } from "../lib/geo";
@@ -15,15 +15,8 @@ type LocationState =
   | { status: "ready"; point: GeoPoint };
 
 /** Keeps a map failure (script, tiles setup) from breaking Hotel Details. */
-export class MapBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
+import { MapBoundary } from "./map-boundary";
+export { MapBoundary };
 
 /**
  * Location & Directions. Shows a map only for verified coordinates, asks for the traveller's

@@ -96,7 +96,7 @@ test.describe("Search by hotel name", () => {
     expect(JSON.parse(url.searchParams.get("rooms") ?? "[]")).toEqual([{ adults: 2, childAges: [] }]);
     // Router state: the header shows the hotel's name and its "View location" link at once.
     await expect(page.locator("[data-hotel-intro] h1")).toHaveText("Burj View Hotel");
-    await expect(page.locator("[data-hotel-intro] [data-hotel-location] a")).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=Burj+View+Hotel%2C+10700720+Sheikh+Mohammed+bin+Rashid+Blvd%2C+Dubai");
+    await expect(page.locator("[data-hotel-intro] [data-hotel-location] [data-view-location=map]").getByRole("button", { name: "View location" })).toBeEnabled();
     await expect.poll(() => api.rooms.length).toBe(1);
     expect(api.rooms[0].postDataJSON()).toMatchObject({ checkin: "2030-12-06", checkout: "2030-12-09", residency: "eg" });
     expect(api.unexpected).toEqual([]);
@@ -132,12 +132,14 @@ test.describe("Search by hotel name", () => {
     await page.locator("#hotel-search").getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/\/hotels\/rooms\/9770235\?/);
     await expect(page.locator("[data-hotel-intro] h1")).toHaveText("Grand Burj Residence");
-    await expect(page.locator("[data-hotel-intro] [data-hotel-location] a")).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=Grand+Burj+Residence%2C+9770235+Sheikh+Mohammed+bin+Rashid+Blvd%2C+Dubai");
+    // The rooms reply's coordinates open the in-site map.
+    await expect(page.locator("[data-hotel-intro] [data-hotel-location] [data-view-location=map]").getByRole("button", { name: "View location" })).toBeEnabled();
 
     hotelCoords = { latitude: null, longitude: null };
     await page.reload();
     await expect(page.locator("[data-hotel-intro] h1")).toHaveText("Grand Burj Residence");
-    await expect(page.locator("[data-hotel-intro] [data-hotel-location] a")).toHaveAttribute("href", /query=Grand\+Burj\+Residence/); // identity link; no coordinates are invented
+    // No coordinates anywhere: no location is invented, and View location is unavailable.
+    await expect(page.locator("[data-hotel-intro] [data-hotel-location] [data-view-location=unavailable] button")).toBeDisabled();
     expect(api.unexpected).toEqual([]); // never POST /b2b/hotels/map for a single hotel
   });
 

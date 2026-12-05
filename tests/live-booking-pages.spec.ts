@@ -97,7 +97,10 @@ test.describe("live booking pages in the original layout (mocked API)", () => {
   test("the voucher says what it isn't; a draft has none", async ({ page }) => {
     const writes = await signedIn(page);
     await page.goto(`${APP}/bookings/${CONFIRMED.booking_id}/voucher`);
-    await expect(page.locator("[data-document-banner=voucher]")).toContainText("NOT THE SUPPLIER VOUCHER");
+    // No red "not the supplier voucher" banner; the page still says it's the partner booking record.
+    await expect(page.locator("[data-document-banner]")).toHaveCount(0);
+    await expect(page.locator("[data-live-document=voucher]")).not.toContainText("NOT THE SUPPLIER VOUCHER");
+    await expect(page.locator("[data-live-document=voucher]")).toContainText("Partner booking record");
     await expect(page.locator("[data-live-document=voucher]")).toContainText("HTL-TEST0000000002");
     await expect(page.locator("[data-live-document=voucher]")).toContainText("Lead traveller");
     await expect(page.getByRole("button", { name: "Print" })).toBeVisible();

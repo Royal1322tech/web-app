@@ -33,13 +33,14 @@ export default defineConfig({
           // tests/b2b-hotel-filters-server.spec.ts: the default, with the sidebar filters sent to the search.
           { port: 4177, outDir: "dist-hotel-filters", companyIdEntry: "true", hotelSearch: "api", searchFilters: "server" },
           // tests/alternative-dates.spec.ts: the chart with test-supplied days (VITE_ENABLE_ALTERNATIVE_DATES=mock, never in a real build).
-          { port: 4178, outDir: "dist-alt-dates", companyIdEntry: "true", hotelSearch: "api", searchFilters: "server", altDates: "mock" },
-        ].map(({ port, outDir, companyIdEntry, hotelSearch = "", searchFilters = "", places = "", altDates = "" }) => ({
+          // Also the mocked driving route in the hotel location dialog (VITE_ENABLE_DRIVING_ROUTES=mock, never in a real build).
+          { port: 4178, outDir: "dist-alt-dates", companyIdEntry: "true", hotelSearch: "api", searchFilters: "server", altDates: "mock", routes: "mock" },
+        ].map(({ port, outDir, companyIdEntry, hotelSearch = "", searchFilters = "", places = "", altDates = "", routes = "" }) => ({
           command: `npx vite build --outDir ${outDir} --emptyOutDir && npx vite preview --outDir ${outDir} --host 127.0.0.1 --port ${port} --strictPort`,
           url: `http://127.0.0.1:${port}`,
           reuseExistingServer: false,
           timeout: 120000,
-          env: { VITE_AUTH_MODE: "api", VITE_AUTH_COMPANY_ID_ENTRY: companyIdEntry, VITE_HOTEL_SEARCH_MODE: hotelSearch, VITE_HOTEL_SEARCH_FILTERS: searchFilters, VITE_ENABLE_PLACES_SEARCH: places, VITE_ENABLE_ALTERNATIVE_DATES: altDates, VITE_API_BASE_URL: "https://api.royal.test" },
+          env: { VITE_AUTH_MODE: "api", VITE_AUTH_COMPANY_ID_ENTRY: companyIdEntry, VITE_HOTEL_SEARCH_MODE: hotelSearch, VITE_HOTEL_SEARCH_FILTERS: searchFilters, VITE_ENABLE_PLACES_SEARCH: places, VITE_ENABLE_ALTERNATIVE_DATES: altDates, VITE_ENABLE_DRIVING_ROUTES: routes, VITE_API_BASE_URL: "https://api.royal.test" },
         })),
       ],
 });

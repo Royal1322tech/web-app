@@ -151,7 +151,7 @@ test.describe("View on map (results page)", () => {
     await expect(page.locator("[data-map-partial]")).toContainText("3 hotels have no location yet");
     await expect(cards(page).nth(0)).toContainText("Near Fountain Hotel");
     await expect(cards(page).nth(0)).toContainText(`${km(DOWNTOWN, NEAR)} km from the centre of Downtown Dubai`);
-    await expect(cards(page).nth(0).getByRole("link", { name: "View location" })).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=Near+Fountain+Hotel%2C+2+Near+Street%2C+Dubai");
+    await expect(cards(page).nth(0).getByRole("button", { name: "View location" })).toBeEnabled();
     await expect(page.locator(".leaflet-marker-icon.hotel-map-marker")).toHaveCount(2);
     await expect(page.locator('.leaflet-marker-icon[title="Near Fountain Hotel"]')).toHaveText(`${km(DOWNTOWN, NEAR)} km`);
     // Every pin is a distance only: no price, no currency.
@@ -416,7 +416,7 @@ test.describe("View on map (results page)", () => {
     await popup.getByRole("link", { name: "View rooms" }).click();
     await expect(page).toHaveURL(/\/hotels\/rooms\/9002\?/);
     expect(new URL(page.url()).searchParams.get("checkIn")).toBe("2030-12-06");
-    await expect(page.locator("[data-hotel-intro] [data-hotel-location] a")).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=Near+Fountain+Hotel%2C+2+Near+Street%2C+Dubai");
+    await expect(page.locator("[data-hotel-intro] [data-hotel-location]").getByRole("button", { name: "View location" })).toBeEnabled();
   });
 
   test("mobile: a List | Map toggle shows one pane at a time", async ({ page }) => {

@@ -23,6 +23,7 @@ test("signed-out welcome at /: the hero is preloaded and fetched once, home code
   const current = new URL(await image.evaluate((element) => (element as HTMLImageElement).currentSrc)).pathname;
   await expect(page.locator('link[rel="preload"][as="image"]')).toHaveAttribute("imagesrcset", new RegExp(current));
   await expect(page.locator('link[rel="modulepreload"][href*="welcome-screen"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="preconnect"]')).toHaveCount(0);
   await page.waitForLoadState("networkidle");
   expect(requests.filter((path) => path === current)).toHaveLength(1);
   expect(requests.some((path) => /\/assets\/home-[\w-]+\.js$/.test(path))).toBe(false);
@@ -87,6 +88,8 @@ test("signed in: the session check runs once, alongside the page code, and Home'
   expect(calls.filter((call) => call === "GET /api/v1/b2b/me")).toHaveLength(1);
   expect(calls.filter((call) => call === "POST /api/v1/b2b/hotels/search")).toHaveLength(1);
   await expect(page.locator('link[rel="modulepreload"][href*="/assets/home-"]')).toHaveCount(1);
+  // The API connection is opened early, in the credentials mode the API client uses.
+  await expect(page.locator('link[rel="preconnect"][href="https://api.royal.test"]')).toHaveAttribute("crossorigin", "anonymous");
   // /me is requested before Home's own chunk has been asked for by the router (it no longer waits for it).
   expect(meAt).toBeGreaterThanOrEqual(0);
 });

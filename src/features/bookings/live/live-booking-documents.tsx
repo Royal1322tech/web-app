@@ -94,10 +94,6 @@ export function LiveVoucherPage() {
               <small>{t("Booking status", "حالة الحجز")}</small><strong>{bookingStatusLabel(booking.status, t)}</strong>
             </div>
           </header>
-          <div className={styles.banner} role="note" data-document-banner="voucher">
-            <strong>{t("NOT THE SUPPLIER VOUCHER", "ليست قسيمة المورد")}</strong>
-            <span>{t("The supplier's voucher and hotel confirmation number aren't available online yet. This page summarises the booking record; confirm check-in details with Royal Vacation.", "قسيمة المورد ورقم تأكيد الفندق غير متاحين عبر الإنترنت بعد. تلخص هذه الصفحة سجل الحجز؛ تأكد من تفاصيل الوصول مع رويال فاكيشن.")}</span>
-          </div>
           <section className={styles.section}>
             <h3>{t("Hotel", "الفندق")}</h3>
             <div><p>{t("Hotel name, address and telephone aren't available online for this booking yet. Confirm them with Royal Vacation before travel.", "اسم الفندق وعنوانه وهاتفه غير متاحة عبر الإنترنت لهذا الحجز بعد. تأكد منها مع رويال فاكيشن قبل السفر.")}</p></div>

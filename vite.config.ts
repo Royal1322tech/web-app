@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
-import { defineConfig, type Plugin, type Rollup } from "vite";
+import { defineConfig, loadEnv, type Plugin, type Rollup } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
@@ -21,7 +21,7 @@ const heroes: Record<string, { in?: Hero; out?: Hero }> = {
 };
 
 /** Starts the hero image download with the HTML instead of after the app's JavaScript has run. */
-function preloadHeroImages(): Plugin {
+function preloadHeroImages(apiOrigin: string | null): Plugin {
   return {
     name: "preload-hero-images",
     transformIndexHtml: { order: "post", handler(_html, context) {
@@ -35,7 +35,10 @@ function preloadHeroImages(): Plugin {
       // Phones use the hero's phone crop, exactly as the <picture> source does (max-width: 599px).
       // A restored real sign-in is confirmed with GET /b2b/me as soon as the app starts; its API module comes with the HTML.
       const auth = chunkFiles(context.bundle, "/src/features/auth/b2b-auth-api.ts").js ?? [];
-      const children = `(function(){try{var a=sessionStorage.getItem("royal-travel.b2b-session.v1");if(a)${JSON.stringify(auth)}.forEach(function(h){var m=document.createElement("link");m.rel="modulepreload";m.href=h;document.head.appendChild(m)});var r=${JSON.stringify(routes)}[location.pathname];if(!r)return;var s=!!a||sessionStorage.getItem("royal-vacation.demo-auth.v1")==="active";r=s?r.in:r.out;if(!r)return;(r.js||[]).forEach(function(h){var m=document.createElement("link");m.rel="modulepreload";m.href=h;document.head.appendChild(m)});(r.css||[]).forEach(function(h){var c=document.createElement("link");c.rel="preload";c.as="style";c.href=h;document.head.appendChild(c)});if(location.search)return;if(!r.srcset)return;var l=document.createElement("link");l.rel="preload";l.as="image";l.fetchPriority="high";if(r.phone&&matchMedia("(max-width: 599px)").matches){l.imageSrcset=r.phone;l.imageSizes="100vw"}else{l.imageSrcset=r.srcset;l.imageSizes=r.sizes}document.head.appendChild(l)}catch(e){}})()`;
+      // With a stored sign-in, the API connection (DNS, TCP, TLS) is opened while the app's code downloads.
+      // "anonymous" matches the API client's credentials: "omit" requests, so the connection is reused.
+      const preconnect = apiOrigin ? `var p=document.createElement("link");p.rel="preconnect";p.href=${JSON.stringify(apiOrigin)};p.crossOrigin="anonymous";document.head.appendChild(p);` : "";
+      const children = `(function(){try{var a=sessionStorage.getItem("royal-travel.b2b-session.v1");if(a){${preconnect}${JSON.stringify(auth)}.forEach(function(h){var m=document.createElement("link");m.rel="modulepreload";m.href=h;document.head.appendChild(m)})}var r=${JSON.stringify(routes)}[location.pathname];if(!r)return;var s=!!a||sessionStorage.getItem("royal-vacation.demo-auth.v1")==="active";r=s?r.in:r.out;if(!r)return;(r.js||[]).forEach(function(h){var m=document.createElement("link");m.rel="modulepreload";m.href=h;document.head.appendChild(m)});(r.css||[]).forEach(function(h){var c=document.createElement("link");c.rel="preload";c.as="style";c.href=h;document.head.appendChild(c)});if(location.search)return;if(!r.srcset)return;var l=document.createElement("link");l.rel="preload";l.as="image";l.fetchPriority="high";if(r.phone&&matchMedia("(max-width: 599px)").matches){l.imageSrcset=r.phone;l.imageSizes="100vw"}else{l.imageSrcset=r.srcset;l.imageSizes=r.sizes}document.head.appendChild(l)}catch(e){}})()`;
       return [{ tag: "script", children, injectTo: "head" }];
     } },
   };
@@ -60,7 +63,17 @@ function chunkFiles(bundle: Rollup.OutputBundle | undefined, module: string | un
   return { js: [...js].map((file) => `/${file}`), css: [...css].map((file) => `/${file}`) };
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), preloadHeroImages()],
+/** The API's origin, when it is an https origin other than the site's. */
+function apiOrigin(mode: string): string | null {
+  try {
+    const url = new URL(loadEnv(mode, process.cwd(), "VITE_").VITE_API_BASE_URL ?? "");
+    return url.protocol === "https:" ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss(), preloadHeroImages(apiOrigin(mode))],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-});
+}));
