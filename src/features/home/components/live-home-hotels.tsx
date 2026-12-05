@@ -133,7 +133,7 @@ export function LiveHotelCollection() {
   return (
     <div data-live-home="collection" data-search-state={state.status === "done" ? (strip.length ? "results" : "empty") : state.status === "error" ? state.failure : "loading"}>
       <HotelCollectionShell
-        label={t(`Hotels in ${city}`, `فنادق في ${city}`)}
+        label={t(`More hotels in ${city}`, `المزيد من الفنادق في ${city}`)}
         animate={state.status === "done"}
         note={note}
         items={items}

@@ -5,7 +5,7 @@ import {
   PageLoadingState,
   InlineLoadingState,
 } from "@/components/ui/system-state";
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import {
   createBrowserRouter,
   Navigate,
@@ -16,6 +16,13 @@ import {
 } from "react-router-dom";
 import { LocaleProvider } from "@/features/localization/locale-provider";
 import { PageTitle } from "@/components/layout/page-title";
+
+// Loaded when Home actually renders: signed-out visitors at "/" see Welcome instead (session gate), so
+// they no longer download the home page's code before the welcome page can start.
+const HomePage = lazy(() => import("@/pages/home"));
+function HomeRoute() {
+  return <><PageTitle en="Home" ar="الرئيسية" /><Suspense fallback={<PageLoadingState />}><HomePage /></Suspense></>;
+}
 
 function Root() {
   const { pathname } = useLocation();
@@ -95,10 +102,7 @@ export const router = createBrowserRouter([
     ErrorBoundary: RouteError,
     HydrateFallback: PageLoadingState,
     children: [
-      {
-        index: true,
-        lazy: page(() => import("@/pages/home"), "Home", "الرئيسية"),
-      },
+      { index: true, Component: HomeRoute },
       { path: "contact", lazy: async () => ({ Component: (await import("@/features/enquiries/enquiry-page")).EnquiryPage }) },
       { path: "group-quotation", lazy: async () => { const { EnquiryPage } = await import("@/features/enquiries/enquiry-page"); return { Component: () => <EnquiryPage group /> }; } },
       {

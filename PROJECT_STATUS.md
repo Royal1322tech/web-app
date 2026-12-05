@@ -1,5 +1,18 @@
 # Project status
 
+## PageSpeed (mobile LCP) — 2026-12-05 (local, not committed)
+Measured with Lighthouse 12.8 mobile on local production builds (same preview server, 3 runs each): 79 → 95, LCP 5.0 s → 2.7 s, FCP 2.3 s → 1.7 s; desktop 98 → 100; SEO 92 → 100 (robots.txt). LCP element: the Welcome image shown at "/" to signed-out visitors.
+- "/" no longer loads the home page's code for signed-out visitors (home is lazy inside the route); the welcome image, its code and styles are preloaded from the HTML.
+- Phone crops come in 480/768/900 widths (the welcome phone image 102 KB → 79 KB at 412 px).
+- Fonts moved to `src/assets/fonts` (content-hashed, cached a year). English pages use a 9 KB subset of Noto Sans Arabic for the "عربي/العربية" labels; the full Arabic font loads on Arabic pages, or when a language control is hovered, focused or touched.
+- nginx: immutable caching for hashed assets and optimized images, index.html `no-cache`, security headers kept on every location, real `/robots.txt` (origin previously answered with the app shell).
+- Signed-in pages: GET /b2b/me now starts at app boot (it waited for each page's code), the auth API module and the Home/Search page code are hinted from the HTML, and sign-in downloads Home's code while the login and /me requests run. Throttled, mocked measurements (412 px, 1.6 Mbps/150 ms, 4x CPU, 600 ms API): Home LCP 4.25 → 3.6 s, Search 3.95 → 3.1 s, sign-in click → hero 2.8 → 1.9 s.
+- The full Arabic font also loads in the background after the main content has painted (no fallback flash when switching after a few seconds).
+- Accessibility: repeated carousel cards are no keyboard stops; star ratings use role="img"; the home strip has its own region name.
+- Load testing: `scripts/load-tests/` (k6, 1/10/50/100 users, one dedicated account per user). Not run: needs authorization, monitoring and test accounts.
+- Backend: CORS preflight `Access-Control-Max-Age: 0` adds an OPTIONS round trip before every authenticated API call.
+- Infrastructure: Cloudflare prepends its managed robots.txt (`Content-Signal` line, one Lighthouse error); staging has no noindex policy.
+
 ## Voucher deadline, ticket eligibility, rate labels, payment price — 2026-12-04 (local, not committed)
 - Voucher Cancellation Policy shows only the backend's free-cancellation deadline (date, time and the policy's timezone); otherwise the policy's state or "Not supplied". No date is invented and nothing is subtracted.
 - Room rate cards: "Free cancellation until 07 Dec 2030" from each rate's own policy, date in its timezone; expired, non-refundable, conditional and missing states keep their own toned labels.

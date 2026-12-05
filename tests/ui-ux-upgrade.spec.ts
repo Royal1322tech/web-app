@@ -86,7 +86,9 @@ test.describe("hero carousels", () => {
     await expect(page.locator('[data-slide="0"] img')).toBeVisible();
     await expect.poll(() => page.locator('[data-slide="0"] img').evaluate((image) => (image as HTMLImageElement).currentSrc)).toContain("-phone");
     const first = await page.locator('[data-slide="0"] img').evaluate((image) => (image as HTMLImageElement).currentSrc);
-    await expect(page.locator('link[rel="preload"][as="image"]')).toHaveAttribute("href", new URL(first).pathname);
+    // The phone preload offers the same phone-crop widths as the <picture> source, so the browser reuses its choice.
+    await expect(page.locator('link[rel="preload"][as="image"]')).toHaveAttribute("imagesrcset", new RegExp(`${new URL(first).pathname}\\s\\d+w`));
+    await expect(page.locator('link[rel="preload"][as="image"]')).toHaveAttribute("imagesizes", "100vw");
     expect(requests.filter((url) => url === first)).toHaveLength(1);
   });
 });

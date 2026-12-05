@@ -25,7 +25,8 @@ const phoneCrops = {
   "/images/rental/hero-city-dusk.jpg": 0.7,
   "/images/rental/hero-sedan-motion.jpg": 0.55,
 };
-const PHONE_WIDTH = 900;
+// Phone crops in several widths, so a phone downloads only what its screen needs.
+const PHONE_WIDTHS = [480, 768, 900];
 const PHONE_RATIO = 1.15;
 async function visit(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -65,16 +66,20 @@ async function visit(directory) {
       const focus = phoneCrops[key];
       const cropWidth = Math.min(width, Math.round(height * PHONE_RATIO));
       const left = Math.max(0, Math.min(width - cropWidth, Math.round(width * focus - cropWidth / 2)));
-      const name = `${hash}-phone${Math.round(focus * 100)}-${PHONE_WIDTH}.webp`;
-      const destination = path.join(output, name);
-      if (!(await stat(destination).catch(() => null))) {
-        await sharp(original)
-          .extract({ left, top: 0, width: cropWidth, height })
-          .resize({ width: PHONE_WIDTH, withoutEnlargement: true })
-          .webp({ quality: 80 })
-          .toFile(destination);
+      const phone = [];
+      for (const size of [...new Set(PHONE_WIDTHS.map((target) => Math.min(target, cropWidth)))]) {
+        const name = `${hash}-phone${Math.round(focus * 100)}-${size}.webp`;
+        const destination = path.join(output, name);
+        if (!(await stat(destination).catch(() => null))) {
+          await sharp(original)
+            .extract({ left, top: 0, width: cropWidth, height })
+            .resize({ width: size, withoutEnlargement: true })
+            .webp({ quality: 80 })
+            .toFile(destination);
+        }
+        phone.push(`/optimized/${name} ${size}w`);
       }
-      manifest[`${key}#phone`] = `/optimized/${name} ${Math.min(PHONE_WIDTH, cropWidth)}w`;
+      manifest[`${key}#phone`] = phone.join(", ");
     }
   }
 }

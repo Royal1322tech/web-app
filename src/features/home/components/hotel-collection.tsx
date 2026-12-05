@@ -1,5 +1,5 @@
 import { HotelIllustration } from "./hotel-illustration";
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Hotel } from "../types";
 import { HotelCard } from "./hotel-card";
 import { useLocale } from "@/features/localization/locale-provider";
@@ -38,6 +38,12 @@ export function HotelCollectionShell({ toolbar, note, items, animate = true, str
   const { canAnimate, reduced } = useMediaEnvironment(root);
   const [touching, setTouching] = useState(false);
   const count = Math.max(6, items.length * 2);
+  // The strip repeats its cards for the seamless loop. Repeats are hidden from assistive technology and
+  // must not be keyboard stops, whatever card they render; they stay visible and clickable.
+  useEffect(() => {
+    root.current?.querySelectorAll<HTMLElement>('[aria-hidden="true"] :is(a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"]))')
+      .forEach((element) => { element.tabIndex = -1; });
+  });
   return (
     <section ref={root} className={styles.section} aria-labelledby="collection-title">
       <HotelIllustration />

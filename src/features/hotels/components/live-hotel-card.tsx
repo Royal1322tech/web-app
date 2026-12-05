@@ -58,7 +58,7 @@ export function LiveHotelCard({ hotel, result, variant = "full", eager = false, 
 
       <div className={styles.body}>
         {stars !== null && (
-          <p className={styles.stars} aria-label={t(`${stars}-star hotel`, `فندق ${stars} نجوم`)}>
+          <p className={styles.stars} role="img" aria-label={t(`${stars}-star hotel`, `فندق ${stars} نجوم`)}>
             <span aria-hidden="true">{Array.from({ length: Math.round(stars) }, (_, index) => <Icon key={index} name="star" />)}</span>
             <span className={styles.starText} aria-hidden="true">{t(`${stars}-star`, `${stars} نجوم`)}</span>
           </p>

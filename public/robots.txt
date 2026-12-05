@@ -1,0 +1,4 @@
+# Royal Vacation partner website.
+# Partner workspace pages require sign-in and mark themselves noindex.
+User-agent: *
+Allow: /

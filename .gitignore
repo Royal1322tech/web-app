@@ -14,3 +14,7 @@ public/optimized/
 playwright-report/
 test-results/
 *.tsbuildinfo
+
+# Load-test inputs and outputs (never commit test credentials)
+scripts/load-tests/accounts.json
+load-results/

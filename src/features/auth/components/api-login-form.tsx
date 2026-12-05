@@ -99,6 +99,8 @@ export function ApiLoginForm() {
     if (next.companyId) return companyRef.current?.focus();
     pending.current = true;
     setBusy(true);
+    // Home's code downloads while sign-in and the profile check run, instead of after them.
+    if (safeDemoReturnTo(location.state) === "/") void import("@/pages/home").catch(() => undefined);
     try {
       const issued = await loginWithPassword({ email, password, companyId });
       const established = await b2bSession.establish(issued);
