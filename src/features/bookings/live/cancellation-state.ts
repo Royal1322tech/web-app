@@ -17,6 +17,9 @@ const NOT_CANCELLABLE_STATUSES = new Set(["cancelled", "completed", "failed", "d
 /** The policy request failed because the backend has no policy for this booking (historical or unsupported). */
 const NO_POLICY_FAILURES: ReadonlySet<CancellationFailure | "signed_out"> = new Set(["not_found", "conflict", "validation"]);
 
+/** The backend changed the terms after the request was made: it waits for the customer to accept the current ones. */
+export const needsRenewedAcceptance = (request: Pick<CancellationStatus, "status"> | null | undefined) => request?.status === "awaiting_acceptance";
+
 export const isMissingPolicyFailure = (failure: CancellationFailure | "signed_out") => NO_POLICY_FAILURES.has(failure);
 
 /** The refund wording needs a separate acknowledgement only when the backend says nothing is refundable. */

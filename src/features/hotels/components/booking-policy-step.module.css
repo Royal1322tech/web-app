@@ -2,7 +2,7 @@
 .card { --tone: var(--muted); --tone-bg: var(--subtle); display: grid; gap: var(--space-3); min-width: 0; padding: clamp(16px, 2.4vw, 22px); }
 .card[data-policy-kind="free"] { --tone: var(--success); --tone-bg: var(--success-bg); }
 .card[data-policy-kind="non_refundable"] { --tone: var(--error); --tone-bg: var(--error-bg); }
-.card[data-policy-kind="free_expired"], .card[data-policy-kind="conditional"], .card[data-policy-kind="unavailable"] { --tone: var(--warning); --tone-bg: var(--warning-bg); }
+.card[data-policy-kind="free_expired"], .card[data-policy-kind="partial_refund"], .card[data-policy-kind="conditional"], .card[data-policy-kind="unavailable"] { --tone: var(--warning); --tone-bg: var(--warning-bg); }
 .head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .head > div { min-width: 0; }
 .icon { display: inline-grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--tone-bg, var(--subtle)); color: var(--tone, var(--primary)); }

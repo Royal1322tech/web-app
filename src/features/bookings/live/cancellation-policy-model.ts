@@ -7,12 +7,13 @@ import { isFreeDeadlineExpired } from "./cancellation-state";
  * the backend's own instant (no days are subtracted), and a policy type the contract doesn't define is
  * "conditional", never assumed to be free or non-refundable. The contract carries no charge schedule.
  */
-export type PolicyKind = "free" | "free_expired" | "non_refundable" | "conditional" | "unavailable";
+export type PolicyKind = "free" | "free_expired" | "non_refundable" | "partial_refund" | "conditional" | "unavailable";
 type T = (en: string, ar: string) => string;
 
 export function policyKind(policy: CancellationPolicy | null, now: number = Date.now()): PolicyKind {
   if (!policy || !policy.verified || policy.type === "unavailable") return "unavailable";
   if (policy.type === "non_refundable" || policy.is_refundable === false) return "non_refundable";
+  if (policy.type === "partial_refund") return "partial_refund";
   if (policy.type !== "free_cancellation") return "conditional";
   return isFreeDeadlineExpired(policy, now) ? "free_expired" : "free";
 }
@@ -38,6 +39,7 @@ export function policyTitle(policy: CancellationPolicy | null, kind: PolicyKind,
     case "free": return t("Free cancellation", "إلغاء مجاني");
     case "free_expired": return t("Free cancellation ended", "انتهى الإلغاء المجاني");
     case "non_refundable": return t("Non-refundable", "غير قابل للاسترداد");
+    case "partial_refund": return t("Partial refund", "استرداد جزئي");
     case "conditional": return policy?.is_refundable ? t("Refundable, conditions apply", "قابل للاسترداد بشروط") : t("Cancellation conditions apply", "تنطبق شروط الإلغاء");
     default: return t("Not supplied", "غير متوفرة");
   }
@@ -58,6 +60,7 @@ export function policyAcknowledgement(policy: CancellationPolicy | null, kind: P
     free: deadline ? t(`free cancellation until ${deadline.text} (${deadline.zone}).`, `الإلغاء مجاني حتى ${deadline.text} (${deadline.zone}).`) : t("free cancellation, with no deadline supplied.", "إلغاء مجاني، دون موعد نهائي مقدَّم."),
     free_expired: t("the free cancellation period has ended and charges may apply.", "انتهت فترة الإلغاء المجاني وقد تُطبَّق رسوم."),
     non_refundable: t("this rate is non-refundable.", "هذا السعر غير قابل للاسترداد."),
+    partial_refund: t("only a partial refund may apply, subject to Royal review.", "قد ينطبق استرداد جزئي فقط، وفق مراجعة رويال."),
     conditional: t("cancellation conditions apply to this rate.", "تنطبق شروط إلغاء على هذا السعر."),
     unavailable: t("no cancellation terms were supplied for this rate.", "لم تُقدَّم شروط إلغاء لهذا السعر."),
   }[kind];

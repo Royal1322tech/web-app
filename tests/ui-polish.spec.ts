@@ -93,10 +93,12 @@ test.describe("authenticated pages (mocked API)", () => {
     await expect(sidebar.getByRole("link", { name: "Price Requests", exact: true })).toHaveAttribute("href", "/price-requests");
   });
 
-  test("password recovery forms are hidden until a recovery API exists; support is offered", async ({ page }) => {
+  test("password recovery is connected; the email-code step still offers support", async ({ page }) => {
     await page.goto(`${API}/forgot-password`);
+    await expect(page.locator("[data-recovery-form=forgot]")).toBeVisible();
+    await expect(page.locator("[data-recovery-unavailable]")).toHaveCount(0);
+    await page.goto(`${API}/verify-otp`);
     await expect(page.locator("[data-recovery-unavailable]")).toBeVisible();
-    await expect(page.locator("form")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Contact Royal Vacation to reset your password" })).toHaveAttribute("href", "/contact");
   });
 

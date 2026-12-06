@@ -291,7 +291,7 @@ test.describe("authoritative rules: expired deadline, failed request, independen
     const calls = await mock(page, { status: () => ({ json: request("cancelled", "failed") }) });
     await open(page);
     await expect(card(page).locator("[data-cancellation-badge=cancellation]")).toHaveText("Cancelled");
-    await expect(card(page).locator("[data-cancellation-badge=refund]")).toHaveText("Failed");
+    await expect(card(page).locator("[data-cancellation-badge=refund]")).toHaveText("Refund failed");
     await expect(card(page)).toContainText("The booking is cancelled, but its refund didn't complete.");
     await expect(page.getByRole("link", { name: "View voucher" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Modify booking|Cancel booking|Refresh|Check again/ })).toHaveCount(0);
@@ -303,8 +303,10 @@ test.describe("authoritative rules: expired deadline, failed request, independen
     await mock(page, { status: () => ({ json: request("cancelled", "pending") }) });
     await open(page);
     await expect(card(page).locator("[data-cancellation-badge=cancellation]")).toHaveText("Cancelled");
-    await expect(card(page).locator("[data-cancellation-badge=refund]")).toHaveText("Pending supplier confirmation");
-    await expect(card(page)).toContainText("Waiting for the supplier to confirm");
+    // The supplier already confirmed the cancellation: only the refund is pending, and it is worded as a refund.
+    await expect(card(page).locator("[data-cancellation-badge=refund]")).toHaveText("Refund pending");
+    await expect(card(page)).toContainText("Waiting for the refund to complete");
+    await expect(card(page)).not.toContainText("Waiting for the supplier to confirm");
   });
 });
 

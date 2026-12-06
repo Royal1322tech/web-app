@@ -55,7 +55,8 @@ export function ApiLoginForm() {
   const navigationNotice = (location.state as { notice?: string } | null)?.notice;
   const endReason = session.status === "signed-out" ? session.reason : undefined;
   const statusNotice =
-    navigationNotice === "logout-unconfirmed" ? t("You're signed out on this device, but the server couldn't confirm it. If this is a shared computer, close the browser.", "تم تسجيل خروجك على هذا الجهاز، لكن الخادم لم يؤكد ذلك. إذا كان هذا جهازًا مشتركًا فأغلق المتصفح.")
+    navigationNotice === "password-reset" ? t("Your password was changed. Sign in with your new password.", "تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.")
+      : navigationNotice === "logout-unconfirmed" ? t("You're signed out on this device, but the server couldn't confirm it. If this is a shared computer, close the browser.", "تم تسجيل خروجك على هذا الجهاز، لكن الخادم لم يؤكد ذلك. إذا كان هذا جهازًا مشتركًا فأغلق المتصفح.")
       : endReason === "expired" || navigationNotice === "expired" ? t("Your session has ended. Please sign in again.", "انتهت جلستك. يرجى تسجيل الدخول مرة أخرى.")
       : endReason === "access-revoked" ? t("Your company access is no longer active.", "لم يعد وصول شركتك نشطًا.")
       : endReason === "company-mismatch" ? t("We couldn't confirm your company access. Please sign in again.", "تعذر تأكيد وصول شركتك. يرجى تسجيل الدخول مرة أخرى.")

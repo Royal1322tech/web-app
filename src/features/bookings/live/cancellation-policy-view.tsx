@@ -39,8 +39,8 @@ export function CancellationPolicySummary({ policy, compact = false }: { policy:
   );
 }
 
-const rateTone: Record<PolicyKind, "positive" | "warning" | "negative" | "neutral"> = { free: "positive", free_expired: "warning", conditional: "warning", non_refundable: "negative", unavailable: "neutral" };
-const rateIcon: Record<PolicyKind, IconName> = { free: "check", free_expired: "info", conditional: "info", non_refundable: "close", unavailable: "info" };
+const rateTone: Record<PolicyKind, "positive" | "warning" | "negative" | "neutral"> = { free: "positive", free_expired: "warning", partial_refund: "warning", conditional: "warning", non_refundable: "negative", unavailable: "neutral" };
+const rateIcon: Record<PolicyKind, IconName> = { free: "check", free_expired: "info", partial_refund: "info", conditional: "info", non_refundable: "close", unavailable: "info" };
 
 /**
  * One compact label for a room rate, from that rate's own verified policy: "Free cancellation until
@@ -75,17 +75,26 @@ export function CancellationTerms({ policy, highlightRefund = false }: { policy:
   // The backend may still permit cancellation after the free deadline: say so, and show only its own refund amount.
   const expired = kind === "free_expired";
   const refund = policy.estimated_refund_cents !== null && policy.currency ? formatMoney(centsToAmount(policy.estimated_refund_cents)!, policy.currency) : null;
+  const charge = policy.estimated_cancellation_charge_cents !== null && policy.currency ? formatMoney(centsToAmount(policy.estimated_cancellation_charge_cents)!, policy.currency) : null;
+  // Not free: the backend leaves the estimates unresolved until the supplier confirms and Royal reviews the refund.
+  const unresolved = !free && policy.verified && refund === null && charge === null;
   return (
     <div className={styles.terms} data-cancellation-policy={policy.type} data-refundable={refundable || undefined}>
       <dl className={styles.facts}>
         <div>
           <dt>{t("Policy", "السياسة")}</dt>
-          <dd><span className={`${styles.badge}${refundable ? ` ${styles.badgeFree}` : ""}`}>{expired ? t("Free period ended", "انتهت فترة الإلغاء المجاني") : free ? t("Free cancellation", "إلغاء مجاني") : refundable ? t("Refundable", "قابل للاسترداد") : policyTitle(policy, kind, t)}</span></dd>
+          <dd><span className={`${styles.badge}${kind === "partial_refund" ? ` ${styles.badgeWarn}` : refundable ? ` ${styles.badgeFree}` : ""}`}>{expired ? t("Free period ended", "انتهت فترة الإلغاء المجاني") : free ? t("Free cancellation", "إلغاء مجاني") : kind === "partial_refund" ? policyTitle(policy, kind, t) : refundable ? t("Refundable", "قابل للاسترداد") : policyTitle(policy, kind, t)}</span></dd>
         </div>
         {deadline && free && (
           <div>
             <dt>{expired ? t("Free cancellation ended", "انتهى الإلغاء المجاني") : t("Free until", "مجاني حتى")}</dt>
             <dd>{deadline.text} <bdi dir="ltr" className={styles.zone}>({deadline.zone})</bdi></dd>
+          </div>
+        )}
+        {charge && (
+          <div data-estimated-charge>
+            <dt>{t("Estimated cancellation charge", "رسوم الإلغاء التقديرية")}</dt>
+            <dd><bdi dir="ltr">{charge}</bdi></dd>
           </div>
         )}
         {refund && !highlightRefund && (
@@ -101,6 +110,8 @@ export function CancellationTerms({ policy, highlightRefund = false }: { policy:
           <strong><bdi dir="ltr">{refund}</bdi></strong>
         </p>
       )}
+      {unresolved && <p className={styles.explanation} data-estimates-unresolved>{t("The charge and refund amounts aren't final. Royal Vacation confirms them after the supplier confirms the cancellation.", "مبلغا الرسوم والاسترداد غير نهائيين. تؤكدهما رويال فاكيشن بعد تأكيد المورد للإلغاء.")}</p>}
+      {policy.requires_admin_approval && <p className={styles.explanation} data-requires-approval>{t("Royal Vacation reviews this cancellation before it is sent to the supplier, and approves any refund after the supplier confirms.", "تراجع رويال فاكيشن هذا الإلغاء قبل إرساله إلى المورد، وتوافق على أي استرداد بعد تأكيد المورد.")}</p>}
       {policy.message && <p className={styles.explanation}><bdi>{policy.message}</bdi></p>}
     </div>
   );

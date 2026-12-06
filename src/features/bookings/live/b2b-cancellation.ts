@@ -2,19 +2,25 @@ import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
 
 /*
- * Hotel booking cancellation (new backend contract, undocumented release). Permission bookings.view
- * for policy/preview/status, bookings.cancel to submit. The backend is the sole source of refund
- * amounts, refundability and cancellation deadlines; nothing here is computed on the frontend.
+ * Hotel booking cancellation and refund workflow (backend PR #40, docs/b2b-cancellation-api.md at
+ * 8f83910). Permission bookings.view for policy/preview/status, bookings.cancel to submit. All replies
+ * use the `data` envelope and integer minor units. The backend is the sole source of refund amounts,
+ * refundability, approval and the Royal cancellation deadline; nothing here is computed.
  * - GET  /b2b/bookings/{booking}/cancellation-policy
- * - POST /b2b/bookings/{booking}/cancellation-preview  → a fresh, single-use preview_token
+ * - POST /b2b/bookings/{booking}/cancellation-preview  → fresh terms and a single-use preview_token
  * - POST /b2b/bookings/{booking}/cancel  { reason, preview_token, accept_cancellation_terms,
- *   accept_non_refundable? } → 202 { id, status, refund_status, refund_cents }
- * - GET  /b2b/bookings/{booking}/cancellation-status  → data: null | { id, status, created_at,
- *   completed_at, refund_status, refund_cents }
- * The exact status/refund_status enum values aren't documented; unknown values fall back safely
- * rather than being guessed or treated as a terminal/successful state.
+ *   accept_non_refundable? } → 202 with the request below. 409 = the terms changed: preview again and
+ *   collect renewed acceptance; 422 invalid input; 503 terms couldn't be verified (preview again).
+ *   A request in `awaiting_acceptance` is completed by the same call, which records the renewed acceptance.
+ * - GET  /b2b/bookings/{booking}/cancellation-status  → data: null | request
+ * Request: id, status (pending_admin | awaiting_acceptance | pending_supplier | rejected | cancelled |
+ * historical), refund_status (pending | pending_review | not_required | full_approved | partial_approved |
+ * rejected | processing | completed | failed | historical), type, currency, created_at, completed_at,
+ * free_cancellation_until, estimated_charge_cents, estimated_refund_cents, approved_refund_cents,
+ * settled_refund_cents, refund_cents (historical; the approved amount on the reviewed workflow),
+ * refund_destination (agency_wallet). Unknown status values fall back safely: never success.
  */
-export const cancellationPolicyTypes = ["free_cancellation", "non_refundable", "unavailable"] as const;
+export const cancellationPolicyTypes = ["free_cancellation", "conditional", "partial_refund", "non_refundable", "unavailable"] as const;
 export type CancellationPolicyType = (typeof cancellationPolicyTypes)[number];
 
 const text = z.string().nullable().optional().catch(null).transform((value) => value ?? null);
@@ -31,29 +37,37 @@ const policySchema = z.object({
   booking_status: text,
   currency: text,
   paid_cents: cents,
+  estimated_cancellation_charge_cents: cents,
   estimated_refund_cents: cents,
   can_request_cancellation: z.boolean().catch(false),
+  /** Royal reviews the amount before any refund; the terms say so. */
+  requires_admin_approval: z.boolean().catch(false),
   preview_token: text,
 });
 export type CancellationPolicy = z.infer<typeof policySchema>;
 
-const cancelResultSchema = z.object({
+const cancellationRequestSchema = z.object({
   id: z.string().min(1),
   status: z.string().min(1),
-  refund_status: text,
-  refund_cents: cents,
-});
-export type CancellationResult = z.infer<typeof cancelResultSchema>;
-
-const cancellationStatusSchema = z.object({
-  id: z.string().min(1),
-  status: z.string().min(1),
+  type: text,
+  currency: text,
   created_at: text,
   completed_at: text,
+  free_cancellation_until: text,
   refund_status: text,
+  /** Historical amount; on the reviewed workflow it equals the approved amount. */
   refund_cents: cents,
+  estimated_charge_cents: cents,
+  estimated_refund_cents: cents,
+  approved_refund_cents: cents,
+  settled_refund_cents: cents,
+  refund_destination: text,
 });
-export type CancellationStatus = z.infer<typeof cancellationStatusSchema>;
+export type CancellationStatus = z.infer<typeof cancellationRequestSchema>;
+/** The 202 reply is the same request. */
+export type CancellationResult = CancellationStatus;
+const cancelResultSchema = cancellationRequestSchema;
+const cancellationStatusSchema = cancellationRequestSchema;
 
 /**
  * Every cancellation reply is wrapped as `{ data: … }` (the policy, the preview, the 202 result, and
@@ -124,37 +138,73 @@ export const isRetryableCancellationFailure = (failure: CancellationFailure) => 
 /** The cents amount as a plain decimal string for the existing money formatter (never a computed value). */
 export const centsToAmount = (value: number | null) => (value === null ? null : (value / 100).toFixed(2));
 
-/** A readable label for a status value the backend hasn't documented yet: title-cased, never invented. */
-export function cancellationStatusLabel(value: string | null, t: (en: string, ar: string) => string): string {
+type T = (en: string, ar: string) => string;
+const titleCase = (value: string, t: T) => t(value.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), value);
+
+/** The cancellation request's own status (independent of the booking and of the refund). */
+export function cancellationStatusLabel(value: string | null, t: T): string {
   if (!value) return t("Not available", "غير متاح");
   const known: Record<string, [string, string]> = {
-    pending: ["Pending supplier confirmation", "بانتظار تأكيد المورد"],
+    pending_admin: ["Pending Royal approval", "بانتظار موافقة رويال"],
+    awaiting_acceptance: ["Updated terms need your acceptance", "الشروط المحدّثة بانتظار موافقتك"],
     pending_supplier: ["Pending supplier confirmation", "بانتظار تأكيد المورد"],
-    processing: ["Pending supplier confirmation", "بانتظار تأكيد المورد"],
     cancelled: ["Cancelled", "ملغى"],
+    rejected: ["Cancellation rejected", "رُفض الإلغاء"],
+    // Earlier workflow values.
+    pending: ["Pending supplier confirmation", "بانتظار تأكيد المورد"],
+    processing: ["Pending supplier confirmation", "بانتظار تأكيد المورد"],
     manual_review: ["Manual review", "مراجعة يدوية"],
-    completed: ["Refund completed", "اكتمل الاسترداد"],
-    refunded: ["Refund completed", "اكتمل الاسترداد"],
-    not_required: ["Refund not required", "لا يلزم استرداد"],
-    none: ["Refund not required", "لا يلزم استرداد"],
+    completed: ["Cancelled", "ملغى"],
+    refunded: ["Cancelled", "ملغى"],
     failed: ["Failed", "فشل"],
-    rejected: ["Rejected", "مرفوض"],
   };
-  return known[value] ? t(...known[value]) : t(value.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), value);
+  return known[value] ? t(...known[value]) : titleCase(value, t);
+}
+
+/** The refund's own status. "Completed" is worded only for the backend's `completed` (or the earlier `refunded`). */
+export function refundStatusLabel(value: string | null, t: T): string {
+  if (!value) return t("Not available", "غير متاح");
+  const known: Record<string, [string, string]> = {
+    pending: ["Refund pending", "الاسترداد معلّق"],
+    pending_review: ["Refund under Royal review", "الاسترداد قيد مراجعة رويال"],
+    not_required: ["No refund due", "لا يوجد استرداد مستحق"],
+    full_approved: ["Full refund approved", "تمت الموافقة على استرداد كامل"],
+    partial_approved: ["Partial refund approved", "تمت الموافقة على استرداد جزئي"],
+    rejected: ["Refund rejected", "رُفض الاسترداد"],
+    processing: ["Refund processing", "الاسترداد قيد المعالجة"],
+    completed: ["Refund completed", "اكتمل الاسترداد"],
+    failed: ["Refund failed", "فشل الاسترداد"],
+    // Earlier workflow values.
+    refunded: ["Refund completed", "اكتمل الاسترداد"],
+    none: ["No refund due", "لا يوجد استرداد مستحق"],
+    manual_review: ["Refund under Royal review", "الاسترداد قيد مراجعة رويال"],
+  };
+  return known[value] ? t(...known[value]) : titleCase(value, t);
 }
 
 const FAILED = ["failed", "rejected"];
-/** Statuses that mean no further polling can change the outcome (a failure is final until someone acts). */
-export const isCancellationTerminalStatus = (value: string | null) => value === "cancelled" || value === "manual_review" || value === "completed" || value === "refunded" || (value !== null && FAILED.includes(value));
+const REFUND_DONE = ["completed", "refunded"];
+/** The refund reached the company wallet (the backend says so; nothing else counts). */
+export const isRefundSettled = (value: string | null) => value !== null && REFUND_DONE.includes(value);
+/** Statuses that polling can't change: the outcome, or waiting for the customer rather than the backend. */
+export const isCancellationTerminalStatus = (value: string | null) => value === "cancelled" || value === "awaiting_acceptance" || value === "manual_review" || value === "completed" || value === "refunded" || (value !== null && FAILED.includes(value));
 /** The refund side may still be moving after cancellation itself is settled. */
 export const isRefundTerminal = (value: string | null) => value === null || ["completed", "refunded", "not_required", "none", ...FAILED].includes(value);
 /** Both the cancellation and its refund have reached a state polling can't change. */
-export const isCancellationSettled = (request: Pick<CancellationStatus, "status" | "refund_status">) => isCancellationTerminalStatus(request.status) && isRefundTerminal(request.refund_status);
+export const isCancellationSettled = (request: Pick<CancellationStatus, "status" | "refund_status">) =>
+  // Waiting for the customer, or a rejection (no refund follows), can't be moved by polling whatever the refund says.
+  request.status === "awaiting_acceptance" || request.status === "rejected" || (isCancellationTerminalStatus(request.status) && isRefundTerminal(request.refund_status));
 
 export type CancellationTone = "success" | "pending" | "failed";
-/** How a status value is styled; unknown values stay neutral-pending, never success. */
+/** How a cancellation status is styled; unknown values stay neutral-pending, never success. */
 export function cancellationTone(value: string | null): CancellationTone {
   if (value === null) return "pending";
   if (FAILED.includes(value)) return "failed";
   return ["cancelled", "completed", "refunded", "not_required", "none"].includes(value) ? "success" : "pending";
+}
+/** The same for a refund status: approved is not settled, so it stays pending until `completed`. */
+export function refundTone(value: string | null): CancellationTone {
+  if (value === null) return "pending";
+  if (FAILED.includes(value)) return "failed";
+  return ["completed", "refunded", "not_required", "none"].includes(value) ? "success" : "pending";
 }

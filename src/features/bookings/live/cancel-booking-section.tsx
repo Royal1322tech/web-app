@@ -4,7 +4,7 @@ import { useLocale } from "@/features/localization/locale-provider";
 import { isRetryableCancellationFailure } from "./b2b-cancellation";
 import { cancelFailureText } from "./cancel-failure-text";
 import { CancelBookingDialog } from "./cancel-booking-dialog";
-import { cancellationAvailability, isMissingPolicyFailure, isRequestBlocking, type UnavailableReason } from "./cancellation-state";
+import { cancellationAvailability, isMissingPolicyFailure, isRequestBlocking, needsRenewedAcceptance, type UnavailableReason } from "./cancellation-state";
 import { CancellationTerms } from "./cancellation-policy-view";
 import { CancellationResult } from "./cancellation-result";
 import type { BookingCancellation } from "./use-booking-cancellation";
@@ -49,7 +49,9 @@ export function CancelBookingSection({ bookingId, bookingStatus, cancellation, s
     const result = (
       <CancellationResult
         request={request}
+        bookingStatus={bookingStatus}
         currency={policy.status === "done" ? policy.data?.currency ?? null : null}
+        onReviewTerms={() => setOpen(true)}
         polling={cancellation.polling}
         timedOut={cancellation.timedOut}
         onCheckAgain={cancellation.recheck}
@@ -103,6 +105,7 @@ export function CancelBookingSection({ bookingId, bookingStatus, cancellation, s
       {open && (
         <CancelBookingDialog
           bookingId={bookingId}
+          renewal={needsRenewedAcceptance(request)}
           onClose={() => { setOpen(false); trigger.current?.focus(); }}
           onSubmitted={onSubmitted}
         />

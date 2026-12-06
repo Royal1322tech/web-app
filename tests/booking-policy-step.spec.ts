@@ -198,6 +198,7 @@ test.describe("voucher cancellation policy", () => {
     ["non-refundable", { json: { data: policy({ type: "non_refundable", is_refundable: false, free_cancellation_until: null }) } }, "non_refundable", /Non-refundable/],
     ["expired", { json: { data: policy({ free_cancellation_until: "2030-10-01T00:00:00+00:00" }) } }, "free_expired", /Free cancellation ended/],
     ["conditional", { json: { data: policy({ type: "partial", is_refundable: null, free_cancellation_until: null }) } }, "conditional", /Cancellation conditions apply/],
+    ["partial refund", { json: { data: policy({ type: "partial_refund", is_refundable: true, free_cancellation_until: "2020-01-01T00:00:00+00:00" }) } }, "partial_refund", /Partial refund/],
     ["no policy (404)", { status: 404, json: { message: "none" } }, "unavailable", /Not supplied/],
     ["failure", { status: 503, json: { message: "down" } }, "error", /Couldn't be loaded/],
   ] as const) {
@@ -235,6 +236,7 @@ test.describe("room rate cancellation labels", () => {
     rate(4, "Garden Room", policy({ free_cancellation_until: null })),
     rate(5, "Partial Room", policy({ type: "partial", is_refundable: true, free_cancellation_until: null })),
     rate(6, "Unknown Room", null),
+    rate(7, "Reviewed Room", policy({ type: "partial_refund", is_refundable: true, free_cancellation_until: "2020-01-01T00:00:00+00:00" })),
   ];
   const label = (page: Page, index: number) => page.locator(`[data-rate-index='${index}'] [data-policy-kind]`);
 
@@ -260,6 +262,9 @@ test.describe("room rate cancellation labels", () => {
     await expect(label(page, 5)).toHaveAttribute("data-tone", "warning");
     // A rate without any policy gets no label (as before), never another rate's deadline.
     await expect(page.locator("[data-rate-index='6'] [data-policy-kind]")).toHaveCount(0);
+    // Backend "partial_refund" (reviewed workflow): its own amber label, never free and never an amount.
+    await expect(label(page, 7)).toHaveText("Partial refund");
+    await expect(label(page, 7)).toHaveAttribute("data-tone", "warning");
     // Prices, room selection and Reduce Price are untouched.
     await expect(page.locator("[data-rate-index='1'] [data-price=confirmed]")).toContainText("USD 108.15");
     await expect(page.locator("[data-rate-index='1']").getByRole("button", { name: "Select room" })).toBeEnabled();

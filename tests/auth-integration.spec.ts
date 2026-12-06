@@ -482,8 +482,8 @@ test.describe("API mode", () => {
     });
   }
 
-  for (const path of ["/forgot-password", "/verify-otp", "/reset-password"] as const) {
-    test(`password recovery at ${path} offers support instead of a form that can't work, and never calls the API`, async ({ page }) => {
+  for (const path of ["/verify-otp"] as const) {
+    test(`email-code verification at ${path} still offers support instead of a form that can't work, and never calls the API`, async ({ page }) => {
       const api = await mockApi(page, {});
       await page.goto(path);
       const note = page.getByRole("note");

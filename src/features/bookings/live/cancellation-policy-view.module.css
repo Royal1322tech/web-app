@@ -8,6 +8,7 @@
 .rateLabel[data-tone="positive"] { background: var(--success-bg, #e8f5ef); color: var(--success, #1a7f4b); }
 .rateLabel[data-tone="warning"] { background: var(--warning-bg, #fff4e5); color: var(--warning, #8a5300); }
 .rateLabel[data-tone="negative"] { background: var(--error-bg, #fdecee); color: var(--error, #b42336); }
+.badgeWarn { background: var(--warning-bg, #fff4e5); color: var(--warning, #8a5300); }
 .deadline, .message { color: var(--muted); font-size: 13px; }
 
 /* Terms as labelled facts (Booking Details card and confirmation dialog). */

@@ -85,8 +85,10 @@ function readCancellationPolicy(value: unknown): CancellationPolicy | null {
     booking_status: typeof v.booking_status === "string" ? v.booking_status : null,
     currency: typeof v.currency === "string" ? v.currency : null,
     paid_cents: typeof v.paid_cents === "number" ? v.paid_cents : null,
+    estimated_cancellation_charge_cents: typeof v.estimated_cancellation_charge_cents === "number" ? v.estimated_cancellation_charge_cents : null,
     estimated_refund_cents: typeof v.estimated_refund_cents === "number" ? v.estimated_refund_cents : null,
     can_request_cancellation: v.can_request_cancellation === true,
+    requires_admin_approval: v.requires_admin_approval === true,
     preview_token: typeof v.preview_token === "string" ? v.preview_token : null,
   };
 }

@@ -25,7 +25,7 @@ type Preview = { status: "loading" } | { status: "error"; failure: CancellationF
  * non-refundable notice) are accepted. One submission at a time; a resend after an uncertain failure
  * reuses its Idempotency-Key. Mounted only while open, so every open starts from a clean state.
  */
-export function CancelBookingDialog({ bookingId, onClose, onSubmitted }: { bookingId: string; onClose: () => void; onSubmitted: () => void }) {
+export function CancelBookingDialog({ bookingId, renewal = false, onClose, onSubmitted }: { bookingId: string; /** The backend changed the terms and is waiting for the customer to accept them again. */ renewal?: boolean; onClose: () => void; onSubmitted: () => void }) {
   const { t, locale } = useLocale();
   const lang = locale === "ar" ? "ar" : "en";
   const id = useId();
@@ -107,8 +107,8 @@ export function CancelBookingDialog({ bookingId, onClose, onSubmitted }: { booki
       <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void submit(); }} noValidate>
         <header className={styles.header}>
           <div>
-            <h2 id={`${id}-title`}>{t("Cancel this booking?", "إلغاء هذا الحجز؟")}</h2>
-            <p id={`${id}-desc`}>{t("Review the latest terms from Royal Vacation before you confirm.", "راجع أحدث الشروط من رويال فاكيشن قبل التأكيد.")}</p>
+            <h2 id={`${id}-title`}>{renewal ? t("Accept the updated terms", "وافق على الشروط المحدّثة") : t("Cancel this booking?", "إلغاء هذا الحجز؟")}</h2>
+            <p id={`${id}-desc`}>{renewal ? t("The terms changed after you asked to cancel. Review the current terms and accept them to continue.", "تغيّرت الشروط بعد طلبك. راجع الشروط الحالية ووافق عليها للمتابعة.") : t("Review the latest terms from Royal Vacation before you confirm.", "راجع أحدث الشروط من رويال فاكيشن قبل التأكيد.")}</p>
           </div>
           <button type="button" className={styles.close} onClick={() => dialog.current?.close()} disabled={busy} aria-label={t("Close", "إغلاق")}><Icon name="close" /></button>
         </header>
@@ -117,8 +117,8 @@ export function CancelBookingDialog({ bookingId, onClose, onSubmitted }: { booki
           {preview.status === "loading" && <p className={styles.state} role="status" aria-busy="true">{t("Checking the latest cancellation terms…", "جارٍ التحقق من أحدث شروط الإلغاء…")}</p>}
           {preview.status === "error" && (
             <div className={styles.state} role="alert">
-              <p>{t(...cancelFailureText[preview.failure])}</p>
-              {preview.failure !== "signed_out" && isRetryableCancellationFailure(preview.failure) && <button type="button" className="button button--outline" onClick={reloadPreview}>{t("Try again", "حاول مرة أخرى")}</button>}
+              <p>{preview.failure === "unavailable" ? t("The latest cancellation terms couldn't be verified. Try again in a moment.", "تعذر التحقق من أحدث شروط الإلغاء. حاول مرة أخرى بعد قليل.") : t(...cancelFailureText[preview.failure])}</p>
+              {preview.failure !== "signed_out" && (isRetryableCancellationFailure(preview.failure) || preview.failure === "conflict") && <button type="button" className="button button--outline" onClick={reloadPreview}>{t("Try again", "حاول مرة أخرى")}</button>}
             </div>
           )}
           {policy && !permitted && <p className={styles.state} role="alert">{t("This booking can't be cancelled online right now.", "لا يمكن إلغاء هذا الحجز عبر الإنترنت الآن.")}</p>}

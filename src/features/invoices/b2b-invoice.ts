@@ -15,6 +15,11 @@ const optionalAmount = amount.nullable().optional().catch(null).transform((value
 const count = z.number().int().nonnegative().nullable().optional().catch(null).transform((value) => value ?? null);
 
 const itemSchema = z.object({ description: text, amount: optionalAmount });
+/*
+ * Customer-facing: only the customer's own cancellation charge and refund, when the backend gives them.
+ * The invoice reply also carries agency_wallet_refund_* (the agency's wallet credit); those are never read
+ * here, so they can't reach the page, print or any copy of it. They belong in Booking Details.
+ */
 const cancellationSchema = z.object({ status: text, customer_refund_amount: optionalAmount, customer_cancellation_charge: optionalAmount });
 
 const invoiceSchema = z.object({

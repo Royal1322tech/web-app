@@ -10,9 +10,12 @@ export function RecoveryShell({
   title,
   backHref,
   backLabel,
+  live = false,
   children,
 }: {
   title: string;
+  /** The page is connected to the API: show its form even with real sign-in. */
+  live?: boolean;
   backHref: string;
   backLabel: string;
   children: ReactNode;
@@ -32,9 +35,9 @@ export function RecoveryShell({
           <LanguageSelector />
         </div>
         <h1>{text(title)}</h1>
-        {/* Real sign-in builds: there is no password recovery API yet, so the forms are hidden (not
+        {/* Real sign-in builds: pages not yet connected to an API (verification) are hidden (not
             shown as if they worked) and the support route is offered instead. The routes stay. */}
-        {apiAuthEnabled ? (
+        {apiAuthEnabled && !live ? (
           <div className={`availability-notice ${styles.preview}`} role="note" data-recovery-unavailable>
             <p>{text("Online password reset isn't available yet. Contact Royal Vacation to reset your password.")}</p>
             <Link to="/contact">{text("Contact Royal Vacation to reset your password")}</Link>
