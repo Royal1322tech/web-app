@@ -1,4 +1,5 @@
 import { agencyProfileVisible, favouritesVisible } from "./hidden-features";
+import { carRentalDemoEnabled } from "@/features/car-rental/with-driver/config";
 import { apiAuthEnabled } from "@/features/auth/auth-config";
 import { DemoSessionGate } from "@/features/demo/session-gate";
 import {
@@ -10,6 +11,7 @@ import {
   createBrowserRouter,
   Navigate,
   Outlet,
+  type RouteObject,
   ScrollRestoration,
   useLocation,
   useNavigation,
@@ -95,6 +97,84 @@ function page(
     };
   };
 }
+
+/*
+ * Car rental routes. Real builds keep the existing self-drive module. Only a build with
+ * VITE_ENABLE_CAR_RENTAL_DEMO=true swaps in the simulated car-with-driver flow (src/features/car-rental/with-driver).
+ */
+const driver = (load: () => Promise<Record<string, unknown>>, name: string) => async () => ({ Component: (await load())[name] as React.ComponentType });
+const carRentalRoutes: RouteObject[] = carRentalDemoEnabled ? [
+  { path: "car-rental", lazy: driver(() => import("@/features/car-rental/with-driver/pages-search"), "CarWithDriverLanding") },
+  { path: "car-rental/search", lazy: driver(() => import("@/features/car-rental/with-driver/pages-search"), "CarWithDriverResults") },
+  { path: "car-rental/vehicles/:id", lazy: driver(() => import("@/features/car-rental/with-driver/pages-search"), "CarWithDriverDetails") },
+  { path: "car-rental/booking", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverBooking") },
+  { path: "car-rental/review", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverReview") },
+  { path: "car-rental/payment", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverPayment") },
+  { path: "car-rental/confirmation", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverConfirmation") },
+  { path: "car-rental/bookings", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverBookings") },
+  { path: "car-rental/bookings/:id", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverBookingDetails") },
+  { path: "car-rental/bookings/:id/voucher", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverVoucher") },
+  { path: "car-rental/summary", element: <Navigate to="/car-rental" replace /> },
+  { path: "car-rental/driver", element: <Navigate to="/car-rental" replace /> },
+] : [
+  {
+    path: "car-rental",
+    lazy: page(() => import("@/pages/car-rental"), "Car Rental", "تأجير السيارات"),
+  },
+  {
+    path: "car-rental/search",
+    lazy: async () => ({
+      Component: (await import("@/features/car-rental/rental-results"))
+        .RentalSearchPage,
+    }),
+  },
+  {
+    path: "car-rental/vehicles/:id",
+    lazy: async () => ({
+      Component: (await import("@/features/car-rental/rental-details"))
+        .VehicleDetailsPage,
+    }),
+  },
+  {
+    path: "car-rental/summary",
+    lazy: async () => ({
+      Component: (await import("@/features/car-rental/rental-flow"))
+        .RentalSummaryPage,
+    }),
+  },
+  {
+    path: "car-rental/driver",
+    lazy: async () => ({
+      Component: (await import("@/features/car-rental/rental-passenger"))
+        .RentalDriverPage,
+    }),
+  },
+  {
+    path: "car-rental/review",
+    lazy: async () => ({ Component: (await import("@/features/car-rental/rental-review")).RentalReviewPage }),
+  },
+  {
+    path: "car-rental/payment",
+    lazy: async () => ({
+      Component: (await import("@/features/car-rental/rental-flow"))
+        .RentalPaymentPage,
+    }),
+  },
+  {
+    path: "car-rental/bookings",
+    lazy: async () => ({
+      Component: (await import("@/features/car-rental/rental-flow"))
+        .RentalBookingsPage,
+    }),
+  },
+  {
+    path: "car-rental/bookings/:id",
+    lazy: async () => ({
+      Component: (await import("@/features/car-rental/rental-flow"))
+        .RentalBookingDetailsPage,
+    }),
+  },
+];
 
 export const router = createBrowserRouter([
   {
@@ -313,63 +393,7 @@ export const router = createBrowserRouter([
           },
         ],
       },
-      {
-        path: "car-rental",
-        lazy: page(() => import("@/pages/car-rental"), "Car Rental", "تأجير السيارات"),
-      },
-      {
-        path: "car-rental/search",
-        lazy: async () => ({
-          Component: (await import("@/features/car-rental/rental-results"))
-            .RentalSearchPage,
-        }),
-      },
-      {
-        path: "car-rental/vehicles/:id",
-        lazy: async () => ({
-          Component: (await import("@/features/car-rental/rental-details"))
-            .VehicleDetailsPage,
-        }),
-      },
-      {
-        path: "car-rental/summary",
-        lazy: async () => ({
-          Component: (await import("@/features/car-rental/rental-flow"))
-            .RentalSummaryPage,
-        }),
-      },
-      {
-        path: "car-rental/driver",
-        lazy: async () => ({
-          Component: (await import("@/features/car-rental/rental-passenger"))
-            .RentalDriverPage,
-        }),
-      },
-      {
-        path: "car-rental/review",
-        lazy: async () => ({ Component: (await import("@/features/car-rental/rental-review")).RentalReviewPage }),
-      },
-      {
-        path: "car-rental/payment",
-        lazy: async () => ({
-          Component: (await import("@/features/car-rental/rental-flow"))
-            .RentalPaymentPage,
-        }),
-      },
-      {
-        path: "car-rental/bookings",
-        lazy: async () => ({
-          Component: (await import("@/features/car-rental/rental-flow"))
-            .RentalBookingsPage,
-        }),
-      },
-      {
-        path: "car-rental/bookings/:id",
-        lazy: async () => ({
-          Component: (await import("@/features/car-rental/rental-flow"))
-            .RentalBookingDetailsPage,
-        }),
-      },
+      ...carRentalRoutes,
       { path: "*", lazy: async () => ({ Component: (await import("./not-found-page")).NotFound }) },
     ],
   },

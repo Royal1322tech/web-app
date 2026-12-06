@@ -8,6 +8,13 @@
 - Success clears any stale session (`b2bSession.signOut`) and the pending sign-in step, then redirects to sign-in with a confirmation notice.
 - Tests: `tests/password-recovery.spec.ts` (new, mocked); `auth-integration` and `ui-polish` updated (only `/verify-otp` remains "unavailable").
 
+## Car with driver booking flow — 2026-12-06 (staging)
+- Nine screens (landing with five service types, vehicles with filters and sorting, vehicle details, booking details, review, payment, request saved, printable summary, my bookings and booking details) under `src/features/car-rental/with-driver/`; contract and notes: `docs/CAR_RENTAL_DEMO.md`.
+- Enabled by `VITE_ENABLE_CAR_RENTAL_DEMO=true` in `.env.production`; Playwright's other builds override it empty (old car rental stays tested).
+- Temporary typed data/service adapter, isolated. No payment, no confirmation: payment methods show "not available yet"; "Save booking request" keeps a request in sessionStorage, shown as "not a confirmed reservation"; the summary is not a voucher. No fake endpoints, nothing sent to hotel/wallet/credit/accounting. Indicative customer prices only. No invented ratings or reviews. No technical labels in customer-facing text (tested).
+- Tests: `tests/car-rental-with-driver.spec.ts` (24 incl. six widths 320–1920 in EN and AR) and the isolation spec.
+- Backend still needed: search, quote, booking, payment (wallet/credit/gateway), voucher, status, email and catalogue APIs.
+
 ## Reviewed cancellation and refund workflow (backend PR #40, `docs/b2b-cancellation-api.md` at 8f83910) — 2026-12-06 (local, not committed)
 - `b2b-cancellation.ts` reads the full contract: policy types (free / partial_refund / conditional / non_refundable / unavailable), `estimated_cancellation_charge_cents`, `requires_admin_approval`, and the request's estimated / approved / settled amounts and `refund_destination`. Separate status and refund-status wording; unknown values never read as success; polling stops for `awaiting_acceptance` and `rejected`.
 - Booking Details card: Booking, Cancellation and Refund statuses side by side; amounts labelled Estimated, Approved and "Refunded to wallet" (shown only when the refund is `completed`); approved is never worded as credited. `awaiting_acceptance` shows "Review and accept the new terms", which reopens the dialog (same POST records the renewed acceptance); 409 re-previews and clears acceptance; preview 503 says the terms couldn't be verified.

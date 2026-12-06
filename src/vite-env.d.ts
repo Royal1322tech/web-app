@@ -18,6 +18,8 @@ interface ImportMetaEnv {
   readonly VITE_ENABLE_ALTERNATIVE_DATES?: string;
   /** Driving route in the hotel location dialog. Off by default; "mock" is for test builds only. Needs a backend routing endpoint. */
   readonly VITE_ENABLE_DRIVING_ROUTES?: string;
+  /** "true" builds the simulated car-with-driver flow (demonstration only; never set in a real build). */
+  readonly VITE_ENABLE_CAR_RENTAL_DEMO?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

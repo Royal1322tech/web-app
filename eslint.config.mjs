@@ -12,6 +12,7 @@ export default tseslint.config(
       "dist-hotel-api/**",
       "dist-hotel-filters/**",
       "dist-alt-dates/**",
+      "dist-car-demo/**",
       "node_modules/**",
       "playwright-report/**",
       "test-results/**",
