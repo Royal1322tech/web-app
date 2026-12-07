@@ -34,7 +34,7 @@ export function LiveBookingDetailPage() {
   return (
     <Workspace title={t("Booking details", "تفاصيل الحجز")} trail={[{ to: "/bookings", label: t("My Bookings", "حجوزاتي") }]}>
       <div className={styles.page} data-live-booking>
-        <BackLink to="/bookings">{t("Back to my bookings", "العودة إلى حجوزاتي")}</BackLink>
+        <BackLink to="/bookings" className="workspace-page-back">{t("Back to my bookings", "العودة إلى حجوزاتي")}</BackLink>
         {state.status === "loading" && <p className={styles.loading} role="status">{t("Loading booking…", "جارٍ تحميل الحجز…")}</p>}
         {state.status === "error" && (
           <div role="alert" data-booking-state={state.failure}>

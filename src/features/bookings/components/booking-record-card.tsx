@@ -82,11 +82,6 @@ export function BookingRecordCard({ booking, hotel, eager }: { booking: DemoBook
           <Link to={`/bookings/${booking.id}`} className="button button--primary">
             {t("Manage booking", "إدارة الحجز")}
           </Link>
-          {booking.status === "confirmed" && (
-            <Link to={`/bookings/${booking.id}/voucher`} className="button button--outline">
-              {t("View voucher", "عرض القسيمة")}
-            </Link>
-          )}
         </div>
       </div>
     </article>

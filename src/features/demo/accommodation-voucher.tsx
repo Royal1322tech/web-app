@@ -227,7 +227,6 @@ export function AccommodationVoucher({ booking, hotel }: { booking: DemoBooking;
 
       <div className="voucher__footer">
         <p>{t("Generated on", "تاريخ الإنشاء")} <bdi>{generated}</bdi> · {t("Royal Vacation partner workspace (demonstration)", "مساحة شركاء رويال فاكيشن (تجريبية)")}</p>
-        <p>{t("Room allocation, check-in times and amenities are subject to the property.", "تخصيص الغرف ومواعيد تسجيل الوصول والمرافق تخضع لسياسة الفندق.")}</p>
       </div>
     </article>
   );

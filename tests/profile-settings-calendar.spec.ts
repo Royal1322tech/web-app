@@ -246,8 +246,10 @@ test.describe("breadcrumbs and hidden features (mocked API)", () => {
     await page.evaluate(() => { localStorage.setItem("royal-vacation.locale", "ar"); });
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`${APP}/bookings/${booking.booking_id}`);
-    await expect(crumb.getByRole("link", { name: "الرئيسية" })).toBeVisible();
-    await expect(crumb.locator("[aria-current=page]")).toHaveText("تفاصيل الحجز");
+    // Phones swap the breadcrumb for a compact back arrow to the parent page.
+    await expect(crumb).toBeHidden();
+    await expect(page.locator("[data-workspace-back]")).toHaveAttribute("href", "/bookings");
+    await expect(page.locator("[data-workspace-back]")).toHaveAccessibleName(/حجوزاتي/);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 

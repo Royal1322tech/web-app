@@ -42,7 +42,7 @@ async function signedIn(page: Page, locale: "en" | "ar" = "en") {
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test.describe("live booking pages in the original layout (mocked API)", () => {
-  test("My Bookings cards show only the record's values; confirmed ones offer the voucher", async ({ page }) => {
+  test("My Bookings cards show only the record's values; the voucher is in Booking Details", async ({ page }) => {
     const writes = await signedIn(page);
     await page.goto(`${APP}/bookings`);
     const cards = page.locator("[data-bookings-state=list] li");
@@ -57,7 +57,8 @@ test.describe("live booking pages in the original layout (mocked API)", () => {
     await expect(confirmed).toContainText("Hotel name and address not provided");
     await expect(confirmed.locator("[data-image-missing]")).toBeVisible();
     await expect(confirmed.getByRole("link", { name: "Manage booking" })).toHaveAttribute("href", `/bookings/${CONFIRMED.booking_id}`);
-    await expect(confirmed.getByRole("link", { name: "View voucher" })).toHaveAttribute("href", `/bookings/${CONFIRMED.booking_id}/voucher`);
+    // The voucher is opened from Booking Details only; the card's one action is Manage booking.
+    await expect(confirmed.getByRole("link", { name: "View voucher" })).toHaveCount(0);
     await expect(cards.nth(0).getByRole("link", { name: "View voucher" })).toHaveCount(0);
     expect(writes).toEqual([]);
   });

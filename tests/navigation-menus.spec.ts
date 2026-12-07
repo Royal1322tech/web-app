@@ -29,8 +29,9 @@ const gapBelow = (page: Page, trigger: string, panel: string) => page.evaluate((
 
 test.describe("mobile navigation", () => {
   for (const locale of ["en", "ar"] as const) {
+    // Tablets keep the header menu (signed-in phones use the bottom bar instead; see below).
     test(`${locale}: one column, locked background, Escape and outside tap close, focus returns`, async ({ page }) => {
-      await page.setViewportSize({ width: 375, height: 812 });
+      await page.setViewportSize({ width: 768, height: 1024 });
       await mockApi(page, { locale });
       await page.goto(`${APP}/search`);
       const toggle = page.getByRole("button", { name: locale === "en" ? "Open navigation" : "فتح القائمة" });
@@ -67,13 +68,13 @@ test.describe("mobile navigation", () => {
 
       // A tap outside the header closes it too.
       await toggle.click();
-      await page.mouse.click(187, 790);
+      await page.mouse.click(384, 1000);
       await expect(nav).toBeHidden();
     });
   }
 
   test("a short screen scrolls the open menu to its last control", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 480 });
+    await page.setViewportSize({ width: 768, height: 480 });
     await mockApi(page);
     await page.goto(`${APP}/search`);
     await page.getByRole("button", { name: "Open navigation" }).click();
@@ -84,7 +85,7 @@ test.describe("mobile navigation", () => {
   });
 
   test("choosing a language from the open menu switches to Arabic RTL and keeps the menu usable", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 820, height: 1180 });
     await mockApi(page);
     await page.goto(`${APP}/search`);
     await page.getByRole("button", { name: "Open navigation" }).click();
@@ -93,6 +94,51 @@ test.describe("mobile navigation", () => {
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.locator("#home-navigation")).toBeVisible();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe("signed-in phones: bottom bar instead of the header menu", () => {
+  for (const locale of ["en", "ar"] as const) {
+    test(`${locale}: logo only, no menu button; destinations, language, notifications and settings stay reachable`, async ({ page }) => {
+      await mockApi(page, { locale });
+      for (const width of [320, 375, 390, 400, 430, 440]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(`${APP}/search`);
+        const header = page.locator("header[data-bottom-nav-header]");
+        await expect(header).toBeVisible();
+        await expect(header.locator("button[aria-controls~='home-navigation']")).toBeHidden();
+        await expect(header.locator("#home-navigation")).toBeHidden();
+        await expect(header.locator("a[href='/']").first()).toBeVisible();
+        const bar = page.locator("[data-mobile-bottom-nav]");
+        await expect(bar.getByRole("link")).toHaveCount(5);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+      }
+      // Profile carries language, notifications, settings, support and sign-out.
+      await page.goto(`${APP}/profile`);
+      const hub = page.locator("[data-mobile-profile]");
+      await expect(hub.locator(".language-trigger")).toBeVisible();
+      await expect(hub.locator("a[href='/notifications']")).toBeVisible();
+      await expect(hub.locator("a[href='/account/settings']")).toBeVisible();
+      await expect(hub.locator("a[href='/contact']")).toBeVisible();
+      await expect(hub.getByRole("button", { name: locale === "en" ? "Log Out" : "تسجيل الخروج" })).toBeVisible();
+    });
+  }
+  test("tablet keeps the menu button; a signed-out phone keeps it; landscape phones (no bottom bar) keep it", async ({ page }) => {
+    await mockApi(page);
+    for (const size of [{ width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 844, height: 390 }]) {
+      await page.setViewportSize(size);
+      await page.goto(`${APP}/search`);
+      await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible();
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator("#home-navigation")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open navigation" })).toBeHidden();
+  });
+  test("signed out on a phone: the header menu is still there", async ({ page }) => {
+    await mockApi(page, { signedIn: false });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`${APP}/contact`);
+    await expect(page.locator("header button[aria-controls]").first()).toBeVisible();
   });
 });
 

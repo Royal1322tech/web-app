@@ -24,7 +24,8 @@ const entrySchema = z.object({
   id: z.string(),
   type: z.string(),
   amount_cents: z.number().int().nullable().optional().catch(null).transform((value) => value ?? null),
-  wallet_after_cents: cents,
+  /** null when the API didn't send it: a balance is never invented. */
+  wallet_after_cents: z.number().int().nullable().optional().catch(null).transform((value) => value ?? null),
   limit_after_cents: cents,
   used_after_cents: cents,
   frozen_after: z.boolean().catch(false),

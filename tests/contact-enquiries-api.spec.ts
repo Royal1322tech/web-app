@@ -45,7 +45,8 @@ test.describe("Contact Us enquiries (mocked API)", () => {
     await fill(page, { name: "  Synthetic Visitor  " });
     await send(page).click();
     const status = page.locator("[data-contact-state=received]");
-    await expect(status.getByRole("heading", { name: "Your enquiry has been received for Royal review." })).toBeFocused();
+    await expect(status.getByRole("heading", { name: "Enquiry received successfully." })).toBeFocused();
+    await expect(status).toContainText("Your enquiry has been received for Royal review.");
     await expect(status.locator("[data-contact-reference]")).toHaveText(REFERENCE);
     await expect(status).not.toContainText(/email (was )?(sent|delivered)|replied|we will reply|confirmation email/i);
     expect(calls).toHaveLength(1);
@@ -171,7 +172,8 @@ test.describe("Contact Us enquiries (mocked API)", () => {
       expect(await overflow(page), `failure at ${width}`).toBeLessThanOrEqual(0);
     }
     await send(page).click();
-    await expect(page.getByRole("heading", { name: "تم استلام استفسارك لمراجعته من فريق رويال." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "تم استلام الاستفسار بنجاح." })).toBeVisible();
+    await expect(page.locator("[data-contact-state=received]")).toContainText("تم استلام استفسارك لمراجعته من فريق رويال.");
     for (const width of [320, 390, 844, 1024, 1920]) {
       await page.setViewportSize({ width, height: width === 844 ? 390 : 900 });
       expect(await overflow(page), `receipt at ${width}`).toBeLessThanOrEqual(0);

@@ -1,6 +1,5 @@
 import { selectLanguage } from "./helpers/header";
 import { visit } from "./helpers/demo-login";
-import { openHeaderTools } from "./helpers/header";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 for (const width of [375, 1440])
@@ -27,16 +26,15 @@ for (const width of [375, 1440])
         () => document.documentElement.scrollWidth <= innerWidth + 1,
       ),
     ).toBeTruthy();
-    if (width < 1000)
-      await page.getByRole("button", { name: "Open navigation" }).click();
-    await expect(
-      page
-        .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("link", { name: "Car Rental", exact: true }),
-    ).toHaveAttribute("aria-current", "page");
-    if (width < 1000)
-      await page.getByRole("button", { name: "Close navigation" }).click();
-    await openHeaderTools(page);
+    // Phones: the bottom bar is the navigation (no header menu); wider screens use the main navigation.
+    if (width < 768)
+      await expect(page.locator("[data-mobile-bottom-nav]").getByRole("link", { name: "Cars", exact: true })).toHaveAttribute("aria-current", "page");
+    else
+      await expect(
+        page
+          .getByRole("navigation", { name: "Main navigation" })
+          .getByRole("link", { name: "Car Rental", exact: true }),
+      ).toHaveAttribute("aria-current", "page");
     await selectLanguage(page, "ar");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(

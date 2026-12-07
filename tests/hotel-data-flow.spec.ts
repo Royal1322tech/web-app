@@ -153,8 +153,8 @@ test("My Bookings leads with reference, status and stay, and offers booking acti
   await expect(card).toContainText(/Stay[A-Z][a-z]{2} \d{1,2}, \d{4} – [A-Z][a-z]{2} \d{1,2}, \d{4} · \d+ nights/);
   await expect(card).toContainText("Booking total");
   await expect(card.getByRole("link", { name: "Manage booking" })).toBeVisible();
-  // Confirmed bookings link straight to their voucher; search actions are not offered on a booking.
-  await expect(card.getByRole("link", { name: "View voucher" })).toHaveAttribute("href", /\/bookings\/DEMO-100\d\/voucher$/);
+  // The voucher opens from Booking Details; the card offers no voucher or search actions.
+  await expect(card.getByRole("link", { name: "View voucher" })).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Compare" })).toHaveCount(0);
   await expect(card.getByRole("button", { name: "View Rooms" })).toHaveCount(0);
   await expect(page.locator('article[class*="bookingCard"]').filter({ hasText: "DEMO-1002" }).getByRole("link", { name: "View voucher" })).toHaveCount(0);
@@ -180,7 +180,7 @@ for (const width of [375, 1440]) {
 
     await expect(card.getByRole("button", { name: "قارن" })).toHaveCount(0);
     await expect(card.getByRole("button", { name: "عرض الغرف" })).toHaveCount(0);
-    await expect(card.getByRole("link", { name: "عرض القسيمة" })).toBeVisible();
+    await expect(card.getByRole("link", { name: "عرض القسيمة" })).toHaveCount(0);
     await card.getByRole("link", { name: "إدارة الحجز" }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/bookings\/DEMO-1001$/);

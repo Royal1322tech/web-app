@@ -86,7 +86,7 @@ test.describe("bookings (mocked API)", () => {
     const list = page.locator("[data-bookings-state=list]");
     await expect(page.getByRole("heading", { name: "My Bookings" })).toBeVisible();
     await expect(list.locator("li")).toHaveCount(2);
-    await expect(list.locator("li").first().locator("[data-resumable]")).toContainText("Draft · not confirmed yet");
+    await expect(list.locator("li").first().locator("[data-resumable]")).toContainText("Not confirmed yet");
     await page.getByRole("button", { name: "Next" }).click();
     await expect(list.locator("li")).toHaveCount(1);
     expect(calls).toContain("GET /api/v1/b2b/bookings/my-bookings?page=2");
@@ -158,7 +158,7 @@ test.describe("finance and loyalty (mocked API)", () => {
     await expect(wallet.locator("[data-metric=wallet_reserved]")).toContainText("$100.00");
     await expect(wallet.locator("[data-metric=credit_available]")).toContainText("$750.00");
     await expect(wallet.locator("[data-metric=total_available]")).toContainText("$1,150.00");
-    await expect(wallet.locator("[data-finance-entries]")).toContainText("Wallet top-up");
+    await expect(wallet.locator("[data-finance-entries]")).toContainText("Wallet Top-up");
     await expect(wallet.locator("[data-finance-entries]")).toContainText("TOPUP-001");
     await expect(page.getByText(/examples and don't reflect|TX-DEMO|Show insufficient/)).toHaveCount(0);
     await expect(wallet.locator(".loyalty-summary")).toContainText("100");
@@ -173,7 +173,7 @@ test.describe("finance and loyalty (mocked API)", () => {
     });
     for (const [path, marker] of [["/wallet", "[data-live-wallet]"], ["/transactions", "[data-live-transactions]"]] as const) {
       await page.goto(`${APP}${path}`);
-      const entry = page.locator(`${marker} [data-finance-entries] li`).filter({ hasText: "WALLET-DEBIT-TEST" });
+      const entry = page.locator(`${marker} [data-finance-entries] li[data-entry-type=wallet_debit]`);
       await expect(entry).toContainText("-$103.00");
       await expect(entry).not.toContainText("$118.55");
     }

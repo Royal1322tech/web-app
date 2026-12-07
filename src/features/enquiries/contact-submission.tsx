@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
 import { getCountryCallingCode } from "libphonenumber-js/max";
 import { Icon } from "@/components/ui/icon";
@@ -114,19 +115,7 @@ export function ContactSubmitStatus({ submission }: { submission: ContactSubmiss
   const heading = useRef<HTMLHeadingElement>(null);
   const reference = receipt?.reference;
   useEffect(() => { if (reference) heading.current?.focus(); }, [reference]);
-  if (receipt) {
-    return (
-      <section className={styles.receipt} role="status" aria-labelledby="contact-receipt-title" data-contact-state="received">
-        <span className={styles.receiptIcon} aria-hidden="true"><Icon name="check" /></span>
-        <h2 id="contact-receipt-title" tabIndex={-1} ref={heading}>{t("Your enquiry has been received for Royal review.", "تم استلام استفسارك لمراجعته من فريق رويال.")}</h2>
-        <p>{t("Reference", "المرجع")}: <strong><bdi dir="ltr" data-contact-reference>{receipt.reference}</bdi></strong></p>
-        <p className={styles.receiptNote}>{t("Keep this reference if you contact us about this enquiry.", "احتفظ بهذا المرجع إذا تواصلت معنا بخصوص هذا الاستفسار.")}</p>
-        <div className={styles.sendActions}>
-          <button type="button" className="button button--outline" onClick={submission.startOver}>{t("Send another enquiry", "إرسال استفسار آخر")}</button>
-        </div>
-      </section>
-    );
-  }
+  if (receipt) return <ContactReceipt reference={receipt.reference} headingRef={heading} onStartOver={submission.startOver} />;
   return (
     <>
       <p className="sr-only" role="status" aria-live="polite">{busy ? t("Sending your enquiry…", "جارٍ إرسال استفسارك…") : ""}</p>
@@ -145,5 +134,46 @@ export function ContactSubmitStatus({ submission }: { submission: ContactSubmiss
         )}
       </div>
     </>
+  );
+}
+
+/** The receipt: what was received (stored for Royal review, nothing more) and the backend's reference. */
+function ContactReceipt({ reference, headingRef, onStartOver }: { reference: string; headingRef: React.RefObject<HTMLHeadingElement | null>; onStartOver: () => void }) {
+  const { t } = useLocale();
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
+  const copyReference = () => {
+    const done = () => setCopy("copied");
+    const failed = () => setCopy("failed");
+    if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(reference).then(done, failed);
+    else failed();
+  };
+  useEffect(() => {
+    if (copy === "idle") return;
+    const timer = setTimeout(() => setCopy("idle"), 3000);
+    return () => clearTimeout(timer);
+  }, [copy]);
+  return (
+    <section className={styles.receipt} aria-labelledby="contact-receipt-title" data-contact-state="received">
+      <span className={styles.receiptIcon} aria-hidden="true"><Icon name="check" /></span>
+      <div className={styles.receiptText} role="status">
+        <h2 id="contact-receipt-title" tabIndex={-1} ref={headingRef}>{t("Enquiry received successfully.", "تم استلام الاستفسار بنجاح.")}</h2>
+        <p>{t("Your enquiry has been received for Royal review.", "تم استلام استفسارك لمراجعته من فريق رويال.")}</p>
+      </div>
+      <div className={styles.referenceBox}>
+        <span className={styles.referenceLabel} id="contact-reference-label">{t("Enquiry reference", "مرجع الاستفسار")}</span>
+        <code className={styles.referenceValue} aria-labelledby="contact-reference-label" data-contact-reference><bdi dir="ltr">{reference}</bdi></code>
+        <button type="button" className={`button button--outline ${styles.copyButton}`} onClick={copyReference} data-copy-reference>
+          <Icon name={copy === "copied" ? "check" : "copy"} aria-hidden="true" />{copy === "copied" ? t("Copied", "تم النسخ") : t("Copy reference", "نسخ المرجع")}
+        </button>
+        <span className={styles.copyStatus} role="status" aria-live="polite" data-copy-status={copy}>
+          {copy === "copied" ? t("Reference copied to the clipboard.", "تم نسخ المرجع.") : copy === "failed" ? t("Couldn't copy. Select the reference and copy it manually.", "تعذر النسخ. حدّد المرجع وانسخه يدويًا.") : ""}
+        </span>
+      </div>
+      <p className={styles.receiptNote}>{t("Keep this reference if you contact us about this enquiry.", "احتفظ بهذا المرجع إذا تواصلت معنا بخصوص هذا الاستفسار.")}</p>
+      <div className={styles.receiptActions}>
+        <Link to="/" className="button button--primary" data-back-home><Icon name="home" aria-hidden="true" />{t("Back to Home", "العودة إلى الرئيسية")}</Link>
+        <button type="button" className="button button--outline" onClick={onStartOver}>{t("Send another enquiry", "إرسال استفسار آخر")}</button>
+      </div>
+    </section>
   );
 }

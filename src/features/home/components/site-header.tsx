@@ -10,6 +10,7 @@ import { LanguageSelector } from "@/features/localization/language-selector";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useB2BSession } from "@/features/auth/b2b-session";
 import { apiAuthEnabled } from "@/features/auth/auth-config";
+import { mobileNavHidden } from "@/components/layout/mobile-bottom-nav";
 import styles from "./site-header.module.css";
 
 export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
@@ -28,6 +29,9 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
   const toggle = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
   const close = () => setMenuOpen(false);
+  // Phones with the bottom navigation (signed in, not a focused flow): the logo only. The bottom bar
+  // and the Profile page reach every destination, language, notifications, settings and sign-out.
+  const bottomNav = demoSessionActive && !mobileNavHidden(pathname);
 
   // The phone and tablet menu: the page behind it doesn't scroll; Escape, a tap outside the header
   // or growing to the desktop layout closes it. Escape inside an open menu panel closes that first.
@@ -37,7 +41,10 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
     const root = document.documentElement;
     const previous = root.style.overflow;
     // The floating panel may use the screen below the bar, and scrolls within it on short screens.
+    const phone = window.matchMedia("(max-width: 767px)");
     const lock = () => {
+      // Narrowed to a phone with the bottom bar: that layout has no menu, so it closes.
+      if (bottomNav && phone.matches) { root.style.overflow = previous; setMenuOpen(false); return; }
       root.style.overflow = compact.matches ? "hidden" : previous;
       const bottom = header.current?.getBoundingClientRect().bottom ?? 80;
       header.current?.style.setProperty("--menu-top", `${Math.max(0, Math.round(bottom)) + 16}px`);
@@ -58,10 +65,10 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
       compact.removeEventListener("change", onWide);
       window.removeEventListener("resize", lock);
     };
-  }, [menuOpen]);
+  }, [menuOpen, bottomNav]);
   const active = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
   return (
-    <header ref={header} className={`${styles.header} ${standalone ? styles.standalone : ""} ${menuOpen ? styles.expanded : ""}`}>
+    <header ref={header} className={`${styles.header} ${standalone ? styles.standalone : ""} ${menuOpen ? styles.expanded : ""} ${bottomNav ? styles.withBottomNav : ""}`} data-bottom-nav-header={bottomNav || undefined}>
       <Link to="/" aria-label={t("Royal Vacation home", "رويال فاكيشن الرئيسية")} className={styles.brand}>
         {pathname === "/" ? <HomepageBrandLogo /> : <BrandLogo withName />}
       </Link>

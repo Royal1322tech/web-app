@@ -20,6 +20,14 @@ export async function closeHeaderMenu(page: Page) {
 }
 
 export async function selectLanguage(page: Page, locale: string) {
+  // Signed-in phones have no header menu (the bottom bar and Profile replace it): set the saved choice.
+  const reachable = await page.locator('header button[aria-label="Language"], header button[aria-label="اللغة"], header button[aria-controls~="home-navigation"], header button[aria-controls="public-navigation"]').filter({ visible: true }).count();
+  if (!reachable) {
+    await page.evaluate((value) => localStorage.setItem("royal-vacation.locale", value), locale);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    return;
+  }
   await openHeaderTools(page);
   await page.getByRole("button", { name: /^(Language|اللغة)$/ }).click();
   await page.getByRole("region", { name: /^(Language|اللغة)$/ }).getByRole("button", { name: locale === "ar" ? "العربية" : "English", exact: true }).click();

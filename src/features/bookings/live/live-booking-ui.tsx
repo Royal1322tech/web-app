@@ -49,7 +49,7 @@ export function LiveBookingCard({ booking, state, children }: { booking: LiveBoo
   const from = bookingDate(booking.check_in, lang), to = bookingDate(booking.check_out, lang);
   const id = `booking-${booking.booking_id}`;
   return (
-    <article className={`${cardStyles.bookingCard} ${styles.card}`} aria-labelledby={id}>
+    <article className={`${cardStyles.bookingCard} ${styles.card}`} aria-labelledby={id} data-live-booking-card>
       <div className={cardStyles.cover}><NoPhoto /></div>
       <div className={cardStyles.body}>
         <div className={cardStyles.header}>
@@ -82,9 +82,9 @@ export function LiveBookingCard({ booking, state, children }: { booking: LiveBoo
           </div>
         </dl>
         {children}
-        <div className={cardStyles.actions}>
+        {/* The voucher is opened from Booking Details; the card has one action. */}
+        <div className={`${cardStyles.actions} ${styles.cardActions}`}>
           <Link to={`/bookings/${encodeURIComponent(booking.booking_id)}`} className="button button--primary">{t("Manage booking", "إدارة الحجز")}</Link>
-          {bookingIsConfirmed(booking) && <Link to={`/bookings/${encodeURIComponent(booking.booking_id)}/voucher`} className="button button--outline">{t("View voucher", "عرض القسيمة")}</Link>}
         </div>
       </div>
     </article>

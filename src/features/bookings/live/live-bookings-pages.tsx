@@ -8,6 +8,7 @@ import { confirmationView, type ConfirmationView } from "./b2b-booking-confirm";
 import styles from "@/features/customers/customers.module.css";
 import live from "./live-bookings.module.css";
 import { LiveBookingCard } from "./live-booking-ui";
+import { Icon } from "@/components/ui/icon";
 
 export const failureText: Record<BookingFailure | "signed_out", [string, string]> = {
   signed_out: ["Your session has ended. Sign in again.", "انتهت جلستك. سجّل الدخول مرة أخرى."],
@@ -61,14 +62,14 @@ export function LiveBookingsPage() {
   return (
     <Workspace title={t(...current.label)}>
       <div className={styles.page} data-live-bookings data-scope={scope}>
-        <nav className={styles.tabs} aria-label={t("Booking lists", "قوائم الحجوزات")}>
+        <nav className={`${styles.tabs} ${live.tabs}`} aria-label={t("Booking lists", "قوائم الحجوزات")}>
           {scopes.map((item) => (
             <Link key={item.scope} to={item.scope === "mine" ? "/bookings" : `/bookings?view=${item.scope}`} aria-current={item.scope === scope ? "page" : undefined} onClick={(event) => { event.preventDefault(); update({ view: item.scope }); }}>
               {t(...item.label)}
             </Link>
           ))}
         </nav>
-        <div className={styles.toolbar}>
+        <div className={`${styles.toolbar} ${live.toolbar}`}>
           <label className={styles.field}>
             <span>{t("Status", "الحالة")}</span>
             <select className="input" value={status} onChange={(event) => update({ status: event.target.value })}>
@@ -76,7 +77,7 @@ export function LiveBookingsPage() {
               {statusesFor(scope).map((value) => <option key={value} value={value}>{bookingStatusLabel(value, t)}</option>)}
             </select>
           </label>
-          <Link className="button button--primary" to="/search">{t("Search hotels", "ابحث عن فنادق")}</Link>
+          <Link className={`button button--primary ${live.searchHotels}`} to="/search"><Icon name="search" aria-hidden="true" />{t("Search hotels", "ابحث عن فنادق")}</Link>
         </div>
         {state.status === "loading" && <p className={styles.muted} role="status" data-bookings-state="loading">{t("Loading bookings…", "جارٍ تحميل الحجوزات…")}</p>}
         {state.status === "error" && (
@@ -97,7 +98,7 @@ export function LiveBookingsPage() {
                 <li key={booking.booking_id}>
                   <LiveBookingCard booking={booking} state={bookingStateText(booking, t)}>
                     {/* Says only what the backend reports: a draft isn't confirmed; confirming needs the draft's price check (see details). */}
-                    {booking.status === "draft" && booking.can_resume_draft === true && !booking.confirmation_state && <p className={live.cardNote} data-resumable>{t("Draft · not confirmed yet", "مسودة · لم تُؤكد بعد")}</p>}
+                    {booking.status === "draft" && booking.can_resume_draft === true && !booking.confirmation_state && <p className={live.cardNote} data-resumable><Icon name="hourglass" aria-hidden="true" />{t("Not confirmed yet", "لم يُؤكد بعد")}</p>}
                     {booking.status === "draft" && booking.can_resume_draft === false && !booking.confirmation_state && <p className={live.cardNote} data-resumable="false">{t("This draft can't be continued. Search again to book.", "لا يمكن متابعة هذه المسودة. ابحث مرة أخرى للحجز.")}</p>}
                   </LiveBookingCard>
                 </li>

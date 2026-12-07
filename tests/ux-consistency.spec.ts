@@ -12,7 +12,7 @@ test("booking records omit catalogue actions while search results keep them", as
   await expect(records.locator('button[aria-pressed]')).toHaveCount(0);
   await expect(records.first().getByRole("link", { name: "Manage booking" })).toBeVisible();
   await expect(records.getByRole("button", { name: "View Rooms" })).toHaveCount(0);
-  await expect(records.first().getByRole("link", { name: "View voucher" })).toBeVisible();
+  await expect(records.first().getByRole("link", { name: "View voucher" })).toHaveCount(0);
 
   await visit(page, search);
   const result = page.locator('article[class*="resultCard"]').first();
@@ -51,22 +51,23 @@ test("navigation labels are consistent across header, workspace and breadcrumbs"
 });
 
 for (const locale of ["en", "ar"] as const) {
-  test(`mobile workspace navigation scrolls the active section into view in ${locale}`, async ({ page }) => {
+  test(`workspace navigation: hidden on phones, the active section kept in view on tablets in ${locale}`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.addInitScript(value => localStorage.setItem("royal-vacation.locale", value), locale);
     await visit(page, "/car-rental/bookings");
     const track = page.locator(".workspace-nav__track");
-    await expect(track).toHaveAttribute("data-overflow-end", "true");
-    await expect(track).not.toHaveAttribute("data-overflow-start", "true");
+    await expect(track).toBeHidden();
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await visit(page, "/car-rental/bookings");
+    await expect(track).toBeVisible();
     await visit(page, "/account/settings");
-    await expect(track).toHaveAttribute("data-overflow-start", "true");
     const [bar, active] = await page.evaluate(() => [
       document.querySelector(".workspace-nav__track")!.getBoundingClientRect().toJSON(),
       document.querySelector('.workspace-nav__track [aria-current="page"]')!.getBoundingClientRect().toJSON(),
     ]);
     expect(active.left).toBeGreaterThanOrEqual(bar.left);
     expect(active.right).toBeLessThanOrEqual(bar.right);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
   });
 }
 

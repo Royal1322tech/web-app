@@ -1,0 +1,27 @@
+/* Wallet and credit activity: compact cards on phones, aligned columns on wider screens (site tokens only). */
+.list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.entry { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--subtle, #eef3f7); color: var(--navy); }
+.icon svg { width: 20px; height: 20px; }
+.entry[data-direction="out"] .icon { background: #fdeeee; color: #a3341f; }
+.entry[data-direction="in"] .icon { background: #e8f5ec; color: #1d6b3a; }
+.what { display: grid; gap: 2px; min-width: 0; }
+.what b { color: var(--navy); font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.what small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.money { display: grid; justify-items: end; gap: 2px; min-width: 0; text-align: end; }
+.money strong { color: var(--navy); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.entry[data-direction="out"] .money strong { color: #a3341f; }
+.entry[data-direction="in"] .money strong { color: #1d6b3a; }
+.money small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (min-width: 768px) {
+  .entry { grid-template-columns: 44px minmax(0, 1fr) minmax(120px, auto) minmax(150px, auto); padding: 14px 18px; }
+  .icon { width: 44px; height: 44px; }
+  .money { display: contents; }
+  .money strong { justify-self: end; font-size: 16px; }
+  .money small { justify-self: end; font-size: 13px; }
+}
+@media (max-width: 359px) {
+  .entry { grid-template-columns: 36px minmax(0, 1fr); }
+  .icon { width: 36px; height: 36px; }
+  .money { grid-column: 2; justify-items: start; text-align: start; }
+}

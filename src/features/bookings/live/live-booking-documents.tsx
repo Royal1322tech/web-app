@@ -45,7 +45,7 @@ function DocumentShell({ title, children }: { title: string; children: (booking:
         {state.status === "done" && bookingIsConfirmed(state.data) && (
           <>
             <div className={styles.docToolbar}>
-              <BackLink to={back}>{t("Back to booking", "العودة إلى الحجز")}</BackLink>
+              <BackLink to={back} className="workspace-page-back">{t("Back to booking", "العودة إلى الحجز")}</BackLink>
               <button type="button" className="button button--primary" onClick={() => window.print()}><Icon name="printer" aria-hidden="true" />{t("Print", "طباعة")}</button>
             </div>
             <p className={styles.docHint}>{t("To save a PDF, choose “Save as PDF” in the print dialog.", "لحفظ ملف PDF، اختر «حفظ كملف PDF» في نافذة الطباعة.")}</p>
@@ -126,7 +126,6 @@ export function LiveVoucherPage() {
             </div>
           </section>
           <VoucherCancellationPolicy resource={policy} />
-          <p className={styles.footer}>{t("Royal Vacation partner workspace · Room allocation, check-in times and amenities are subject to the property.", "مساحة شركاء رويال فاكيشن · توزيع الغرف ومواعيد الوصول والمرافق تخضع للفندق.")}</p>
         </article>
       )}
     </DocumentShell>

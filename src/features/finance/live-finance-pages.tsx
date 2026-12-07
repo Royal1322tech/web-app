@@ -9,6 +9,8 @@ import { useB2BResource } from "@/lib/api/use-b2b-resource";
 import { formatCalendarDate } from "@/lib/format-date";
 import { classifyFinanceError, fetchFinance, formatCents, type Finance, type FinanceEntry, type FinanceFailure } from "./b2b-finance";
 import styles from "@/features/customers/customers.module.css";
+import finance from "./finance.module.css";
+import { Icon, type IconName } from "@/components/ui/icon";
 
 const failureText: Record<FinanceFailure | "signed_out", [string, string]> = {
   signed_out: ["Your session has ended. Sign in again.", "انتهت جلستك. سجّل الدخول مرة أخرى."],
@@ -18,14 +20,25 @@ const failureText: Record<FinanceFailure | "signed_out", [string, string]> = {
   unavailable: ["Finance details can't be loaded right now. Please try again later.", "تعذر تحميل البيانات المالية حاليًا. يرجى المحاولة لاحقًا."],
 };
 
-function entryLabel(type: string, t: (en: string, ar: string) => string) {
-  const known: Record<string, [string, string]> = {
-    wallet_topup: ["Wallet top-up", "شحن المحفظة"], set_credit_limit: ["Credit limit set", "تحديد حد الائتمان"],
-    credit_settlement: ["Credit settlement", "تسوية الائتمان"], credit_freeze: ["Credit frozen", "تجميد الائتمان"], credit_unfreeze: ["Credit unfrozen", "إلغاء تجميد الائتمان"],
-  };
-  const pair = known[type];
-  return pair ? t(...pair) : type.replace(/_/g, " ");
-}
+/*
+ * Entry types the backend writes (rt_b2b_finance_entries): staff operations (wallet_topup, set_credit_limit,
+ * credit_settlement, credit_freeze, credit_unfreeze) and booking wallet movements (wallet_booking_capture,
+ * wallet_booking_refund). Amounts are positive; the type alone gives the wallet direction. Anything else is
+ * shown neutrally with the amount exactly as sent.
+ */
+type Direction = "in" | "out" | "neutral";
+const ENTRY_TYPES: Record<string, { label: [string, string]; icon: IconName; direction: Direction }> = {
+  wallet_booking_capture: { label: ["Booking Payment", "دفع حجز"], icon: "calendar", direction: "out" },
+  wallet_booking_refund: { label: ["Booking Refund", "استرداد حجز"], icon: "back", direction: "in" },
+  wallet_topup: { label: ["Wallet Top-up", "شحن المحفظة"], icon: "plus", direction: "in" },
+  credit_settlement: { label: ["Credit Settlement", "تسوية الائتمان"], icon: "check", direction: "neutral" },
+  set_credit_limit: { label: ["Credit Limit Updated", "تحديث حد الائتمان"], icon: "tag", direction: "neutral" },
+  credit_freeze: { label: ["Credit Paused", "إيقاف الائتمان مؤقتًا"], icon: "lock", direction: "neutral" },
+  credit_unfreeze: { label: ["Credit Resumed", "استئناف الائتمان"], icon: "lock", direction: "neutral" },
+};
+/** A staff-entered payment reference is shown; system keys (booking:…, UUIDs) are not. */
+const publicReference = (entry: FinanceEntry) => (entry.type === "wallet_topup" || entry.type === "credit_settlement") && entry.reference
+  && !/^booking:/i.test(entry.reference) && !/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(entry.reference) ? entry.reference : null;
 
 function useFinance() {
   const resource = useB2BResource<Finance, FinanceFailure>("finance", (token, signal) => fetchFinance({ token, signal }), classifyFinanceError);
@@ -52,7 +65,7 @@ function FinanceState({ state, retry }: ReturnType<typeof useFinance>) {
 }
 
 function EntriesList({ entries, currency, walletLink = false }: { entries: FinanceEntry[]; currency: string; walletLink?: boolean }) {
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   if (!entries.length) {
     return walletLink ? (
       <div data-finance-state="no-entries">
@@ -63,17 +76,35 @@ function EntriesList({ entries, currency, walletLink = false }: { entries: Finan
     ) : <p className={styles.muted} data-finance-state="no-entries">{t("No wallet or credit activity yet.", "لا يوجد نشاط في المحفظة أو الائتمان بعد.")}</p>;
   }
   return (
-    <ul className={styles.list} aria-label={t("Wallet and credit activity", "نشاط المحفظة والائتمان")} data-finance-entries>
-      {entries.map((entry) => (
-        <li key={entry.id} className={styles.row}>
-          <span>
-            <b>{entryLabel(entry.type, t)}{entry.amount_cents !== null && <> · <bdi dir="ltr">{formatCents(entry.amount_cents, currency, locale)}</bdi></>}</b>
-            <small>{[entry.created_at && /^\d{4}-\d{2}-\d{2}/.test(entry.created_at) ? formatCalendarDate(entry.created_at.slice(0, 10), locale === "ar" ? "ar" : "en") : null, entry.reference, entry.reason].filter(Boolean).join(" · ")}</small>
-          </span>
-          <small><bdi dir="ltr">{t("Wallet after", "المحفظة بعد")}: {formatCents(entry.wallet_after_cents, currency, locale)}</bdi></small>
-        </li>
-      ))}
+    <ul className={finance.list} aria-label={t("Wallet and credit activity", "نشاط المحفظة والائتمان")} data-finance-entries>
+      {entries.map((entry) => <EntryCard key={entry.id} entry={entry} currency={currency} />)}
     </ul>
+  );
+}
+
+/** One activity: icon, customer-facing type and date; amount (signed only for a known direction) and the balance after. */
+function EntryCard({ entry, currency }: { entry: FinanceEntry; currency: string }) {
+  const { t, locale } = useLocale();
+  const known = ENTRY_TYPES[entry.type];
+  const direction: Direction = known?.direction ?? "neutral";
+  const date = entry.created_at && /^\d{4}-\d{2}-\d{2}/.test(entry.created_at) ? formatCalendarDate(entry.created_at.slice(0, 10), locale === "ar" ? "ar" : "en") : null;
+  const reference = publicReference(entry);
+  const amount = entry.amount_cents === null ? null
+    : direction === "neutral" ? formatCents(entry.amount_cents, currency, locale)
+    : `${direction === "in" ? "+" : "\u2212"}${formatCents(Math.abs(entry.amount_cents), currency, locale)}`;
+  const amountLabel = direction === "in" ? t("Money in", "مبلغ وارد") : direction === "out" ? t("Money out", "مبلغ صادر") : t("Amount", "المبلغ");
+  return (
+    <li className={finance.entry} data-direction={direction} data-entry-type={entry.type}>
+      <span className={finance.icon} aria-hidden="true"><Icon name={known?.icon ?? "tag"} /></span>
+      <span className={finance.what}>
+        <b>{known ? t(...known.label) : t("Account activity", "نشاط الحساب")}</b>
+        <small>{[date, reference ? `${t("Ref.", "المرجع")} ${reference}` : null].filter(Boolean).map((part, index) => <span key={index}>{index > 0 && " · "}<bdi dir={index > 0 ? "ltr" : undefined}>{part}</bdi></span>)}</small>
+      </span>
+      <span className={finance.money}>
+        {amount !== null && <strong data-entry-amount aria-label={`${amountLabel}: ${amount}`}><bdi dir="ltr">{amount}</bdi></strong>}
+        {entry.wallet_after_cents !== null && <small data-entry-balance>{t("Balance", "الرصيد")} <bdi dir="ltr">{formatCents(entry.wallet_after_cents, currency, locale)}</bdi></small>}
+      </span>
+    </li>
   );
 }
 

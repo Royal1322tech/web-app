@@ -477,6 +477,7 @@
   .workspace-nav,
   .workspace-eyebrow,
   .workspace > h1,
+  .workspace-back,
   .demo-state-controls,
   .no-print,
   body:has(.voucher) main > nav,
@@ -1009,3 +1010,21 @@
 .transaction-table--parties { min-width: 900px; }
 .transaction-table--parties :is(td:nth-child(1), td:nth-child(4), td:nth-child(6), td:nth-child(7)) { white-space: nowrap; }
 .transaction-table--parties .status-badge { white-space: nowrap; }
+
+/* Phones: one compact header row (back arrow + title) instead of breadcrumb, eyebrow and workspace tabs. */
+.workspace-back { display: none; }
+@media (max-width: 767px) {
+  .workspace-nav { display: none !important; }
+  main:has([data-workspace-mobile]) > [data-breadcrumb] { display: none; }
+  .workspace[data-workspace-mobile] { position: relative; padding-block-start: 2px; }
+  .workspace[data-workspace-mobile] > .workspace-eyebrow { display: none; }
+  .workspace[data-workspace-mobile] > h1 { display: flex; align-items: center; min-height: 44px; margin-block: 0 var(--space-3); font-size: clamp(20px, 6vw, 24px); line-height: 1.2; overflow-wrap: anywhere; }
+  .workspace[data-workspace-mobile] > .workspace-back ~ h1 { padding-inline-start: 52px; }
+  .workspace-back { position: absolute; inset-block-start: 2px; inset-inline-start: 0; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--navy); box-shadow: 0 1px 2px #0b25450d; }
+  .workspace-back svg { width: 20px; height: 20px; }
+  [dir="rtl"] .workspace-back svg { rotate: 180deg; }
+  .workspace-back:active { background: #e9eef6; }
+  .workspace-back:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent); outline-offset: 2px; }
+  /* The header arrow already goes back: page-level "Back to …" links aren't repeated. */
+  .workspace[data-workspace-mobile] .workspace-page-back { display: none; }
+}

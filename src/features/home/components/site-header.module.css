@@ -115,3 +115,11 @@
     .icons > a, .icons .profileTrigger { flex-direction: column; gap: 2px; min-height: 52px; padding: 4px; font-size: 12px; }
   }
 }
+
+/* Phones with the bottom navigation: no menu button or menu panel, just the logo, centred in a slim bar. */
+@media (max-width: 767px) {
+  .withBottomNav { grid-template-columns: minmax(0, 1fr); justify-items: center; min-height: 56px; padding-block: 6px; }
+  .withBottomNav .toggle, .withBottomNav .menuPanel { display: none !important; }
+  .withBottomNav .brand { justify-self: center; }
+  .withBottomNav.standalone { margin-block: 10px 12px; }
+}

@@ -6,9 +6,48 @@
 .card { margin: 0; }
 .main { display: grid; gap: var(--space-4); min-width: 0; }
 .list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-.cardNote { margin: 0; font-size: var(--font-size-sm); }
-.cardNote[data-resumable="true"], .cardNote:not([data-resumable="false"]) { justify-self: start; padding: 2px 10px; border-radius: 999px; background: #fff4e5; color: #8a5300; font-weight: 700; }
+.cardNote { grid-column: 1 / -1; margin: 0; font-size: var(--font-size-sm); }
+/* A draft: the status badge says "Draft"; this line says it isn't confirmed (one indicator, no second pill). */
+.cardNote:not([data-resumable="false"]) { display: inline-flex; align-items: center; gap: 6px; color: #8a5300; font-weight: 700; }
+.cardNote svg { flex: none; width: 16px; height: 16px; }
 .cardNote[data-resumable="false"] { color: var(--muted); }
+.searchHotels { gap: 8px; min-height: 44px; }
+.searchHotels svg { width: 18px; height: 18px; }
+
+/* My Bookings on phones and tablets: compact cards, a segmented list switcher, no empty photo frame. */
+@media (max-width: 1023px) {
+  .card :global(.status-badge) { white-space: nowrap; }
+}
+@media (max-width: 599px) {
+  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; overflow: visible; border-radius: 14px; background: var(--subtle, #eef3f7); }
+  .tabs a { justify-content: center; min-width: 0; min-height: 44px; padding: 4px 6px; border: 0; border-radius: 10px; background: transparent; font-size: 13px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+  .tabs a[aria-current="page"] { background: var(--surface, #fff); box-shadow: var(--elevation-1); }
+  .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); }
+  .toolbar > label { max-width: none; }
+  .searchHotels { padding-inline: 14px; font-size: 14px; }
+}
+@media (max-width: 419px) {
+  .toolbar { grid-template-columns: minmax(0, 1fr); }
+  .searchHotels { justify-content: center; }
+}
+@media (max-width: 599px) {
+  .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; }
+  .card > div:first-child { display: none; }
+  /* The shared record card flattens its body on phones; here the body stays one simple column. */
+  .card > div:nth-child(2) { display: grid; gap: 10px; min-width: 0; }
+  .card > div:nth-child(2) > * { grid-column: auto; min-width: 0; }
+  .card h2 { font-size: 17px; overflow-wrap: anywhere; line-height: 1.25; }
+  .card dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; padding: 10px 12px; }
+  .card dl > div:first-child { grid-column: 1 / -1; }
+  .card dl > div:last-child { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--border); }
+  .card dd { font-size: 14px; overflow-wrap: anywhere; }
+  .card dl > div:last-child dd { margin: 0; font-size: 16px !important; text-align: end; }
+}
+@media (min-width: 600px) and (max-width: 1023px) {
+  .card { grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-4); }
+  .card dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card h2 { overflow-wrap: anywhere; }
+}
 
 .modifyUnavailable { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--subtle, #eef3f7); color: #34485f; font-size: var(--font-size-sm); }
 
@@ -34,7 +73,6 @@
 .table th { padding: 8px 10px; background: #eef3f8; color: var(--navy); text-align: start; }
 .table td { padding: 8px 10px; border-block-end: 1px solid #e6edf2; overflow-wrap: anywhere; }
 .tableWrap { overflow-x: auto; }
-.footer { margin: 0; padding-block-start: 10px; border-block-start: 1px solid var(--border); color: var(--muted); font-size: 12px; }
 
 @media (max-width: 599px) {
   .docMeta { text-align: start; }
@@ -55,3 +93,5 @@
   .docToolbar, .docHint { display: none; }
   .document { border: 0; padding: 0; }
 }
+/* Manage booking is the card's only action, full width on every device. */
+.cardActions > :global(.button) { flex: 1 1 100%; justify-content: center; }
