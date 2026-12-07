@@ -7,7 +7,16 @@
 .heart:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .heart[aria-busy="true"] { opacity: .7; cursor: progress; }
 .heart:disabled { cursor: wait; opacity: .6; }
-.heartInline { position: relative; inset: auto; width: 44px; height: 44px; box-shadow: none; }
+/* Beside a room name: just the icon (20px), inside an invisible 44×44 touch target. */
+.heartInline { position: relative; inset: auto; flex: none; width: 44px; height: 44px; margin-block: -10px; margin-inline: -8px -12px; border: 0; background: transparent; box-shadow: none; color: var(--muted); transition: color .15s ease, transform .1s ease; }
+.heartInline::before { inset: 8px; background: transparent; transition: background-color .15s ease; }
+.heartInline svg { position: relative; width: 20px; height: 20px; }
+.heartInline:hover { color: var(--error); }
+.heartInline:hover::before { background: color-mix(in srgb, var(--navy) 7%, transparent); }
+.heartInline:active:not(:disabled) { transform: scale(.9); }
+.heartInline:focus-visible { outline-offset: -4px; border-radius: 50%; }
+.heartInline[aria-pressed="true"] { color: var(--error); }
+@media (prefers-reduced-motion: reduce) { .heartInline, .heartInline::before { transition: none; } .heartInline:active:not(:disabled) { transform: none; } }
 .toast { position: fixed; z-index: 60; inset-inline: 16px; inset-block-end: calc(16px + var(--bottom-nav-space, 0px)); width: fit-content; max-width: min(420px, calc(100vw - 32px)); margin-inline: auto; padding: 10px 16px; border-radius: var(--rounded-md); background: var(--navy); color: #fff; font-size: var(--font-size-sm); font-weight: var(--weight-semibold); box-shadow: var(--elevation-2); opacity: 0; transform: translateY(8px); transition: opacity .18s ease, transform .18s ease; pointer-events: none; }
 .toast[data-visible] { opacity: 1; transform: none; }
 .toast[data-tone="error"] { background: var(--error); }

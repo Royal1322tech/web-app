@@ -456,3 +456,81 @@ test.describe("booking confirmation (mocked API)", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 });
+
+test.describe("special requests on the draft (mocked API, docs/b2b-special-requests.md)", () => {
+  const field = (page: Page) => page.getByLabel("Special requests (optional)");
+
+  test("optional textarea: 256-character limit with a counter, the disclaimer, and no old notice", async ({ page }) => {
+    await mockFlow(page, () => created);
+    await toReview(page);
+    await expect(page.locator('[data-special-requests="unavailable"]')).toHaveCount(0);
+    await expect(field(page)).toHaveAttribute("maxlength", "256");
+    await expect(page.locator("[data-requests-count]")).toContainText("0/256");
+    await expect(page.locator("[data-special-requests] [data-special-requests-disclaimer]")).toHaveText("Special requests are subject to availability and hotel confirmation.");
+    await field(page).fill("x".repeat(300));
+    await expect(field(page)).toHaveValue("x".repeat(256));
+    await expect(page.locator("[data-requests-count]")).toContainText("256/256");
+  });
+
+  test("kept across steps and after a local validation error; sent trimmed as special_requests with line breaks", async ({ page }) => {
+    const calls = await mockFlow(page, () => created);
+    await toReview(page);
+    const text = "  Quiet room\nlate arrival around 22:00.  ";
+    await field(page).fill(text);
+    // A missing name stops the step; the request text stays.
+    await continueFromGuests(page);
+    await expect(page.locator("[data-guest] [aria-invalid=true]").first()).toBeVisible();
+    await expect(field(page)).toHaveValue(text);
+    await fillNames(page, FOUR);
+    await toPayment(page);
+    await expect(page.locator("[data-review-requests]")).toContainText("Quiet room");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("button", { name: "Back to guest details" }).click();
+    await expect(field(page)).toHaveValue(text);
+    await toPayment(page);
+    await page.getByRole("button", { name: "Create booking draft" }).click();
+    await expect(page.getByRole("heading", { name: "Booking Draft Created" })).toBeVisible();
+    expect(calls.draft[0].postDataJSON().special_requests).toBe("Quiet room\nlate arrival around 22:00.");
+  });
+
+  test("blank or whitespace-only text is left out of the request", async ({ page }) => {
+    const calls = await mockFlow(page, () => created);
+    await toReview(page);
+    await fillNames(page, FOUR);
+    await field(page).fill("   \n  ");
+    await toPayment(page);
+    await page.getByRole("button", { name: "Create booking draft" }).click();
+    await expect(page.getByRole("heading", { name: "Booking Draft Created" })).toBeVisible();
+    expect(calls.draft[0].postDataJSON()).not.toHaveProperty("special_requests");
+  });
+
+  test("422 errors.special_requests is shown beside the field, which keeps its text", async ({ page }) => {
+    const message = "The special requests field must not be greater than 256 characters.";
+    await mockFlow(page, () => ({ status: 422, json: { message, errors: { special_requests: [message] } } }));
+    await toReview(page);
+    await fillNames(page, FOUR);
+    await field(page).fill("Sea view please");
+    await toPayment(page);
+    await page.getByRole("button", { name: "Create booking draft" }).click();
+    const error = page.locator("[data-special-requests] [data-requests-error]");
+    await expect(error).toHaveText(message);
+    await expect(field(page)).toHaveAttribute("aria-invalid", "true");
+    await expect(field(page)).toHaveValue("Sea view please");
+    await expect(page.locator("[data-guest] .field-error")).toHaveCount(0);
+  });
+
+  test("Arabic at 375px: RTL labels, Arabic disclaimer and no sideways scroll", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockFlow(page, () => created, { locale: "ar" });
+    await page.goto(roomsUrl());
+    await page.getByRole("button", { name: "اختيار الغرفة" }).click();
+    await page.getByRole("button", { name: "المتابعة إلى بيانات الضيوف" }).click();
+    const box = page.getByLabel("طلبات خاصة (اختياري)");
+    await expect(box).toBeVisible();
+    await box.fill("غرفة هادئة من فضلك");
+    await expect(page.locator("[data-requests-count]")).toContainText("18/256");
+    await expect(page.locator("[data-special-requests] [data-special-requests-disclaimer]")).toHaveText("الطلبات الخاصة حسب التوافر وتخضع لتأكيد الفندق.");
+    expect(await page.evaluate(() => document.documentElement.dir)).toBe("rtl");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+});

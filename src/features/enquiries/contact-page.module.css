@@ -62,3 +62,18 @@
   .phoneEntry input,.phoneEntry select { padding-inline:9px; font-size:14px; }
   .sendActions { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Contact Us API submission: failure and receipt (existing tokens only). */
+.failure { display:grid; gap:10px; margin-block-start:14px; padding:12px 14px; border:1px solid #f0c2b8; border-radius:12px; background:#fff6f4; color:#7a2617; font-size:var(--font-size-sm); line-height:1.55; overflow-wrap:anywhere; }
+.failure p { margin:0; }
+.failure .button { justify-self:start; min-height:44px; }
+.failureAlt { color:#4f5d6b; }
+.failureAlt a { color:inherit; font-weight:700; text-decoration:underline; }
+.receipt { display:grid; justify-items:start; gap:10px; padding:clamp(18px,3vw,28px); border:1px solid var(--border); border-radius:16px; background:var(--surface); overflow-wrap:anywhere; }
+.receipt h2 { margin:0; color:var(--navy); font-size:clamp(18px,2.4vw,22px); line-height:1.35; outline:none; }
+.receipt p { margin:0; }
+.receiptIcon { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:#e8f5ec; color:#1d6b3a; }
+.receiptIcon svg { width:22px; height:22px; }
+.receiptNote { color:var(--muted); font-size:var(--font-size-sm); }
+.receipt .sendActions { grid-template-columns:auto; }
+.receipt .sendActions .button { min-height:48px; }

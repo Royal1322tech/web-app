@@ -24,9 +24,8 @@ import { useDemo } from "@/features/demo/demo-provider";
 import { GroupQuotationWizard } from "@/features/group-requests/group-quotation-wizard";
 import { GroupRequestFailed, GroupRequestSaved, GroupRequestSaving } from "@/features/group-requests/group-request-status";
 import type { NewGroupRequest } from "@/features/group-requests/group-request-types";
+import { ContactSubmitStatus, contactEmail, useContactSubmission, whatsappUrl } from "./contact-submission";
 
-const whatsappUrl = "https://wa.me/201070724143";
-const contactEmail = "royal.travel@royalvacation.online";
 
 /* The complaint form (./complaint-page) is kept for the planned Ticket page and is
  * intentionally not routed until its eligibility rules and route are approved. */
@@ -51,11 +50,13 @@ function GeneralEnquiryPage({ group, publicVisitor, saveGroupRequest }: { group:
   // Developer state preview only: the failed panel has no way to occur for a signed-in demo session.
   const [saveState, setSaveState] = useState<"form" | "saving" | "saved" | "failed">(() => statePreviewEnabled && params.get("preview") === "failed" ? "failed" : "form");
   const [savedReference, setSavedReference] = useState("");
+  // API builds send Contact Us to POST /contact-enquiries; demo builds (sample data only) keep the local preview.
+  const live = apiAuthEnabled && !group;
   const saveTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(saveTimer.current), []);
   const schema = z.object({
-    name: z.string().trim().min(2, t("Enter your name.", "أدخل اسمك.")).max(100),
-    email: z.email(t("Enter a valid email.", "أدخل بريدًا إلكترونيًا صحيحًا.")),
+    name: z.string().trim().min(2, t("Enter your name.", "أدخل اسمك.")).max(100, t("Use 100 characters or fewer.", "اكتب ١٠٠ حرف أو أقل.")),
+    email: z.email(t("Enter a valid email.", "أدخل بريدًا إلكترونيًا صحيحًا.")).max(254, t("Use 254 characters or fewer.", "اكتب ٢٥٤ حرفًا أو أقل.")),
     phone: z.string(),
     phoneCountry: z.string(),
     agency: z.string().trim().min(group ? 2 : 0, t("Enter your agency name.", "أدخل اسم الوكالة.")).max(160, t("Use 160 characters or fewer.", "اكتب ١٦٠ حرفًا أو أقل.")),
@@ -70,7 +71,7 @@ function GeneralEnquiryPage({ group, publicVisitor, saveGroupRequest }: { group:
   }).superRefine((data, context) => {
     if (!group && !validPhoneCountry(data.phoneCountry)) {
       context.addIssue({ code: "custom", path: ["phoneCountry"], message: t("Choose a country calling code.", "اختر رمز اتصال الدولة.") });
-    } else if (!group && validPhoneCountry(data.phoneCountry) && !contactPhone({ phone: data.phone, phoneCountry: data.phoneCountry, callingCode: `+${getCountryCallingCode(data.phoneCountry)}` })) {
+    } else if (!group && !(live && !data.phone.trim()) && validPhoneCountry(data.phoneCountry) && !contactPhone({ phone: data.phone, phoneCountry: data.phoneCountry, callingCode: `+${getCountryCallingCode(data.phoneCountry)}` })) {
       context.addIssue({ code: "custom", path: ["phone"], message: t("Enter a valid phone number for the selected country.", "أدخل رقم هاتف صحيحًا للدولة المحددة.") });
     }
     if (!group) return;
@@ -96,6 +97,7 @@ function GeneralEnquiryPage({ group, publicVisitor, saveGroupRequest }: { group:
     defaultValues: { name:"", email:"", phone:"", phoneCountry:"EG", agency:"", subject:group ? t("Group quotation request", "طلب عرض سعر للمجموعات") : subjects[params.get("subject") ?? ""] ?? "", message:"", destination:"", start:"", end:"", passengers:"", rooms:"", service:"both" },
   });
   const { register, handleSubmit, getValues, setValue, control, formState: { errors, isSubmitting } } = form;
+  const submission = useContactSubmission(form);
   const phoneCountry = useWatch({ control, name: "phoneCountry" }) ?? "";
   // Calling codes: the region's usual countries first, then every other country by name; type to search.
   const phoneCountryOptions = useMemo(() => {
@@ -171,16 +173,17 @@ function GeneralEnquiryPage({ group, publicVisitor, saveGroupRequest }: { group:
           </div>}
         </aside>
 
-        <form noValidate className={styles.form} onChange={() => setPreview(false)} onSubmit={handleSubmit(async () => { await Promise.resolve(); setPreview(true); }, () => setPreview(false))}>
-          <h2 className={contact.formTitle}>{t("Prepare your enquiry", "جهّز استفسارك")}</h2>
-          <p className={styles.notice}>{t("Online sending isn't available yet. Review your details here, then send them to us on WhatsApp or by email.", "الإرسال عبر الإنترنت غير متاح حاليًا. راجع بياناتك هنا ثم أرسلها إلينا عبر واتساب أو البريد الإلكتروني.")}</p>
+        {live && submission.receipt ? <ContactSubmitStatus submission={submission} /> : (
+        <form noValidate className={styles.form} aria-busy={submission.busy || undefined} data-contact-form={live ? "api" : "preview"} onChange={() => setPreview(false)} onSubmit={handleSubmit(async (values) => { if (live) await submission.submit(values); else { await Promise.resolve(); setPreview(true); } }, () => setPreview(false))}>
+          <h2 className={contact.formTitle}>{live ? t("Send your enquiry", "أرسل استفسارك") : t("Prepare your enquiry", "جهّز استفسارك")}</h2>
+          {!live && <p className={styles.notice}>{t("Online sending isn't available yet. Review your details here, then send them to us on WhatsApp or by email.", "الإرسال عبر الإنترنت غير متاح حاليًا. راجع بياناتك هنا ثم أرسلها إلينا عبر واتساب أو البريد الإلكتروني.")}</p>}
           <div className={styles.fields}>{fields.map(field => <FormField key={field.key} id={"enquiry-" + field.key} label={field.label} required={field.required} error={errors[field.key]?.message}>
             <div className={contact.inputWrap}>
             <Icon name={field.key === "email" ? "mail" : field.key === "name" ? "user" : field.key === "agency" ? "building" : "document"} />
-            <input placeholder={field.key === "name" ? t("Enter your full name", "أدخل اسمك الكامل") : field.key === "email" ? t("Enter your email address", "أدخل بريدك الإلكتروني") : field.key === "agency" ? t("Your agency or company", "اسم الوكالة أو الشركة") : t("What can we help with?", "كيف يمكننا مساعدتك؟")} id={"enquiry-" + field.key} className="input" type={field.type ?? "text"} autoComplete={field.autoComplete} required={field.required} dir={field.type === "email" ? "ltr" : undefined} aria-invalid={!!errors[field.key]} aria-describedby={errors[field.key] ? "enquiry-" + field.key + "-error" : undefined} {...register(field.key)} />
+            <input maxLength={field.key === "name" ? 100 : field.key === "email" ? 254 : 160} placeholder={field.key === "name" ? t("Enter your full name", "أدخل اسمك الكامل") : field.key === "email" ? t("Enter your email address", "أدخل بريدك الإلكتروني") : field.key === "agency" ? t("Your agency or company", "اسم الوكالة أو الشركة") : t("What can we help with?", "كيف يمكننا مساعدتك؟")} id={"enquiry-" + field.key} className="input" type={field.type ?? "text"} autoComplete={field.autoComplete} required={field.required} dir={field.type === "email" ? "ltr" : undefined} aria-invalid={!!errors[field.key]} aria-describedby={errors[field.key] ? "enquiry-" + field.key + "-error" : undefined} {...register(field.key)} />
             </div>
           </FormField>)}</div>
-          <FormField id="enquiry-phone" label={t("Phone Number", "رقم الهاتف")} required error={errors.phone?.message}>
+          <FormField id="enquiry-phone" label={live ? t("Phone Number (optional)", "رقم الهاتف (اختياري)") : t("Phone Number", "رقم الهاتف")} required={!live} error={errors.phone?.message}>
             <div className={contact.phoneEntry} dir="ltr">
               <input type="hidden" {...register("phoneCountry")} />
               <SearchableSelect
@@ -194,13 +197,16 @@ function GeneralEnquiryPage({ group, publicVisitor, saveGroupRequest }: { group:
                 invalid={!!errors.phoneCountry}
                 onChange={(next) => { if (next) setValue("phoneCountry", next, { shouldValidate: !!errors.phoneCountry, shouldDirty: true }); }}
               />
-              <input id="enquiry-phone" className="input" type="tel" autoComplete="tel-national" required placeholder={t("Phone number", "رقم الهاتف")} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? "enquiry-phone-error" : undefined} {...register("phone")} />
+              <input id="enquiry-phone" className="input" type="tel" autoComplete="tel-national" required={!live} maxLength={35} placeholder={t("Phone number", "رقم الهاتف")} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? "enquiry-phone-error" : undefined} {...register("phone")} />
             </div>
           </FormField>
           <FormField id="enquiry-message" label={t("Message", "الرسالة")} required error={errors.message?.message}>
             <textarea placeholder={t("Write your message here…", "اكتب رسالتك هنا…")} id="enquiry-message" className="input" rows={5} required maxLength={2000} aria-invalid={!!errors.message} aria-describedby={errors.message ? "enquiry-message-error" : undefined} {...register("message")} />
           </FormField>
-          <button className={`button button--primary ${contact.send}`} disabled={isSubmitting} type="submit">{isSubmitting ? t("Preparing…", "جارٍ التجهيز…") : t("Prepare enquiry", "تجهيز الاستفسار")}<Icon name="arrowRight" /></button>
+          {live && <ContactSubmitStatus submission={submission} />}
+          {live
+            ? <button className={`button button--primary ${contact.send}`} disabled={submission.busy || submission.wait > 0} type="submit">{submission.busy ? t("Sending…", "جارٍ الإرسال…") : t("Send enquiry", "إرسال الاستفسار")}<Icon name="arrowRight" /></button>
+            : <button className={`button button--primary ${contact.send}`} disabled={isSubmitting} type="submit">{isSubmitting ? t("Preparing…", "جارٍ التجهيز…") : t("Prepare enquiry", "تجهيز الاستفسار")}<Icon name="arrowRight" /></button>}
           {preview && <section className={styles.preview} role="status"><h2>{t("Request ready — not sent yet", "الطلب جاهز — لم يُرسل بعد")}</h2><p>{getValues("subject")}</p><p>{getValues("message")}</p><>
             <div className={contact.sendActions}>
               <a className="button button--outline" href={`${whatsappUrl}?text=${encodeURIComponent(enquiryText())}`} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" />{t("Send via WhatsApp", "إرسال عبر واتساب")}</a>
@@ -209,6 +215,7 @@ function GeneralEnquiryPage({ group, publicVisitor, saveGroupRequest }: { group:
             <p>{t("Each option opens your own app with this enquiry filled in. You must complete sending there. This website does not send or store your enquiry and cannot confirm delivery. No response time or price is promised.", "يفتح كل خيار تطبيقك الخاص وبه هذا الاستفسار جاهزًا، وعليك إكمال الإرسال من هناك. لا يرسل هذا الموقع استفسارك ولا يخزنه ولا يمكنه تأكيد وصوله. لا يوجد وعد بمدة رد أو سعر.")}</p>
           </></section>}
         </form>
+        )}
       </div>
       )}
       </div>

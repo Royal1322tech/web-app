@@ -29,6 +29,8 @@
 .areaInfo { grid-area: info; min-width: 0; }
 .areaGuests { grid-area: guests; }
 .areaTickets { grid-area: tickets; min-width: 0; }
+/* Guests, then the special request when the booking has one: one grid area, so no empty row. */
+.guestsStack { display: grid; gap: var(--space-4); min-width: 0; }
 .areaTimeline { grid-area: timeline; }
 
 .cover { overflow: hidden; aspect-ratio: 16 / 9; border-radius: 12px; }

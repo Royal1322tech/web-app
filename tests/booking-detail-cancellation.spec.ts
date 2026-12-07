@@ -341,3 +341,60 @@ test.describe("layout and Arabic RTL", () => {
     }
   });
 });
+
+test.describe("special requests on Booking Details (docs/b2b-special-requests.md)", () => {
+  const request = (overrides: Record<string, unknown> = {}) => ({ text: "Quiet room\nlate arrival around 22:00.", delivery_status: "supplier_accepted", supplier_accepted_at: "2026-12-07 14:01:00+00", hotel_confirmed: false, follow_up: null, disclaimer_en: "x", disclaimer_ar: "x", ...overrides });
+  const section = (page: Page) => page.locator("[data-special-requests-card]");
+
+  test("null, missing or malformed special_requests: no section", async ({ page }) => {
+    let value: unknown = null;
+    await mock(page, { booking: () => ({ ...bookingRecord(), ...(value === undefined ? {} : { special_requests: value }) }) });
+    for (const next of [null, undefined, { text: "  ", delivery_status: "saved" }, "text only", 42]) {
+      value = next;
+      await open(page);
+      await expect(page.locator("[data-cancel-section]")).toBeVisible();
+      await expect(section(page)).toHaveCount(0);
+    }
+  });
+
+  test("text with line breaks, every delivery label, follow-up status, disclaimer; never a hotel confirmation", async ({ page }) => {
+    const labels: Record<string, string> = { saved: "Saved with booking", submitted: "Sent to supplier", supplier_accepted: "Accepted by supplier", delivery_unknown: "Delivery not confirmed", unsupported: "Royal follow-up required" };
+    let value: Record<string, unknown> = request();
+    await mock(page, { booking: () => ({ ...bookingRecord(), special_requests: value }) });
+    for (const [status, label] of Object.entries(labels)) {
+      value = request({ delivery_status: status, follow_up: status === "delivery_unknown" ? { ticket_id: "44444444-4444-4444-8444-444444444444", status: "waiting_for_customer" } : null, internal_note: "OPS-ONLY secret", notification_state: "review" });
+      await open(page);
+      await expect(section(page).locator("[data-delivery-label]")).toHaveText(label);
+      await expect(section(page).locator("[data-special-requests-text]")).toHaveText("Quiet room\nlate arrival around 22:00.");
+      await expect(section(page).locator("[data-special-requests-disclaimer]")).toHaveText("Special requests are subject to availability and hotel confirmation.");
+      await expect(section(page)).not.toContainText(/OPS-ONLY|review|hotel confirmed|fulfilled|confirmed by the hotel/i);
+      if (status === "delivery_unknown") await expect(section(page).locator("[data-follow-up]")).toContainText("Waiting for your reply");
+      else await expect(section(page).locator("[data-follow-up]")).toHaveCount(0);
+      if (status === "supplier_accepted") await expect(section(page).locator("[data-not-hotel-confirmation]")).toHaveText("The supplier received your request. This isn't a confirmation from the hotel.");
+    }
+    // Plain text: markup in the request is shown, never rendered.
+    value = request({ text: "<b>bold</b> <img src=x onerror=alert(1)>" });
+    await open(page);
+    await expect(section(page).locator("[data-special-requests-text]")).toHaveText("<b>bold</b> <img src=x onerror=alert(1)>");
+    await expect(section(page).locator("img, b")).toHaveCount(0);
+  });
+
+  test("Arabic at 320px and 1280px: Arabic labels, RTL and no sideways scroll", async ({ page }) => {
+    await mock(page, { locale: "ar", booking: () => ({ ...bookingRecord(), special_requests: request({ delivery_status: "unsupported", follow_up: { ticket_id: "t-1", status: "in_progress" } }) }) });
+    for (const size of [{ width: 320, height: 640 }, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(size);
+      await open(page);
+      await expect(section(page).locator("[data-delivery-label]")).toHaveText("يحتاج متابعة رويال");
+      await expect(section(page).locator("[data-special-requests-disclaimer]")).toHaveText("الطلبات الخاصة حسب التوافر وتخضع لتأكيد الفندق.");
+      await expect(section(page).locator("[data-follow-up]")).toContainText("قيد المتابعة");
+      expect(await noOverflow(page)).toBe(true);
+    }
+  });
+
+  test("My Bookings makes no per-booking detail requests", async ({ page }) => {
+    const calls = await mock(page, {});
+    await page.goto(`${APP}/bookings`);
+    await page.waitForLoadState("networkidle");
+    expect(calls.booking).toBe(0);
+  });
+});

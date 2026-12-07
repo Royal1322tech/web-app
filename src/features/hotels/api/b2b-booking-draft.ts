@@ -18,6 +18,8 @@ import type { RoomsRequest } from "./b2b-hotel-rooms";
  *   customer_total (the agency's selling price), agency_purchase_price (the company wallet charge),
  *   next_step: "confirm", payment_collected: false, supplier_booking_created: false }.
  * - 410 when the prebook (10 minutes) expired; 404 when customer_id isn't the company's.
+ * - special_requests? (≤256 characters, optional): omitted, null or blank means no request. A 422 for
+ *   it comes back as errors.special_requests.
  */
 export type GuestType = "adult" | "child";
 export type Gender = "male" | "female" | "unknown";
@@ -45,6 +47,9 @@ export function guestSlots(guests: RoomsRequest["guests"]): GuestSlot[] {
 export const GUEST_NAME_MAX = 50;
 export const isGuestName = (value: string) => value.length >= 1 && value.length <= GUEST_NAME_MAX && /^[\p{L}][\p{L}\p{M} .,'-]*$/u.test(value);
 export const isContactPhone = (value: string) => value.length >= 5 && value.length <= 35 && /^\+?[0-9 ()-]+$/.test(value);
+export const SPECIAL_REQUESTS_MAX = 256;
+/** Counted per character as typed (an emoji counts once). */
+export const specialRequestsLength = (value: string) => [...value].length;
 export const isEmail = (value: string) => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 export const isReviewToken = (value: string) => /^[a-f0-9]{48}$/i.test(value);
 
@@ -82,13 +87,17 @@ export function createBookingDraft(
   guests: DraftGuest[],
   customer: DraftCustomer,
   contact: DraftContact,
+  specialRequests: string | null,
   idempotencyKey: string,
   options: { token: string; signal?: AbortSignal; locale?: "en" | "ar" },
 ): Promise<DraftCreated> {
   if (!isIdempotencyKey(idempotencyKey) || !isReviewToken(reviewToken)) return Promise.reject(new ApiError("validation"));
+  // Blank means no request: the field is left out rather than sent empty.
+  const requests = specialRequests?.trim() || null;
+  if (requests && specialRequestsLength(requests) > SPECIAL_REQUESTS_MAX) return Promise.reject(new ApiError("validation"));
   return apiRequest("api/v1/b2b/bookings/draft", {
     method: "POST",
-    body: { review_token: reviewToken, ...customer, ...contact, guests },
+    body: { review_token: reviewToken, ...customer, ...contact, guests, ...(requests ? { special_requests: requests } : {}) },
     headers: { "Idempotency-Key": idempotencyKey },
     timeoutMs: 60000,
     ...options,

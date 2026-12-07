@@ -269,4 +269,50 @@ test.describe("favourites with real sign-in (mocked API, port 4176)", () => {
     await expect(page.locator("[data-mobile-profile]").getByRole("link", { name: "Favourites" })).toHaveAttribute("href", "/favourites");
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
+
+  test("room heart: a 20px icon right beside the room name, 44px target, no overlap, long names wrap (EN/AR)", async ({ page }) => {
+    const long = "Executive Panoramic Suite With Separate Living Room And Sea View Balcony";
+    await signedIn(page);
+    await page.route(`https://api.royal.test/api/v1/b2b/hotels/${HID}/rooms`, (route) => route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: cors })
+      : route.fulfill({ headers: cors, json: { ...roomsReply, total: 2, rooms: [roomsReply.rooms[0], { ...roomsReply.rooms[0], rate_index: 1, room_name: long }] } }));
+    for (const locale of ["en", "ar"] as const) {
+      await page.evaluate((value) => localStorage.setItem("royal-vacation.locale", value), locale).catch(() => undefined);
+      await page.goto(`${APP}/hotels/rooms/${HID}?${stay}`);
+      await page.evaluate((value) => localStorage.setItem("royal-vacation.locale", value), locale);
+      await page.reload();
+      for (const width of [320, 375, 390, 430, 768, 820, 1024, 1280, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const index of [0, 1]) {
+          const rate = page.locator(`[data-rate-index="${index}"]`);
+          const heart = rate.locator("[data-favourite]");
+          const box = (await heart.boundingBox())!;
+          const icon = (await heart.locator("svg").boundingBox())!;
+          const title = (await rate.locator("h3").boundingBox())!;
+          expect(box.width, `target ${width}`).toBeGreaterThanOrEqual(44);
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(icon.width).toBeGreaterThanOrEqual(18);
+          expect(icon.width).toBeLessThanOrEqual(20);
+          // Beside the name (the gap between the name and the icon is small), on the name's own line block.
+          const gap = locale === "ar" ? title.x - (icon.x + icon.width) : icon.x - (title.x + title.width);
+          expect(gap, `gap ${locale} ${width}`).toBeLessThanOrEqual(12);
+          expect(gap).toBeGreaterThanOrEqual(0);
+          for (const other of await rate.locator("button:not([data-favourite]), a, [class*=price]").all()) {
+            if (!(await other.isVisible())) continue;
+            const b = (await other.boundingBox())!;
+            const overlap = icon.x < b.x + b.width && b.x < icon.x + icon.width && icon.y < b.y + b.height && b.y < icon.y + icon.height;
+            expect(overlap, `heart overlaps a control at ${width}`).toBe(false);
+          }
+        }
+        expect(await overflow(page), `overflow ${locale} ${width}`).toBeLessThanOrEqual(0);
+      }
+    }
+    const heart = page.locator('[data-rate-index="1"] [data-favourite]');
+    await expect(heart).toHaveAttribute("aria-pressed", "false");
+    await heart.focus();
+    await page.keyboard.press("Enter");
+    await expect(heart).toHaveAttribute("aria-pressed", "true");
+    expect(await heart.evaluate((node) => getComputedStyle(node).borderTopWidth)).toBe("0px");
+    await page.reload();
+    await expect(page.locator('[data-rate-index="1"] [data-favourite]')).toHaveAttribute("aria-pressed", "true");
+  });
 });

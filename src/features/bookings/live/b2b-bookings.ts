@@ -7,7 +7,10 @@ import { ApiError, apiRequest } from "@/lib/api/client";
  * - GET /api/v1/b2b/bookings/my-bookings?status=&page=&per_page=   the signed-in employee's bookings
  * - GET /api/v1/b2b/bookings/my-incomplete?status=&page=&per_page= (API release 2026-11-25), 30 a minute.
  *   Laravel paginators, 20 per page; items add confirmation_state, confirmed_at and can_resume_draft.
- * - GET /api/v1/b2b/bookings/{id} → { data: booking + guests } (another company's: 404).
+ * - GET /api/v1/b2b/bookings/{id} → { data: booking + guests + special_requests } (another company's: 404).
+ *   special_requests (docs/b2b-special-requests.md) is null or { text, delivery_status,
+ *   supplier_accepted_at, hotel_confirmed, follow_up: null | { ticket_id, status }, disclaimer_en,
+ *   disclaimer_ar }. The list endpoints keep their summary shape (no special requests there).
  * No cancel, payment, voucher or invoice endpoints exist.
  */
 export const bookingStatuses = ["draft", "pending", "pending_supplier", "confirmed", "failed", "cancelled", "completed"] as const;
@@ -50,6 +53,24 @@ const guestSchema = z.object({
 });
 export type LiveGuest = z.infer<typeof guestSchema>;
 
+export const specialRequestDeliveryStatuses = ["saved", "submitted", "supplier_accepted", "delivery_unknown", "unsupported"] as const;
+export type SpecialRequestDelivery = (typeof specialRequestDeliveryStatuses)[number];
+export const specialRequestFollowUpStatuses = ["open", "in_progress", "waiting_for_customer", "resolved", "closed"] as const;
+export type SpecialRequestFollowUp = (typeof specialRequestFollowUpStatuses)[number];
+/** Only the documented public fields are kept; anything else in the object is dropped. */
+const specialRequestsSchema = z.object({
+  text: z.string().refine((value) => value.trim().length > 0),
+  delivery_status: z.enum(specialRequestDeliveryStatuses).nullable().optional().catch(null).transform((value) => value ?? null),
+  supplier_accepted_at: text,
+  follow_up: z.object({ ticket_id: z.string().min(1), status: z.enum(specialRequestFollowUpStatuses) }).nullable().optional().catch(null).transform((value) => value ?? null),
+}).transform(({ text, delivery_status, supplier_accepted_at, follow_up }) => ({ text, deliveryStatus: delivery_status, supplierAcceptedAt: supplier_accepted_at, followUp: follow_up }));
+export type BookingSpecialRequests = z.infer<typeof specialRequestsSchema>;
+/** null when absent, null, or not the documented shape (no request is shown rather than a guess). */
+export function readSpecialRequests(value: unknown): BookingSpecialRequests | null {
+  const parsed = specialRequestsSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
 const pageSchema = z.object({ data: z.array(z.unknown()), current_page: z.number().int().positive(), last_page: z.number().int().positive(), total: z.number().int().nonnegative() });
 export interface BookingPage { items: LiveBooking[]; page: number; lastPage: number; total: number }
 
@@ -67,13 +88,13 @@ export function listBookings(scope: BookingScope, status: BookingStatus | "", pa
   });
 }
 
-export function getBooking(id: string, options: Options): Promise<LiveBooking & { guests: LiveGuest[] }> {
+export function getBooking(id: string, options: Options): Promise<LiveBooking & { guests: LiveGuest[]; specialRequests: BookingSpecialRequests | null }> {
   return apiRequest(`api/v1/b2b/bookings/${encodeURIComponent(id)}`, {
     ...options,
     parse: (value) => {
       const data = z.object({ data: z.record(z.string(), z.unknown()) }).parse(value).data;
       const guests = Array.isArray(data.guests) ? data.guests.flatMap((guest) => { const parsed = guestSchema.safeParse(guest); return parsed.success ? [parsed.data] : []; }) : [];
-      return { ...bookingSchema.parse(data), guests };
+      return { ...bookingSchema.parse(data), guests, specialRequests: readSpecialRequests(data.special_requests) };
     },
   });
 }

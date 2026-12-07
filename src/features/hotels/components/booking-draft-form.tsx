@@ -7,12 +7,15 @@ import { ApiError } from "@/lib/api/client";
 import { useLocale } from "@/features/localization/locale-provider";
 import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
 import { BookingConfirmPanel } from "@/features/bookings/live/booking-confirm-panel";
+import { DISCLAIMER as REQUESTS_DISCLAIMER } from "@/features/bookings/live/special-requests-card";
 import type { ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
 import { formatMoney } from "@/lib/money";
 import { formatCalendarDate } from "@/lib/format-date";
 import { paymentMethods } from "@/features/demo/payment-methods";
 import {
   GUEST_NAME_MAX,
+  SPECIAL_REQUESTS_MAX,
+  specialRequestsLength,
   classifyDraftError,
   createBookingDraft,
   guestSlots,
@@ -84,6 +87,9 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
   const [contact, setContact] = useState<{ email: string; phone: string } | null>(null);
   const contactValue = contact ?? { email: identity?.user.email ?? "", phone: (identity?.user as { phone?: string | null } | undefined)?.phone ?? "" };
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
+  // Optional; kept as typed (the form stays mounted across steps) and trimmed only when sent.
+  const [requests, setRequests] = useState("");
+  const [requestsError, setRequestsError] = useState<string | undefined>();
   const slots = guestSlots(occupancy);
   const adults = slots.filter((slot) => slot.type === "adult");
   const [names, setNames] = useState<Names>({});
@@ -198,6 +204,9 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
       phone: !phone ? t("Enter the agency contact phone.", "أدخل هاتف التواصل للوكالة.") : !isContactPhone(phone) ? t("Use 5–35 digits, spaces, + ( ) or -.", "استخدم من 5 إلى 35 رقمًا أو مسافة أو + ( ) -.") : undefined,
     };
     setContactErrors(foundContact);
+    const requestsText = requests.trim();
+    const foundRequests = specialRequestsLength(requestsText) > SPECIAL_REQUESTS_MAX ? t(`Use ${SPECIAL_REQUESTS_MAX} characters or fewer.`, `استخدم ${SPECIAL_REQUESTS_MAX} حرفًا أو أقل.`) : undefined;
+    setRequestsError(foundRequests);
     const foundCustomer = validateCustomerChoice(customer, t);
     setErrors(found);
     setCustomerErrors(foundCustomer);
@@ -214,10 +223,14 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
       focus(() => document.getElementById(`${formId}-${Object.keys(found)[0]}-${found[Object.keys(found)[0]].first ? "first" : "last"}`));
       return null;
     }
+    if (foundRequests) {
+      focus(() => document.getElementById(`${formId}-requests`));
+      return null;
+    }
     const draftCustomer: DraftCustomer = customer.mode === "existing"
       ? { customer_id: customer.customer!.id }
       : { customer: newCustomerBody(customer) };
-    return { guests, draftCustomer, draftContact: { contact_email: email, contact_phone: phone } };
+    return { guests, draftCustomer, draftContact: { contact_email: email, contact_phone: phone }, specialRequests: requestsText || null };
   }
 
   /** Step 2: "Continue" checks the details locally and moves on; nothing is sent. */
@@ -234,17 +247,17 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
     if (pending.current || wait > 0) return;
     const body = validate(backToGuests);
     if (!body) return;
-    const { guests, draftCustomer, draftContact } = body;
+    const { guests, draftCustomer, draftContact, specialRequests } = body;
     const token = b2bSession.token();
     if (!token) return;
     // Same submission (unchanged after a failure that's safe to retry): same key. Anything else: new key.
-    const payload = JSON.stringify([reviewToken, guests, draftCustomer, draftContact]);
+    const payload = JSON.stringify([reviewToken, guests, draftCustomer, draftContact, specialRequests]);
     const key = submitted.current?.payload === payload ? submitted.current.key : newIdempotencyKey();
     submitted.current = { payload, key };
     pending.current = true;
     setBusy(true);
     try {
-      setCreated(await createBookingDraft(reviewToken, guests, draftCustomer, draftContact, key, { token, locale: locale === "ar" ? "ar" : "en" }));
+      setCreated(await createBookingDraft(reviewToken, guests, draftCustomer, draftContact, specialRequests, key, { token, locale: locale === "ar" ? "ar" : "en" }));
       onCreated();
     } catch (error) {
       const kind = classifyDraftError(error);
@@ -270,6 +283,9 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
           phone: fields.contact_phone ? t("Check the contact phone.", "تحقق من هاتف التواصل.") : undefined,
         });
         setCustomerErrors(customerFields);
+        // The API's own message for this field when it sent one, otherwise a general one.
+        const requestsMessage = fields.special_requests?.find((message) => typeof message === "string" && message.trim());
+        setRequestsError(fields.special_requests ? requestsMessage ?? t(`Check the special requests (${SPECIAL_REQUESTS_MAX} characters or fewer).`, `تحقق من الطلبات الخاصة (${SPECIAL_REQUESTS_MAX} حرفًا أو أقل).`) : undefined);
         setErrors(mapped);
         setFailure({ kind, text: t("Check the details: contact email and phone, a first and last name for every guest as on the passport, and exactly one lead guest.", "تحقق من البيانات: بريد وهاتف التواصل، واسم أول واسم عائلة لكل ضيف كما في جواز السفر، وضيف رئيسي واحد فقط.") });
         // The fields to fix are in the guest details.
@@ -367,10 +383,27 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
           ))}
         </fieldset>
       ))}
-      {/* The draft API has no field for special requests, so nothing typed here could be sent: say so instead. */}
-      <div className={styles.requestsUnavailable} data-special-requests="unavailable">
-        <strong>{t("Special requests (optional)", "طلبات خاصة (اختياري)")}</strong>
-        <p>{t("Special requests can't be sent with online bookings yet. Once the booking is confirmed, open a support ticket from its details, or contact Royal Vacation.", "لا يمكن إرسال الطلبات الخاصة مع الحجز عبر الإنترنت بعد. بعد تأكيد الحجز، افتح تذكرة دعم من تفاصيله أو تواصل مع رويال فاكيشن.")}</p>
+      {/* Sent with the draft as special_requests (optional, up to 256 characters). */}
+      <div className={`${styles.guestField} ${styles.requestsField}`} data-special-requests>
+        <label htmlFor={`${formId}-requests`}>{t("Special requests (optional)", "طلبات خاصة (اختياري)")}</label>
+        <textarea
+          id={`${formId}-requests`}
+          className="input"
+          rows={3}
+          dir="auto"
+          maxLength={SPECIAL_REQUESTS_MAX}
+          disabled={busy}
+          value={requests}
+          placeholder={t("For example: late check-in, adjoining rooms, a quiet room", "مثال: وصول متأخر، غرف متجاورة، غرفة هادئة")}
+          aria-invalid={!!requestsError}
+          aria-describedby={`${formId}-requests-note ${formId}-requests-count${requestsError ? ` ${formId}-requests-error` : ""}`}
+          onChange={(event) => { setRequests(event.target.value); setRequestsError(undefined); }}
+        />
+        <div className={styles.requestsMeta}>
+          <span id={`${formId}-requests-note`} data-special-requests-disclaimer>{t(...REQUESTS_DISCLAIMER)}</span>
+          <span id={`${formId}-requests-count`} data-requests-count aria-live="polite" aria-atomic="true"><bdi dir="ltr">{specialRequestsLength(requests)}/{SPECIAL_REQUESTS_MAX}</bdi><span className="sr-only"> {t("characters", "حرفًا")}</span></span>
+        </div>
+        {requestsError && <span id={`${formId}-requests-error`} className="field-error" role="alert" data-requests-error>{requestsError}</span>}
       </div>
       <p className={styles.requiredNote}><span aria-hidden="true">*</span> {t("Required", "مطلوب")}</p>
       {/* One live message at a time: here on the guest details, otherwise on the payment step. */}
@@ -389,6 +422,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
           {stay && <div><dt>{t("Dates", "التواريخ")}</dt><dd><bdi dir="ltr">{formatCalendarDate(stay.checkin, locale)} – {formatCalendarDate(stay.checkout, locale)}</bdi></dd></div>}
           {stay?.cancellation && <div data-payment-policy><dt>{t("Cancellation terms", "شروط الإلغاء")}</dt><dd><bdi>{stay.cancellation}</bdi></dd></div>}
           <div><dt>{t("Lead guest", "الضيف الرئيسي")}</dt><dd>{leadName ? <bdi>{leadName}</bdi> : t("Not entered yet", "لم يُدخل بعد")}</dd></div>
+          {requests.trim() && <div data-review-requests><dt>{t("Special requests", "طلبات خاصة")}</dt><dd><bdi>{requests.trim()}</bdi></dd></div>}
           <div><dt>{t("Contact", "التواصل")}</dt><dd><bdi dir="ltr">{[contactValue.email, contactValue.phone].filter(Boolean).join(" · ") || t("Not entered yet", "لم يُدخل بعد")}</bdi></dd></div>
         </dl>
         <p className={styles.stepEyebrow}>{t("PAYMENT METHOD", "طريقة الدفع")}</p>

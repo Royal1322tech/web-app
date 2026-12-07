@@ -38,8 +38,9 @@
 .rate[data-selectable="true"]:hover { border-color: color-mix(in srgb, var(--rv-gold) 45%, var(--border)); box-shadow: var(--elevation-3); }
 .rate[data-selectable="false"] { background: #fbfcfe; }
 .rateInfo { display: grid; gap: var(--space-2); min-width: 0; }
-.rateTitle { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
-.rateTitle h3 { align-self: center; }
+/* The room name with its favourite heart right after it; long names wrap and the heart stays beside them. */
+.rateTitle { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.rateTitle h3 { flex: 0 1 auto; min-width: 0; }
 .rateInfo h3 { margin: 0; font-size: var(--font-size-base); font-weight: var(--weight-bold); overflow-wrap: anywhere; }
 .rateFacts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .rateFacts li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--rounded-pill); background: #f1f5fa; color: #34485f; font-size: var(--font-size-xs); font-weight: var(--weight-semibold); }
@@ -293,9 +294,9 @@
 
 .requiredMark, .requiredNote span { color: #a3341f; font-weight: var(--weight-bold); }
 .requiredNote { margin: 0; color: var(--muted); font-size: var(--font-size-xs); }
-.requestsUnavailable { display: grid; gap: 4px; padding: 12px 14px; border: 1px dashed #c9d6e3; border-radius: 10px; background: #f7f9fb; }
-.requestsUnavailable strong { color: var(--rv-navy); font-size: var(--font-size-sm); }
-.requestsUnavailable p { margin: 0; color: #4f5d6b; font-size: var(--font-size-sm); line-height: 1.5; }
+.requestsField textarea { min-height: 88px; resize: vertical; font: inherit; font-weight: var(--weight-regular, 400); line-height: 1.5; overflow-wrap: anywhere; }
+.requestsMeta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: #4f5d6b; font-size: var(--font-size-xs); font-weight: var(--weight-regular, 400); line-height: 1.5; }
+.requestsMeta [data-requests-count] { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 /* Customer prices in the booking steps: navy and semibold (the confirmation panel included). */
 .bookingFlow .price strong, .bookingFlow .compare dd:not(:has(s)) { color: var(--navy); font-size: var(--font-size-lg); font-weight: var(--weight-semibold); }
 .bookingFlow .price[data-emphasis] strong { font-size: 22px; }

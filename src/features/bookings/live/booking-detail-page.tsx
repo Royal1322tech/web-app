@@ -7,7 +7,8 @@ import { useLocale } from "@/features/localization/locale-provider";
 import { BookingTicketsSection } from "@/features/support/live-support-pages";
 import { bookingAcceptsTickets } from "@/features/support/b2b-support";
 import { useB2BResource } from "@/lib/api/use-b2b-resource";
-import { classifyBookingError, getBooking, type LiveBooking, type LiveGuest } from "./b2b-bookings";
+import { classifyBookingError, getBooking, type BookingSpecialRequests, type LiveBooking, type LiveGuest } from "./b2b-bookings";
+import { SpecialRequestsCard } from "./special-requests-card";
 import { BookingConfirmPanel } from "./booking-confirm-panel";
 import { CancelBookingSection, CancellationSupportLink } from "./cancel-booking-section";
 import { CancellationPill } from "./cancellation-result";
@@ -18,7 +19,7 @@ import { isRequestBlocking } from "./cancellation-state";
 import { useBookingCancellation } from "./use-booking-cancellation";
 import styles from "./booking-detail.module.css";
 
-type BookingDetail = LiveBooking & { guests: LiveGuest[] };
+type BookingDetail = LiveBooking & { guests: LiveGuest[]; specialRequests?: BookingSpecialRequests | null };
 
 /**
  * One company booking: the booking and its status first, then the cancellation card, the guests and
@@ -136,7 +137,8 @@ function BookingDetail({ booking, refetch }: { booking: BookingDetail; refetch: 
           </section>
         </aside>
 
-        <section className={`${styles.card} ${styles.areaGuests}`} aria-labelledby="booking-guests">
+        <div className={`${styles.areaGuests} ${styles.guestsStack}`}>
+        <section className={styles.card} aria-labelledby="booking-guests">
           <h3 id="booking-guests">{t("Guests", "الضيوف")}</h3>
           {booking.guests.length === 0 ? <p className={styles.muted}>{t("No guests recorded.", "لا يوجد ضيوف مسجلون.")}</p> : (
             <ul className={styles.guestList}>
@@ -149,6 +151,8 @@ function BookingDetail({ booking, refetch }: { booking: BookingDetail; refetch: 
             </ul>
           )}
         </section>
+        {booking.specialRequests && <SpecialRequestsCard request={booking.specialRequests} />}
+        </div>
 
         <div className={styles.areaTickets}><BookingTicketsSection booking={booking} /></div>
 

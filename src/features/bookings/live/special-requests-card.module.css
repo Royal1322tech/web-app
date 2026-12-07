@@ -1,0 +1,12 @@
+/* Booking Details: the special request card, in the page's card style. */
+.card { display: grid; gap: 12px; min-width: 0; padding: clamp(16px, 2.4vw, 24px); border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.card h3 { margin: 0; color: var(--navy); font-size: 18px; font-weight: 800; }
+.text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.facts { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0; }
+.facts div { display: grid; gap: 4px; min-width: 0; }
+.facts dt { color: var(--muted); font-size: 12px; font-weight: 600; }
+.facts dd { margin: 0; font-weight: 700; }
+.pill { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 10px; border-radius: 999px; background: var(--subtle, #eef3f7); color: var(--navy); font-size: var(--font-size-sm); }
+.pill[data-tone="attention"] { background: #fff4e5; color: #7a4100; }
+.muted { margin: 0; color: var(--muted); font-size: var(--font-size-sm); }
+.disclaimer { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--subtle, #eef3f7); color: #34485f; font-size: var(--font-size-sm); }
