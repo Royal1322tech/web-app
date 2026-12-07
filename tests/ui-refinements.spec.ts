@@ -107,9 +107,14 @@ for (const locale of ["en", "ar"] as const) {
   });
 }
 
-test("mobile account tabs show a scroll cue and meet the touch-target height", async ({ page }) => {
+test("tablet account tabs show a scroll cue and meet the touch-target height; phones use a back arrow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await visit(page, "/bookings/DEMO-1001");
+  await expect(page.locator(".workspace-nav")).toBeHidden();
+  const back = page.locator("[data-workspace-back]");
+  await expect(back).toHaveAttribute("href", "/bookings");
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.setViewportSize({ width: 768, height: 1024 });
   const nav = page.locator(".workspace-nav");
   await expect(nav.locator(".workspace-nav__track")).toHaveAttribute("data-overflow-end", "true");
   expect(await nav.evaluate((element) => getComputedStyle(element, "::after").content)).toBe('"›"');

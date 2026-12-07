@@ -1,6 +1,6 @@
 import { selectLanguage } from "./helpers/header";
 import { visit } from "./helpers/demo-login";
-import { openHeaderTools, closeHeaderMenu } from "./helpers/header";
+import { bottomNavHeader, openHeaderTools, closeHeaderMenu } from "./helpers/header";
 import { test, expect } from "@playwright/test";
 
 for (const width of [375, 1024, 1440, 1869, 1920]) {
@@ -17,8 +17,10 @@ for (const width of [375, 1024, 1440, 1869, 1920]) {
       const controls = header.locator(
         'button[aria-label="Language"], button[aria-label="اللغة"], a[href="/notifications"], a[href="/booking/summary"], button[aria-label="Account menu"], button[aria-label="قائمة الحساب"]',
       );
-      await expect(controls).toHaveCount(4);
-      for (const control of await controls.all()) {
+      const phone = await bottomNavHeader(page);
+      if (phone) for (const control of await controls.all()) await expect(control).toBeHidden();
+      else await expect(controls).toHaveCount(4);
+      for (const control of phone ? [] : await controls.all()) {
         await expect(control).toBeInViewport({ ratio: 1 });
         const box = await control.boundingBox();
         expect(box!.width).toBeGreaterThan(20);
@@ -42,10 +44,16 @@ for (const width of [375, 1024, 1440, 1869, 1920]) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width + 1);
-      const carLink = header.locator('nav a[href="/car-rental"]');
-      await expect(carLink).toBeVisible();
-      await expect(carLink).toHaveCSS("font-size", "15px");
-      await expect(carLink).toHaveCSS("font-weight", "700");
+      if (phone) {
+        const cars = page.locator('[data-mobile-bottom-nav] a[href="/car-rental"]');
+        await expect(cars).toBeVisible();
+        expect((await cars.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      } else {
+        const carLink = header.locator('nav a[href="/car-rental"]');
+        await expect(carLink).toBeVisible();
+        await expect(carLink).toHaveCSS("font-size", "15px");
+        await expect(carLink).toHaveCSS("font-weight", "700");
+      }
       await closeHeaderMenu(page);
       if (width === 1869 || width === 375)
         await page.screenshot({
@@ -53,9 +61,15 @@ for (const width of [375, 1024, 1440, 1869, 1920]) {
         });
     }
     for (const route of ["/notifications", "/booking/summary", "/profile"]) {
-      await openHeaderTools(page);
-      if (route === "/profile") await page.getByRole("button", { name: /Account menu|قائمة الحساب/ }).click();
-      await page.locator(`header a[href="${route}"]`).click();
+      if (await bottomNavHeader(page)) {
+        // Phones: Profile is in the bottom bar; notifications and the booking summary are in the Profile hub.
+        if (route === "/profile") await page.locator('[data-mobile-bottom-nav] a[href="/profile"]').click();
+        else { await page.goto("/profile"); await page.locator(`[data-mobile-profile] a[href="${route}"]`).click(); }
+      } else {
+        await openHeaderTools(page);
+        if (route === "/profile") await page.getByRole("button", { name: /Account menu|قائمة الحساب/ }).click();
+        await page.locator(`header a[href="${route}"]`).click();
+      }
       await expect(page).toHaveURL(new RegExp(`${route}$`));
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     }

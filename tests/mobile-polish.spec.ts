@@ -25,7 +25,10 @@ for (const width of [320, 375, 390, 430, 768, 1440])
         const search = (await page.locator("#hotel-search").boundingBox())!;
         expect(search.y).toBeLessThan(570);
       }
-      if (width < 1200) {
+      if (width < 768) {
+        await expect(page.locator('header button[aria-controls~="home-navigation"]')).toBeHidden();
+        await expect(page.locator('[data-mobile-bottom-nav] a[href="/car-rental"]')).toBeVisible();
+      } else if (width < 1200) {
         const toggle = page.locator(
           'header button[aria-controls~="home-navigation"]',
         );

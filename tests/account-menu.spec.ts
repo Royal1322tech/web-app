@@ -15,6 +15,24 @@ for (const width of [320, 375, 768, 1440]) {
       const name = locale === "en" ? "Account menu" : "قائمة الحساب";
       const trigger = page.getByRole("button", { name, exact: true });
       const panel = page.getByRole("region", { name, exact: true });
+      if (width < 768) {
+        // Signed-in phones: no header account menu. Profile in the bottom bar opens a hub with every destination and Log Out.
+        await expect(trigger).toBeHidden();
+        await page.locator('[data-mobile-bottom-nav] a[href="/profile"]').focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/\/profile$/);
+        const hub = page.locator("[data-mobile-profile]");
+        for (const href of LINKS.filter((link) => link !== "/profile")) await expect(hub.locator(`a[href="${href}"]`).first(), href).toBeVisible();
+        await expect(hub.getByRole("link", { name: locale === "en" ? "Personal Information" : "المعلومات الشخصية", exact: true })).toHaveAttribute("href", "/profile?view=details");
+        await expect(hub.locator('a[href="/agency"]')).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await hub.getByRole("button", { name: /^(Log Out|تسجيل الخروج)$/ }).click();
+        await expect(page).toHaveURL(/\/welcome$/);
+        await page.goBack();
+        await expect(page.locator("header")).toHaveCount(0);
+        await expect(page.locator(".welcome-content")).toBeVisible();
+        return;
+      }
       await expect(trigger).toHaveCount(1);
       await expect(page.locator("header").getByText(/Demo account|حساب تجريبي/)).toHaveCount(0);
       await expect(trigger).toHaveText("");

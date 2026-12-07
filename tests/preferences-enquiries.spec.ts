@@ -1,7 +1,7 @@
 import { selectLanguage } from "./helpers/header";
 import { visit } from "./helpers/demo-login";
 import { expect, test } from '@playwright/test';
-import { openHeaderTools } from './helpers/header';
+import { bottomNavHeader, openTravelPreferences } from './helpers/header';
 import { pickDate } from './helpers/date-picker';
 
 for (const width of [320,375,390,430,768,1024,1440]) {
@@ -9,7 +9,7 @@ for (const width of [320,375,390,430,768,1024,1440]) {
     await page.setViewportSize({width,height:900});
     await page.emulateMedia({reducedMotion:'reduce'});
     await visit(page, '/');
-    await openHeaderTools(page);
+    await openTravelPreferences(page);
     const trigger = page.getByRole('button',{name:'Nationality and currency',exact:true});
     await trigger.click();
     let panel = page.getByRole('region',{name:'Nationality and currency',exact:true});
@@ -26,7 +26,7 @@ for (const width of [320,375,390,430,768,1024,1440]) {
     await expect(trigger).toContainText('EGP');
     await expect(trigger).toContainText('Egypt');
     await page.reload();
-    await openHeaderTools(page);
+    await openTravelPreferences(page);
     await expect(trigger).toContainText('EGP');
     await selectLanguage(page, 'ar');
     await page.getByRole('button',{name:'الجنسية والعملة',exact:true}).click();
@@ -43,7 +43,8 @@ for (const width of [320,375,390,430,768,1024,1440]) {
       // Keep the popup open across breakpoints and direction changes.
       for (const direction of ['ltr', 'rtl']) {
         await page.evaluate(value => { document.documentElement.dir = value; }, direction);
-        for (const resizedWidth of [320, 375, 390, 430, 768, 1024, 1440]) {
+        // The header popup belongs to tablet and desktop headers; phones open it from the Profile hub (tested above).
+        for (const resizedWidth of [768, 820, 1024, 1280, 1440]) {
           await page.setViewportSize({ width: resizedWidth, height: 900 });
           await expect.poll(async () => {
             const bounds = await panel.boundingBox();
@@ -56,7 +57,8 @@ for (const width of [320,375,390,430,768,1024,1440]) {
 
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
     await page.keyboard.press('Escape');
-    await expect(page.locator('header a[href="/contact"]')).toBeVisible();
+    const phone = await bottomNavHeader(page);
+    await expect(page.locator(phone ? '[data-mobile-profile] a[href="/contact"]' : 'header a[href="/contact"]')).toBeVisible();
   });
 }
 

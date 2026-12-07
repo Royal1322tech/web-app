@@ -45,7 +45,7 @@ export function Workspace({
   children: ReactNode;
 }) {
   const { t } = useLocale();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   /*
    * Phones: a back arrow and the page title replace the breadcrumb, the eyebrow and the workspace tabs
    * (the bottom bar and the Profile page reach those destinations). The arrow goes to the page's logical
@@ -55,6 +55,8 @@ export function Workspace({
   const accountPage = !publicHeader && (accountNavigation || (trail?.length ?? 0) > 0 || /^\/(wallet|transactions)(\/|$)/.test(pathname));
   const parent = trail?.length ? trail[trail.length - 1]
     : /^\/bookings\/[^/]+/.test(pathname) ? { to: "/bookings", label: t("My Bookings", "حجوزاتي") }
+    // Personal Information (/profile?view=details) returns to the phone Profile hub.
+    : /^\/profile\/?$/.test(pathname) && new URLSearchParams(search).get("view") === "details" ? { to: "/profile", label: t("My Profile", "ملفي الشخصي") }
     : /^\/(bookings|profile)\/?$/.test(pathname) ? null
     : { to: "/profile", label: t("My Profile", "ملفي الشخصي") };
   const mobileBack = accountPage && !hideHeading;

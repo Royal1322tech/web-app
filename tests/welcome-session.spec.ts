@@ -73,15 +73,22 @@ for (const width of [375, 1440]) {
         "/profile",
         "/wallet",
       ]) {
-        await page.locator(`.workspace-nav a[href="${path}"]`).click();
+        if (width < 768) {
+          // Phones: the bottom bar opens Profile; the other pages are one tap away in the Profile hub.
+          await page.locator('[data-mobile-bottom-nav] a[href="/profile"]').click();
+          if (path !== "/profile") await page.locator(`[data-mobile-profile] a[href="${path}"]`).first().click();
+        } else await page.locator(`.workspace-nav a[href="${path}"]`).click();
         await expect(page).toHaveURL(new RegExp(`${path}$`));
         await expect(page.locator(".demo-session-gate")).toHaveCount(0);
         // On phones /profile opens the Profile hub (no workspace nav); continue from the details view.
         if (path === "/profile" && width < 768) await visit(page, "/profile?view=details");
       }
-      await openHeaderTools(page);
-      await account().click();
-      await page.locator('header a[href="/profile"]').click();
+      if (width < 768) await page.locator('[data-mobile-bottom-nav] a[href="/profile"]').click();
+      else {
+        await openHeaderTools(page);
+        await account().click();
+        await page.locator('header a[href="/profile"]').click();
+      }
       // On phones the Profile hub replaces the site header, so there is no account trigger to check.
       if (width >= 768) await expect(account()).toHaveAttribute("aria-expanded", "false");
       await expect(page).toHaveURL(/\/profile$/);

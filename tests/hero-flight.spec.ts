@@ -1,6 +1,6 @@
 import { selectLanguage } from "./helpers/header";
 import { visit } from "./helpers/demo-login";
-import { openHeaderTools, closeHeaderMenu } from "./helpers/header";
+import { bottomNavHeader, openHeaderTools, closeHeaderMenu } from "./helpers/header";
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
 import { readFile } from "node:fs/promises";
@@ -27,8 +27,11 @@ for (const width of [375, 768, 1440, 1920]) {
     const header = await page.locator("header").boundingBox();
     // Keyboard focus in the hero pauses the rotation and the zoom, so the background holds still.
     await expect(page.getByRole("button", { name: /image rotation/ })).toHaveCount(0);
+    const phone = await bottomNavHeader(page);
     await page.locator("section[aria-label='Royal Vacation agency platform'] header a").first().focus();
-    await page.keyboard.press("Tab"); // keyboard focus (focus-visible) inside the hero
+    // Keyboard focus (focus-visible) inside the hero: the next header control, or on a phone's logo-only header, back onto the logo.
+    if (phone) { await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab"); }
+    else await page.keyboard.press("Tab");
     await expect(background).toHaveCSS("animation-play-state", "paused");
     // A pause is applied on the next frame: wait until the browser reports it settled (not pending)
     // before measuring, so a slow machine doesn't record the last frame of motion.
@@ -45,9 +48,12 @@ for (const width of [375, 768, 1440, 1920]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(background).toHaveCSS("transform", "none");
     await expect(background).toHaveCSS("animation-name", "none");
-    await openHeaderTools(page);
-    await page.getByRole("button", { name: /Account menu|قائمة الحساب/ }).click();
-    await page.locator('header a[href="/profile"]').click();
+    if (phone) await page.locator('[data-mobile-bottom-nav] a[href="/profile"]').click();
+    else {
+      await openHeaderTools(page);
+      await page.getByRole("button", { name: /Account menu|قائمة الحساب/ }).click();
+      await page.locator('header a[href="/profile"]').click();
+    }
     await expect(page).toHaveURL(/\/profile$/);
   });
 }

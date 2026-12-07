@@ -2,7 +2,7 @@ import { pickDate } from "./helpers/date-picker";
 import { selectLanguage } from "./helpers/header";
 import { test, expect } from "@playwright/test";
 import { visit } from "./helpers/demo-login";
-import { openHeaderTools, closeHeaderMenu } from "./helpers/header";
+import { openHeaderTools, openTravelPreferences, closeHeaderMenu } from "./helpers/header";
 
 for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
   test(`Welcome flight, search nationality and footer fit ${width}px in both languages`, async ({ page }) => {
@@ -20,12 +20,12 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(page.locator(".welcome-flight .brand-plane")).toHaveCSS("animation-name", "none");
     await visit(page, "/");
-    await openHeaderTools(page);
+    await openTravelPreferences(page);
     await page.getByRole("button", { name: "Nationality and currency", exact: true }).click();
     await page.getByLabel("Select nationality", { exact: true }).selectOption("EG");
     await expect(page.getByLabel("Select nationality", { exact: true })).toHaveValue("EG");
     await page.keyboard.press("Escape");
-    await page.reload();
+    await page.goto("/");
     await expect(page.locator("#search-nationality")).toHaveValue("EG");
     const preferences = await page.evaluate(() => localStorage.getItem("royal-vacation.travel-preferences"));
     for (const locale of ["en", "ar"]) {

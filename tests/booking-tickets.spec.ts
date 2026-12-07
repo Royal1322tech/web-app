@@ -241,10 +241,29 @@ test("account workspace navigation appears only on appropriate pages", async ({ 
   await expect(page.getByRole("heading", { name: "Account overview" })).toBeVisible();
 });
 
-for (const [width, layout] of [[1440, "sidebar"], [1024, "row"], [375, "row"]] as const) {
+for (const [width, layout] of [[1440, "sidebar"], [1024, "row"], [375, "back"]] as const) {
   test(`account navigation is a compact ${layout} at ${width}px without page overflow`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await visit(page, "/profile?view=details");
+    if (layout === "back") {
+      // Phones: a 44px back arrow to My Profile replaces the account strip; the bottom bar holds the sections.
+      await expect(page.locator(".workspace-nav")).toBeHidden();
+      const back = page.locator("[data-workspace-back]");
+      await expect(back).toHaveAttribute("href", "/profile");
+      const box = (await back.boundingBox())!;
+      const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.y).toBeLessThan(title.y + title.height);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await back.focus();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab"); // keyboard focus shows the ring
+      await expect(back).toBeFocused();
+      await expect(back).toHaveCSS("outline-style", "solid");
+      await back.click();
+      await expect(page.locator("[data-mobile-profile]")).toBeVisible();
+      return;
+    }
     const nav = (await page.locator(".workspace-nav").boundingBox())!;
     const heading = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
     if (layout === "sidebar") {

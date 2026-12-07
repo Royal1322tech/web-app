@@ -225,12 +225,16 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) for (const locale of 
     await noOverflow(page);
     await page.screenshot({ path: `test-results/profile-${width}-${locale}.png`, fullPage: true });
     const nav = page.locator('.workspace-nav');
-    await nav.locator('a[href="/wallet"]').click();
+    // Phones: the bottom bar opens the Profile hub, whose summary cards link to Wallet and Points.
+    const phone = width < 768;
+    const links = phone ? page.locator('[data-mobile-profile]') : nav;
+    if (phone) await page.locator('[data-mobile-bottom-nav] a[href="/profile"]').click();
+    await links.locator('a[href="/wallet"]').click();
     await expect(page).toHaveURL(/\/wallet$/);
     await expect(nav).toHaveCount(0);
     await noOverflow(page);
     await page.goBack();
-    await nav.locator('a[href="/points"]').click();
+    await links.locator('a[href="/points"]').click();
     await expect(page.locator('.points-list li')).toHaveCount(4);
     await noOverflow(page);
     await page.screenshot({ path: `test-results/points-${width}-${locale}.png`, fullPage: true });

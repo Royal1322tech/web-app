@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { visit } from "./helpers/demo-login";
 import { attachIdDocument, fillCompanyStep } from "./helpers/registration";
-import { selectLanguage, closeHeaderMenu } from "./helpers/header";
+import { bottomNavHeader, selectLanguage, closeHeaderMenu } from "./helpers/header";
 import { contactPhone, phoneCountries } from "../src/features/agency-registration/lib/phone";
 import { filterHotels, defaultFilters } from "../src/features/hotels/lib/filter-hotels";
 import { hotels } from "../src/features/hotels/data/hotels.fixture";
@@ -127,6 +127,9 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
     for (const locale of ["en", "ar"]) {
       await visit(page, "/search?destination=Alexandria&nationality=EG&checkIn=2030-11-20&checkOut=2030-11-22&rooms=%5B%7B%22adults%22%3A2%2C%22childAges%22%3A%5B%5D%7D%5D");
       await selectLanguage(page, locale);
+      const phone = await bottomNavHeader(page);
+      const results = page.url();
+      if (phone) await page.goto("/profile"); // signed-in phones keep Language in the Profile hub
       const language = page.getByRole("button", { name: /^(Language|اللغة)$/ });
       await language.click();
       const languagePanel = page.getByRole("region", { name: /^(Language|اللغة)$/ });
@@ -141,7 +144,8 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
       await page.keyboard.press("Escape");
       await expect(language).toBeFocused();
       await closeHeaderMenu(page);
-      await page.reload();
+      if (phone) await page.goto(results);
+      else await page.reload();
       await expect(page.locator("html")).toHaveAttribute("dir", locale === "en" ? "ltr" : "rtl");
       await expect(page.locator("#search-nationality")).toHaveValue("EG");
       const mobile = page.getByRole("button", { name: /^(Filters|التصفية)/ });

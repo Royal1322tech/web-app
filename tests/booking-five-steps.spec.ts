@@ -241,7 +241,7 @@ test.describe("Points in the account navigation", () => {
       const [wallet, points, finance] = locale === "ar" ? ["المحفظة", "النقاط", "المالية"] : ["Wallet", "Points", "Finance"];
       await visit(page, "/tickets"); // a page with the workspace sidebar
       if (locale === "ar") await selectLanguage(page, "ar");
-      for (const width of [1440, 1024, 768, 390, 320]) {
+      for (const width of [1440, 1024, 768]) {
         await page.setViewportSize({ width, height: 900 });
         const sidebar = page.getByRole("navigation", { name: locale === "ar" ? "التنقل في مساحة العمل" : "Workspace navigation", exact: true });
         const group = sidebar.getByRole("group", { name: finance });
@@ -250,18 +250,22 @@ test.describe("Points in the account navigation", () => {
         await expect(group.getByRole("link", { name: points, exact: true })).toHaveAttribute("href", "/points");
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
       }
-      // Phones: the workspace navigation is a scrolling strip; Points is reachable and works there too.
+      // Phones: no workspace strip; the Profile hub (bottom bar) shows Wallet, then Points, both reachable.
       for (const width of [390, 320]) {
         await page.setViewportSize({ width, height: 844 });
         await page.goto("/tickets");
-        const link = page.getByRole("navigation", { name: locale === "ar" ? "التنقل في مساحة العمل" : "Workspace navigation", exact: true }).getByRole("link", { name: points, exact: true });
-        await link.scrollIntoViewIfNeeded();
-        await expect(link, `${width}px`).toBeVisible();
-        await link.click();
+        await expect(page.locator(".workspace-nav")).toBeHidden();
+        await page.locator('[data-mobile-bottom-nav] a[href="/profile"]').click();
+        const cards = page.locator('[data-mobile-profile] a[href="/wallet"], [data-mobile-profile] a[href="/points"]');
+        await expect(cards).toHaveCount(2);
+        expect(await cards.evaluateAll((links) => links.map((link) => link.getAttribute("href"))), `${width}px`).toEqual(["/wallet", "/points"]);
+        await expect(cards.nth(1)).toContainText(locale === "ar" ? "نقاطي" : "My Points");
+        await cards.nth(1).click();
         await expect(page).toHaveURL(/\/points$/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
       }
-      // The account menu, on desktop, tablet and phone (inside the mobile menu there).
-      for (const width of [1440, 1024, 768, 390]) {
+      // The account menu on desktop and tablet (phones use the Profile hub, checked above).
+      for (const width of [1440, 1024, 768]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto("/tickets");
         await openHeaderTools(page);

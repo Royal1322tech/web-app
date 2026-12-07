@@ -8,6 +8,19 @@
 - Success clears any stale session (`b2bSession.signOut`) and the pending sign-in step, then redirects to sign-in with a confirmation notice.
 - Tests: `tests/password-recovery.spec.ts` (new, mocked); `auth-integration` and `ui-polish` updated (only `/verify-otp` remains "unavailable").
 
+## CI regression fix for the mobile navigation release — 2026-12-07 (local, not committed)
+- Commit 6e99653 (the seven UI tasks) was pushed. Its CI run 47863477556 failed 51 of 1,202 tests (1,126 passed, 25 skipped); Docker Build and Deploy were skipped, so staging still serves c885679.
+- Root causes:
+  - (A) App gaps: signed-in phones lost Nationality and currency, and the demo booking-summary shortcut, which were only in the hidden header menu. Personal Information had no back arrow to the Profile hub. The hub's title row overflowed at 320px.
+  - (B) Shared helpers (`openHeaderTools`, `selectLanguage`, `visit`/`logout`) opened the removed phone header menu or the workspace strip.
+  - (C) Specs asserted the old phone header menu, account dropdown or workspace strip.
+- App fixes:
+  - The phone Profile hub now has Nationality and currency (its panel spans the row) and the demo-only booking-summary icon, and its title row wraps.
+  - `/profile?view=details` gets a back arrow to the hub.
+- Test updates:
+  - Helpers: signed-in phones are detected by the bottom bar. Language is changed in the Profile hub (then the test returns to its page). Preferences open in the hub. Sign-out uses the hub's Log Out.
+  - Specs: 18 updated. Phone branches now check the same destinations through the bottom bar and the hub; tablet and desktop assertions are unchanged.
+
 ## Mobile experience and UI refinement — 2026-12-07 (local, not committed; awaiting UI review)
 - Header: signed-in phones (<768px) where the bottom bar shows get a centred logo-only header with no hamburger. Account features live in Profile. Tablets, desktop, signed-out phones and focused flows keep the menu (`site-header.tsx`, `mobileNavHidden`).
 - My Bookings (live and demo): View voucher is removed from cards on every device (the voucher stays in Booking Details), and Manage booking is the only, full-width action. Phones (≤599px) get compact cards without the empty photo frame, a wrapping 17px reference, a 2-column facts grid with the total on its own row, single-line badges and "Not confirmed yet" (it was "Draft · not confirmed yet"). The status tabs become a 3-column segmented control, and Search hotels has an icon and stacks below 420px. Tablets get a 120px frame. No per-booking requests.

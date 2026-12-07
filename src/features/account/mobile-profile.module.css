@@ -32,3 +32,12 @@
 .rowIcon svg { width: 18px; height: 18px; }
 .row:active { background: var(--subtle); }
 .logout { justify-content: center; min-height: 48px; }
+.preferences { display: flex; min-width: 0; margin-block-end: var(--space-3); }
+.preferences > * { max-width: 100%; }
+/* The panel spans the hub's row (the site header anchors it to the end instead). */
+.preferences :global(.rv-popover) { position: static; }
+.preferences { position: relative; }
+.preferences :global(.rv-popover-panel) { inset-inline: 0; width: auto; max-width: none; }
+/* Narrow phones: the tools wrap under the title rather than widening the page. */
+.top { flex-wrap: wrap; row-gap: var(--space-2); }
+.tools { min-width: 0; margin-inline-start: auto; }

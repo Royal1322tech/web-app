@@ -56,7 +56,8 @@ for (const width of [375, 768, 1440]) {
     await visit(page, "/profile?view=details");
     await openHeaderTools(page);
     await expect(page.locator('header a[href="/login"], header a[href^="/register"]')).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Account menu", exact: true })).toHaveAttribute("aria-expanded", "false");
+    if (width < 768) await expect(page.locator("[data-mobile-bottom-nav]")).toBeVisible();
+    else await expect(page.getByRole("button", { name: "Account menu", exact: true })).toHaveAttribute("aria-expanded", "false");
     await selectLanguage(page, "ar");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     const preferences = await page.evaluate(() => JSON.stringify(localStorage));

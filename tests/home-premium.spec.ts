@@ -58,8 +58,17 @@ for (const width of [320, 390, 834, 1100, 1440]) {
 }
 
 test("header menus open above the overlapping search card", async ({ page }) => {
-  // Phones: the expanded navigation extends past the hero, over the search card.
+  // Phones: the bottom bar stays above the search card and the page.
   await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, "/");
+  await page.locator("#hotel-search").scrollIntoViewIfNeeded();
+  const profile = page.locator('[data-mobile-bottom-nav] a[href="/profile"]');
+  expect(await topmostAt(page, (await profile.boundingBox())!, "[data-mobile-bottom-nav]")).toBe(true);
+  await profile.click();
+  await expect(page).toHaveURL(/\/profile$/);
+
+  // Tablets: the expanded navigation extends past the hero, over the search card.
+  await page.setViewportSize({ width: 768, height: 1024 });
   await visit(page, "/");
   await page.locator('header button[aria-controls~="home-navigation"]').click();
   const contact = page.locator('header nav a[href="/contact"]');

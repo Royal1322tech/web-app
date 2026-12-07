@@ -9,6 +9,7 @@ import { demoPoints, pointsSummary } from "@/features/demo/points-data";
 import { useMoney } from "@/features/demo/shared";
 import { classifyFinanceError, fetchFinance, formatCents, type Finance, type FinanceFailure } from "@/features/finance/b2b-finance";
 import { LanguageSelector } from "@/features/localization/language-selector";
+import { TravelPreferences } from "@/features/preferences/travel-preferences";
 import { useLocale } from "@/features/localization/locale-provider";
 import { useLoyalty } from "@/features/loyalty/use-loyalty";
 import { useB2BResource } from "@/lib/api/use-b2b-resource";
@@ -72,8 +73,12 @@ function MobileProfileHub() {
         <div className={styles.tools}>
           <LanguageSelector />
           <Link to="/notifications" className={styles.toolIcon} aria-label={t("Notifications", "الإشعارات")} title={t("Notifications", "الإشعارات")}><Icon name="bell" /></Link>
+          {/* Demo builds only, as in the site header: real sign-in has no example cart. */}
+          {!apiAuthEnabled && <Link to="/booking/summary" className={styles.toolIcon} aria-label={t("Booking summary", "ملخص الحجز")} title={t("Booking summary", "ملخص الحجز")}><Icon name="cart" /></Link>}
         </div>
       </header>
+      {/* Signed-in phones have no header menu, so the hotel-search nationality and currency live here. */}
+      <div className={styles.preferences} data-profile-preferences><TravelPreferences /></div>
       <Link to="/profile?view=details" className={styles.identity} data-profile-identity>
         <span className={styles.avatar} aria-hidden="true">{initials}</span>
         <span className={styles.who}><strong><bdi>{name}</bdi></strong>{profile.name && <small><bdi>{profile.name}</bdi></small>}<span className={styles.edit}>{t("View and edit personal information", "عرض وتعديل المعلومات الشخصية")}</span></span>

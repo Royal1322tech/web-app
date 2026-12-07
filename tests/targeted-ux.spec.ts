@@ -67,6 +67,22 @@ test.describe("mobile navigation menu", () => {
       if (locale === "ar") { await selectLanguage(page, "ar"); await closeHeaderMenu(page); }
       for (const width of [320, 390, 430, 768, 1024]) {
         await page.setViewportSize({ width, height: 844 });
+        if (width < 768) {
+          await expect(page.locator('header button[aria-controls~="home-navigation"]')).toBeHidden();
+          const bar = page.locator("[data-mobile-bottom-nav]");
+          const items = bar.locator("a");
+          await expect(items).toHaveCount(5);
+          await expect(bar.locator("a[aria-current]")).toHaveCount(1);
+          for (const item of await items.all()) {
+            await expect(item.locator("svg")).toBeVisible();
+            expect((await item.innerText()).trim().length, `${width}px`).toBeGreaterThan(0);
+            const box = (await item.boundingBox())!;
+            expect(Math.round(box.height), `${width}px`).toBeGreaterThanOrEqual(44);
+            expect(box.x + box.width, `${width}px`).toBeLessThanOrEqual(width);
+          }
+          await noHorizontalScroll(page, width);
+          continue;
+        }
         await page.locator('header button[aria-controls~="home-navigation"]').click();
         const nav = page.locator("#home-navigation");
         const links = nav.locator("a");
