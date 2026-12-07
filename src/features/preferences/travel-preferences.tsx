@@ -71,11 +71,17 @@ export function PreferenceFields() {
     <p className={styles.note}>{t("Hotel searches use your nationality and currency. Nationality is independent of language.", "يستخدم البحث عن الفنادق جنسيتك وعملتك. الجنسية مستقلة عن اللغة.")}</p>
   </div>;
 }
-export function TravelPreferences() {
+/** `row`: render the trigger as an account row (Profile hub) using the caller's row classes. */
+export function TravelPreferences({ row }: { row?: { trigger: string; icon: string; value: string; chevron: string } } = {}) {
   const { t } = useLocale();
   const { currency, nationality } = useTravelPreferences();
   const { locale } = useLocale();
   const country = countries.find(option => option.value === nationality);
   const name = country ? new Intl.DisplayNames([locale], { type: "region" }).of(country.value) ?? country.label : nationality;
+  if (row) return <Popover panelClassName={styles.panel} triggerClassName={row.trigger} label={t("Nationality and currency", "الجنسية والعملة")} trigger={<>
+    <span className={row.icon} aria-hidden="true"><Icon name="globe" /></span>
+    <span className={row.value}><span>{t("Nationality & Currency", "الجنسية والعملة")}</span><small><bdi>{name}</bdi> · <bdi>{currency}</bdi></small></span>
+    <Icon name="chevronEnd" className={row.chevron} aria-hidden="true" />
+  </>}><PreferenceFields /></Popover>;
   return <Popover panelClassName={styles.panel} label={t("Nationality and currency", "الجنسية والعملة")} trigger={<><span aria-hidden="true"><Icon name="globe" /></span><bdi>{name}</bdi><bdi>{currency}</bdi><Icon name="chevron" /></>}><PreferenceFields /></Popover>;
 }

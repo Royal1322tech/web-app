@@ -10,3 +10,5 @@
 .language-panel button[aria-pressed="true"] { background: #e6f5f2; color: var(--brand-teal-dark); font-weight: 800; }
 .language-panel button svg { width: 18px; height: 18px; }
 @media (prefers-reduced-motion: reduce) { .language-trigger > svg:last-child { transition: none; } }
+.language-trigger--compact { gap: 5px; min-width: 44px; padding-inline: 9px; font-size: 13px; letter-spacing: .02em; }
+.language-trigger--compact > svg { width: 18px; height: 18px; }

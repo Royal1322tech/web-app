@@ -11,6 +11,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { useB2BSession } from "@/features/auth/b2b-session";
 import { apiAuthEnabled } from "@/features/auth/auth-config";
 import { mobileNavHidden } from "@/components/layout/mobile-bottom-nav";
+import { usePhone } from "@/lib/use-phone";
 import styles from "./site-header.module.css";
 
 export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
@@ -31,6 +32,7 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
   const close = () => setMenuOpen(false);
   // Phones with the bottom navigation (signed in, not a focused flow): the logo only. The bottom bar
   // and the Profile page reach every destination, language, notifications, settings and sign-out.
+  const phone = usePhone();
   const bottomNav = demoSessionActive && !mobileNavHidden(pathname);
 
   // The phone and tablet menu: the page behind it doesn't scroll; Escape, a tap outside the header
@@ -72,6 +74,13 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
       <Link to="/" aria-label={t("Royal Vacation home", "رويال فاكيشن الرئيسية")} className={styles.brand}>
         {pathname === "/" ? <HomepageBrandLogo /> : <BrandLogo withName />}
       </Link>
+      {/* Signed-in phones (bottom bar): a compact language switch and Favourites beside the logo; no menu. */}
+      {bottomNav && phone && <div className={styles.phoneTools} data-phone-header-tools>
+        <LanguageSelector compact />
+        {favouritesVisible && <Link className={styles.phoneIcon} to="/favourites" aria-label={t("My Favourites", "مفضلتي")} title={t("My Favourites", "مفضلتي")} aria-current={active("/favourites") ? "page" : undefined}><Icon name="heart" /></Link>}
+        <Link className={styles.phoneIcon} to="/notifications" aria-label={t("Notifications", "الإشعارات")} title={t("Notifications", "الإشعارات")} aria-current={active("/notifications") ? "page" : undefined}><Icon name="bell" /></Link>
+        <Link className={styles.phoneIcon} to="/profile" aria-label={t("My Profile", "ملفي الشخصي")} title={t("My Profile", "ملفي الشخصي")} aria-current={pathname === "/profile" ? "page" : undefined}><Icon name="userOutline" /></Link>
+      </div>}
       <button ref={toggle} type="button" className={styles.toggle} aria-label={menuOpen ? t("Close navigation", "إغلاق القائمة") : t("Open navigation", "فتح القائمة")} aria-expanded={menuOpen} aria-controls="home-navigation header-tools" onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? "close" : "menu"} /></button>
       {/* One panel on phones and tablets (floating under the bar); layout-neutral on desktop. */}
       <div className={styles.menuPanel}>

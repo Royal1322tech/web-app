@@ -116,10 +116,31 @@
   }
 }
 
-/* Phones with the bottom navigation: no menu button or menu panel, just the logo, centred in a slim bar. */
+/* Phones with the bottom navigation: no menu button or menu panel. The logo sits at the start and a
+   compact language switch and Favourites at the end, in a ~60px bar (the grid mirrors itself in RTL). */
+.phoneTools { display: none; }
 @media (max-width: 767px) {
-  .withBottomNav { grid-template-columns: minmax(0, 1fr); justify-items: center; min-height: 56px; padding-block: 6px; }
+  .withBottomNav { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: center; column-gap: 8px; min-height: 60px; padding-block: 6px; }
   .withBottomNav .toggle, .withBottomNav .menuPanel { display: none !important; }
-  .withBottomNav .brand { justify-self: center; }
+  .withBottomNav .brand { justify-self: start; min-width: 0; }
   .withBottomNav.standalone { margin-block: 10px 12px; }
+  .withBottomNav { padding-inline: 12px; }
+  .withBottomNav .phoneTools { display: flex; align-items: center; gap: 4px; justify-self: end; }
+  .withBottomNav .brand :global(.brand-emblem) { width: 38px; height: 38px; }
+  .withBottomNav .brand :global(.brand-wordmark strong) { font-size: 19px; }
+  .phoneIcon { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 10px; background: white; color: var(--navy); }
+  .phoneIcon svg { width: 20px; height: 20px; }
+  .phoneIcon[aria-current="page"] { border-color: var(--brand-teal); background: #edf8f7; color: var(--brand-teal); }
+  .phoneIcon:focus-visible { outline: 2px solid var(--brand-teal); outline-offset: 2px; }
+  .withBottomNav .phoneTools :global(.language-trigger--compact) { padding-inline: 7px; }
+}
+/* Narrow phones: a smaller logo; under 360px the emblem alone (the link keeps its name). */
+@media (max-width: 399px) {
+  .withBottomNav { padding-inline: 10px; column-gap: 6px; }
+  .withBottomNav .brand :global(.brand-emblem) { width: 34px; height: 34px; }
+  .withBottomNav .brand :global(.brand-wordmark strong) { font-size: 16px; }
+  .withBottomNav .brand :global(.brand-wordmark small) { font-size: 7px; }
+}
+@media (max-width: 359px) {
+  .withBottomNav .brand :global(.brand-wordmark) { display: none; }
 }

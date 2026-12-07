@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ComponentType } from "react";
+import type { ComponentType } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { favouritesVisible } from "@/app/hidden-features";
 import { Icon, type IconName } from "@/components/ui/icon";
@@ -13,16 +13,9 @@ import { TravelPreferences } from "@/features/preferences/travel-preferences";
 import { useLocale } from "@/features/localization/locale-provider";
 import { useLoyalty } from "@/features/loyalty/use-loyalty";
 import { useB2BResource } from "@/lib/api/use-b2b-resource";
+import { usePhone } from "@/lib/use-phone";
 import styles from "./mobile-profile.module.css";
 
-const PHONE = "(max-width: 767px)";
-function usePhone() {
-  return useSyncExternalStore(
-    (listener) => { const query = matchMedia(PHONE); query.addEventListener("change", listener); return () => query.removeEventListener("change", listener); },
-    () => matchMedia(PHONE).matches,
-    () => false,
-  );
-}
 
 /**
  * /profile: on phones, the account hub (unless ?view=details asks for the personal information page);
@@ -34,7 +27,7 @@ export function ProfileRoute({ Details }: { Details: ComponentType }) {
   return phone && params.get("view") !== "details" ? <MobileProfileHub /> : <Details />;
 }
 
-type Row = { to: string; label: string; icon: IconName };
+type Row = { to: string; label: string; icon: IconName } | { preferences: true };
 
 function MobileProfileHub() {
   const { t } = useLocale();
@@ -47,6 +40,7 @@ function MobileProfileHub() {
       { to: "/profile?view=details", label: t("Personal Information", "المعلومات الشخصية"), icon: "id" },
       ...(apiAuthEnabled ? [{ to: "/customers", label: t("Customers", "العملاء"), icon: "users" as IconName }] : []),
       ...(favouritesVisible ? [{ to: "/favourites", label: t("Favourites", "المفضلة"), icon: "heart" as IconName }] : []),
+      { preferences: true },
       { to: "/account/settings", label: t("Settings", "الإعدادات"), icon: "lock" },
     ]],
     [t("Bookings & Requests", "الحجوزات والطلبات"), [
@@ -71,14 +65,12 @@ function MobileProfileHub() {
       <header className={styles.top}>
         <h1>{t("My Profile", "ملفي الشخصي")}</h1>
         <div className={styles.tools}>
-          <LanguageSelector />
+          <LanguageSelector compact />
           <Link to="/notifications" className={styles.toolIcon} aria-label={t("Notifications", "الإشعارات")} title={t("Notifications", "الإشعارات")}><Icon name="bell" /></Link>
           {/* Demo builds only, as in the site header: real sign-in has no example cart. */}
           {!apiAuthEnabled && <Link to="/booking/summary" className={styles.toolIcon} aria-label={t("Booking summary", "ملخص الحجز")} title={t("Booking summary", "ملخص الحجز")}><Icon name="cart" /></Link>}
         </div>
       </header>
-      {/* Signed-in phones have no header menu, so the hotel-search nationality and currency live here. */}
-      <div className={styles.preferences} data-profile-preferences><TravelPreferences /></div>
       <Link to="/profile?view=details" className={styles.identity} data-profile-identity>
         <span className={styles.avatar} aria-hidden="true">{initials}</span>
         <span className={styles.who}><strong><bdi>{name}</bdi></strong>{profile.name && <small><bdi>{profile.name}</bdi></small>}<span className={styles.edit}>{t("View and edit personal information", "عرض وتعديل المعلومات الشخصية")}</span></span>
@@ -88,7 +80,10 @@ function MobileProfileHub() {
       {groups.map(([title, rows]) => (
         <section key={title} className={styles.group} aria-label={title}>
           <h2>{title}</h2>
-          <ul>{rows.map((row) => <li key={row.to}><Link to={row.to} className={styles.row}><span className={styles.rowIcon} aria-hidden="true"><Icon name={row.icon} /></span><span>{row.label}</span><Icon name="chevronEnd" className={styles.chevron} aria-hidden="true" /></Link></li>)}</ul>
+          <ul>{rows.map((row) => "preferences" in row
+            // The hotel-search nationality and currency: the existing control, shown as an account row.
+            ? <li key="preferences" className={styles.preferences} data-profile-preferences><TravelPreferences row={{ trigger: styles.row, icon: styles.rowIcon, value: styles.rowValue, chevron: styles.chevron }} /></li>
+            : <li key={row.to}><Link to={row.to} className={styles.row}><span className={styles.rowIcon} aria-hidden="true"><Icon name={row.icon} /></span><span>{row.label}</span><Icon name="chevronEnd" className={styles.chevron} aria-hidden="true" /></Link></li>)}</ul>
         </section>
       ))}
       <button type="button" className={`button button--danger ${styles.logout}`} onClick={logOut}><Icon name="signOut" aria-hidden="true" />{t("Log Out", "تسجيل الخروج")}</button>
@@ -112,7 +107,7 @@ function LiveWallet() {
   const { state } = useB2BResource<Finance, FinanceFailure>("finance", (token, signal) => fetchFinance({ token, signal }), classifyFinanceError);
   const value = state.status === "done" ? <bdi dir="ltr">{formatCents(state.data.account.wallet_available_cents, state.data.account.currency, locale)}</bdi> : state.status === "loading" ? <span className={styles.loading}>{t("Loading…", "جارٍ التحميل…")}</span> : "—";
   const note = state.status === "error" ? (state.failure === "forbidden" ? t("Company administrators only", "لمسؤولي الشركة فقط") : t("Not available right now", "غير متاح حاليًا")) : undefined;
-  return <SummaryCard to="/wallet" icon="tag" label={t("My Wallet", "محفظتي")} value={value} note={note} />;
+  return <SummaryCard to="/wallet" icon="wallet" label={t("My Wallet", "محفظتي")} value={value} note={note} />;
 }
 function LivePoints() {
   const { t, locale } = useLocale();
@@ -125,7 +120,7 @@ function LivePoints() {
 function DemoWallet() {
   const { t } = useLocale();
   const money = useMoney();
-  return <SummaryCard to="/wallet" icon="tag" label={t("My Wallet", "محفظتي")} value={<bdi>{money(demoFinance.available)}</bdi>} />;
+  return <SummaryCard to="/wallet" icon="wallet" label={t("My Wallet", "محفظتي")} value={<bdi>{money(demoFinance.available)}</bdi>} />;
 }
 function DemoPoints() {
   const { t, locale } = useLocale();

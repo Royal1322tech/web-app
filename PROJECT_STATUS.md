@@ -8,6 +8,12 @@
 - Success clears any stale session (`b2bSession.signOut`) and the pending sign-in step, then redirects to sign-in with a confirmation notice.
 - Tests: `tests/password-recovery.spec.ts` (new, mocked); `auth-integration` and `ui-polish` updated (only `/verify-otp` remains "unavailable").
 
+## Mobile header and Profile refinements — 2026-12-07
+- Phone header (signed in, <768px, bottom bar shown): the logo at the start and four 44px controls at the end: compact language (globe + EN/AR), Favourites, Notifications and Profile (to the hub). The bar is 60px with no hamburger or account dropdown, mirrored in RTL. The logo shrinks below 400px and is emblem-only below 360px. The controls render only on phones (`usePhone` in `lib/use-phone.ts`), so tablet and desktop headers are unchanged.
+- Profile hub: compact language in the top bar (with notifications, plus the cart in demo builds only). Nationality & Currency is an Account row between Favourites and Settings; it reuses the preferences popover, shows the saved values, and its panel spans the list. Wallet and Points cards are compact (icon beside the text; stacked below 400px) with a new wallet icon.
+- Bottom bar: Profile uses the new `userOutline` icon (the `user` user-plus icon is unchanged elsewhere).
+- Tests: the `navigation-menus` phone header test covers 320–440px plus landscape in EN/AR, along with a new test for language switching from the header and from Profile, row order, and preferences persisting between phone and desktop. `header-layout`'s phone branch was updated.
+
 ## CI regression fix for the mobile navigation release — 2026-12-07 (local, not committed)
 - Commit 6e99653 (the seven UI tasks) was pushed. Its CI run 47863477556 failed 51 of 1,202 tests (1,126 passed, 25 skipped); Docker Build and Deploy were skipped, so staging still serves c885679.
 - Root causes:

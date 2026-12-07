@@ -18,9 +18,13 @@ for (const width of [375, 1024, 1440, 1869, 1920]) {
         'button[aria-label="Language"], button[aria-label="اللغة"], a[href="/notifications"], a[href="/booking/summary"], button[aria-label="Account menu"], button[aria-label="قائمة الحساب"]',
       );
       const phone = await bottomNavHeader(page);
-      if (phone) for (const control of await controls.all()) await expect(control).toBeHidden();
-      else await expect(controls).toHaveCount(4);
-      for (const control of phone ? [] : await controls.all()) {
+      // Phones: the menu's tools are gone; the slim bar carries language and notifications (plus Favourites and Profile).
+      const visible = phone ? header.locator("[data-phone-header-tools]").locator('button[aria-label="Language"], button[aria-label="اللغة"], a[href="/notifications"]') : controls;
+      if (phone) {
+        await expect(visible).toHaveCount(2);
+        await expect(header.locator('a[href="/booking/summary"], button[aria-label="Account menu"], button[aria-label="قائمة الحساب"]').filter({ visible: true })).toHaveCount(0);
+      } else await expect(controls).toHaveCount(4);
+      for (const control of await visible.all()) {
         await expect(control).toBeInViewport({ ratio: 1 });
         const box = await control.boundingBox();
         expect(box!.width).toBeGreaterThan(20);
@@ -63,8 +67,8 @@ for (const width of [375, 1024, 1440, 1869, 1920]) {
     for (const route of ["/notifications", "/booking/summary", "/profile"]) {
       if (await bottomNavHeader(page)) {
         // Phones: Profile is in the bottom bar; notifications and the booking summary are in the Profile hub.
-        if (route === "/profile") await page.locator('[data-mobile-bottom-nav] a[href="/profile"]').click();
-        else { await page.goto("/profile"); await page.locator(`[data-mobile-profile] a[href="${route}"]`).click(); }
+        if (route === "/booking/summary") { await page.goto("/profile"); await page.locator(`[data-mobile-profile] a[href="${route}"]`).click(); }
+        else await page.locator(`[data-phone-header-tools] a[href="${route}"]`).click();
       } else {
         await openHeaderTools(page);
         if (route === "/profile") await page.getByRole("button", { name: /Account menu|قائمة الحساب/ }).click();

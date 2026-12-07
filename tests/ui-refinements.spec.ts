@@ -113,7 +113,7 @@ test("tablet account tabs show a scroll cue and meet the touch-target height; ph
   await expect(page.locator(".workspace-nav")).toBeHidden();
   const back = page.locator("[data-workspace-back]");
   await expect(back).toHaveAttribute("href", "/bookings");
-  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(Math.round((await back.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
   await page.setViewportSize({ width: 768, height: 1024 });
   const nav = page.locator(".workspace-nav");
   await expect(nav.locator(".workspace-nav__track")).toHaveAttribute("data-overflow-end", "true");

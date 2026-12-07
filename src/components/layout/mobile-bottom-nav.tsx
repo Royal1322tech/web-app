@@ -27,7 +27,7 @@ export function MobileBottomNav() {
     ["/search", t("Hotels", "الفنادق"), "bed", under(pathname, "/search") || under(pathname, "/hotels")],
     ["/car-rental", t("Cars", "السيارات"), "car", under(pathname, "/car-rental") && !under(pathname, "/car-rental/bookings")],
     ["/bookings", t("Bookings", "الحجوزات"), "calendar", under(pathname, "/bookings") || under(pathname, "/car-rental/bookings")],
-    ["/profile", t("Profile", "حسابي"), "user", profileAreas.some((base) => under(pathname, base))],
+    ["/profile", t("Profile", "حسابي"), "userOutline", profileAreas.some((base) => under(pathname, base))],
   ];
   return (
     <>

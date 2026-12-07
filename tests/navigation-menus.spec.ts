@@ -99,20 +99,51 @@ test.describe("mobile navigation", () => {
 
 test.describe("signed-in phones: bottom bar instead of the header menu", () => {
   for (const locale of ["en", "ar"] as const) {
-    test(`${locale}: logo only, no menu button; destinations, language, notifications and settings stay reachable`, async ({ page }) => {
+    test(`${locale}: logo plus language, Favourites, Notifications and Profile; no menu button; everything reachable`, async ({ page }) => {
       await mockApi(page, { locale });
-      for (const width of [320, 375, 390, 400, 430, 440]) {
-        await page.setViewportSize({ width, height: 844 });
+      const names = locale === "en"
+        ? { language: "Language", favourites: "My Favourites", notifications: "Notifications", profile: "My Profile" }
+        : { language: "اللغة", favourites: "مفضلتي", notifications: "الإشعارات", profile: "ملفي الشخصي" };
+      for (const size of [320, 375, 390, 400, 430, 440].map((width) => ({ width, height: 844 })).concat({ width: 740, height: 360 })) {
+        await page.setViewportSize(size);
         await page.goto(`${APP}/search`);
         const header = page.locator("header[data-bottom-nav-header]");
         await expect(header).toBeVisible();
         await expect(header.locator("button[aria-controls~='home-navigation']")).toBeHidden();
         await expect(header.locator("#home-navigation")).toBeHidden();
-        await expect(header.locator("a[href='/']").first()).toBeVisible();
+        const logo = header.locator("a[href='/']").first();
+        await expect(logo).toBeVisible();
+        const headerBox = (await header.boundingBox())!;
+        expect(headerBox.height, `${size.width}px`).toBeLessThanOrEqual(64);
+        const tools = header.locator("[data-phone-header-tools]");
+        const controls = [
+          tools.getByRole("button", { name: names.language, exact: true }),
+          tools.getByRole("link", { name: names.favourites, exact: true }),
+          tools.getByRole("link", { name: names.notifications, exact: true }),
+          tools.getByRole("link", { name: names.profile, exact: true }),
+        ];
+        const logoBox = (await logo.boundingBox())!;
+        for (const control of controls) {
+          await expect(control).toBeInViewport({ ratio: 1 });
+          const box = (await control.boundingBox())!;
+          expect(Math.round(box.height), `${size.width}px`).toBeGreaterThanOrEqual(44);
+          expect(Math.round(box.width), `${size.width}px`).toBeGreaterThanOrEqual(44);
+          // The logo is at the start: left in English, right in Arabic; the controls never overlap it.
+          if (locale === "en") expect(box.x).toBeGreaterThanOrEqual(logoBox.x + logoBox.width);
+          else expect(box.x + box.width).toBeLessThanOrEqual(logoBox.x);
+        }
         const bar = page.locator("[data-mobile-bottom-nav]");
         await expect(bar.getByRole("link")).toHaveCount(5);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
       }
+      await page.setViewportSize({ width: 390, height: 844 });
+      const tools = page.locator("[data-phone-header-tools]");
+      await tools.getByRole("link", { name: names.favourites, exact: true }).click();
+      await expect(page).toHaveURL(/\/favourites$/);
+      await tools.getByRole("link", { name: names.notifications, exact: true }).click();
+      await expect(page).toHaveURL(/\/notifications$/);
+      await tools.getByRole("link", { name: names.profile, exact: true }).click();
+      await expect(page).toHaveURL(/\/profile$/);
       // Profile carries language, notifications, settings, support and sign-out.
       await page.goto(`${APP}/profile`);
       const hub = page.locator("[data-mobile-profile]");
@@ -123,6 +154,53 @@ test.describe("signed-in phones: bottom bar instead of the header menu", () => {
       await expect(hub.getByRole("button", { name: locale === "en" ? "Log Out" : "تسجيل الخروج" })).toBeVisible();
     });
   }
+  test("language switches from the phone header and from Profile; nationality and currency persist across phone and desktop", async ({ page }) => {
+    await mockApi(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${APP}/search`);
+    // Header: compact globe + EN/AR.
+    const headerLanguage = page.locator("[data-phone-header-tools]").getByRole("button", { name: "Language", exact: true });
+    await expect(headerLanguage).toHaveText("EN");
+    await headerLanguage.click();
+    await page.getByRole("region", { name: "Language", exact: true }).getByRole("button", { name: "العربية", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.locator("[data-phone-header-tools]").getByRole("button", { name: "اللغة", exact: true })).toHaveText("AR");
+    // Profile: the same control in the hub's top bar.
+    await page.goto(`${APP}/profile`);
+    const hub = page.locator("[data-mobile-profile]");
+    await hub.getByRole("button", { name: "اللغة", exact: true }).click();
+    await page.getByRole("region", { name: "اللغة", exact: true }).getByRole("button", { name: "English", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    // Nationality & Currency is an Account row between Favourites and Settings.
+    const rows = hub.getByRole("region", { name: "Account", exact: true }).locator("li");
+    const labels = await rows.evaluateAll((items) => items.map((item) => item.textContent?.trim() ?? ""));
+    const at = (text: string) => labels.findIndex((label) => label.startsWith(text));
+    expect(at("Nationality & Currency")).toBe(at("Favourites") + 1);
+    expect(at("Settings")).toBe(at("Nationality & Currency") + 1);
+    const preferences = hub.getByRole("button", { name: "Nationality and currency", exact: true });
+    expect(Math.round((await preferences.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+    await preferences.click();
+    const panel = page.getByRole("region", { name: "Nationality and currency", exact: true });
+    await panel.getByLabel("Select nationality", { exact: true }).selectOption("EG");
+    await panel.locator("label").filter({ hasText: /^EGP$/ }).click();
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    await page.keyboard.press("Escape");
+    await expect(preferences).toBeFocused();
+    await expect(preferences).toContainText("Egypt");
+    await expect(preferences).toContainText("EGP");
+    // Desktop keeps the header control and shows the same saved values; back on the phone the row still does.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${APP}/search`);
+    const desktop = page.locator("header").getByRole("button", { name: "Nationality and currency", exact: true });
+    await expect(desktop).toContainText("EGP");
+    await expect(desktop).toContainText("Egypt");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${APP}/profile`);
+    await expect(page.locator("[data-mobile-profile]").getByRole("button", { name: "Nationality and currency", exact: true })).toContainText("EGP");
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
   test("tablet keeps the menu button; a signed-out phone keeps it; landscape phones (no bottom bar) keep it", async ({ page }) => {
     await mockApi(page);
     for (const size of [{ width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 844, height: 390 }]) {
