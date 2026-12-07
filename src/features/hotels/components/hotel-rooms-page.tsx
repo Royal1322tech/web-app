@@ -1,5 +1,7 @@
 import { formatMoney } from "@/lib/money";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { HeartButton } from "@/features/favourites/heart-button";
+import { liveRoomId } from "@/features/favourites/favourites-store";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { BackLink } from "@/components/ui/back-link";
 import { Icon } from "@/components/ui/icon";
@@ -335,7 +337,7 @@ function RoomsFlow({ hid, request: initialRequest, searchHref, summary, onRoomNa
       )}
 
       {flow.step === "rooms" && rooms.status === "done" && (
-        <RatesList rooms={rooms.rooms} now={now} onSelect={(rate) => void select(rate)} onRefresh={refreshRooms} searchHref={searchHref} reducePrice={reducePrice} />
+        <RatesList hid={hid} summary={summary} rooms={rooms.rooms} now={now} onSelect={(rate) => void select(rate)} onRefresh={refreshRooms} searchHref={searchHref} reducePrice={reducePrice} />
       )}
 
       {flow.step === "checking" && (
@@ -403,7 +405,9 @@ function RatesSkeleton() {
   );
 }
 
-function RatesList({ rooms, now, onSelect, onRefresh, searchHref, reducePrice }: {
+function RatesList({ hid, summary, rooms, now, onSelect, onRefresh, searchHref, reducePrice }: {
+  hid: number;
+  summary?: RoomsHotelSummary | null;
   reducePrice?: ReducePriceLink;
   rooms: Held<RoomsResult>;
   now: number;
@@ -464,7 +468,7 @@ function RatesList({ rooms, now, onSelect, onRefresh, searchHref, reducePrice }:
       <ul className={styles.rates}>
         {rates.map((rate) => (
           <li key={rate.rate_index}>
-            <RateRow rate={rate} disabled={expired} onSelect={() => onSelect(rate)} reducePrice={reducePrice?.(rate)} />
+            <RateRow hid={hid} summary={summary} rate={rate} disabled={expired} onSelect={() => onSelect(rate)} reducePrice={reducePrice?.(rate)} />
           </li>
         ))}
       </ul>
@@ -472,7 +476,7 @@ function RatesList({ rooms, now, onSelect, onRefresh, searchHref, reducePrice }:
   );
 }
 
-function RateRow({ rate, disabled, onSelect, reducePrice }: { rate: RoomRate; disabled: boolean; onSelect: () => void; reducePrice?: { to: string; state: unknown } }) {
+function RateRow({ hid, summary, rate, disabled, onSelect, reducePrice }: { hid: number; summary?: RoomsHotelSummary | null; rate: RoomRate; disabled: boolean; onSelect: () => void; reducePrice?: { to: string; state: unknown } }) {
   const { t, locale } = useLocale();
   const reasonId = useId();
   const selectable = rateIsSelectable(rate);
@@ -485,7 +489,10 @@ function RateRow({ rate, disabled, onSelect, reducePrice }: { rate: RoomRate; di
   return (
     <article className={styles.rate} data-rate-index={rate.rate_index} data-selectable={selectable && !disabled}>
       <div className={styles.rateInfo}>
-        <h3><bdi>{rate.room_name ?? t("Room type not provided", "لم يُذكر نوع الغرفة")}</bdi></h3>
+        <div className={styles.rateTitle}>
+          <h3><bdi>{rate.room_name ?? t("Room type not provided", "لم يُذكر نوع الغرفة")}</bdi></h3>
+          {rate.room_name && <HeartButton variant="inline" label={rate.room_name} target={{ kind: "room", hotelId: String(hid), roomId: liveRoomId(rate.room_name), live: { name: rate.room_name, address: summary?.address ?? null, stars: summary?.stars ?? null, image: summary?.image ?? null, hotelName: summary?.name ?? null, bedding: rate.bedding_type } }} />}
+        </div>
         <ul className={styles.rateFacts}>
           {rate.meal_name && <li><Icon name="food" /><bdi>{mealLabel(rate.meal_name, locale === "ar" ? "ar" : "en")}</bdi></li>}
           {/* The meal plan already says whether breakfast is included; the flag is shown only without one. */}

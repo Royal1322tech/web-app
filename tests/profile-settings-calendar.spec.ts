@@ -251,15 +251,17 @@ test.describe("breadcrumbs and hidden features (mocked API)", () => {
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 
-  test("Agency Profile and Favourites are hidden from navigation, and their routes redirect", async ({ page }) => {
+  test("Agency Profile is hidden from navigation and redirects; Favourites is in the account menu", async ({ page }) => {
     await signedIn(page);
     await page.goto(`${APP}/profile`);
-    await expect(page.locator('a[href="/agency"], a[href="/agency/edit"], a[href="/favourites"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/agency"], a[href="/agency/edit"]')).toHaveCount(0);
     await page.getByRole("button", { name: "Account menu", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Account menu", exact: true }).getByRole("link", { name: /Agency Profile|Favourites/ })).toHaveCount(0);
+    const menu = page.getByRole("region", { name: "Account menu", exact: true });
+    await expect(menu.getByRole("link", { name: /Agency Profile/ })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "My Favourites" })).toHaveAttribute("href", "/favourites");
     await page.goto(`${APP}/agency`);
     await expect(page).toHaveURL(/\/profile$/);
     await page.goto(`${APP}/favourites`);
-    await expect(page).toHaveURL(new RegExp(`${APP}/$`));
+    await expect(page.locator("[data-favourites-page]")).toBeVisible();
   });
 });

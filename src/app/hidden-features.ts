@@ -3,5 +3,5 @@
  * true to show the feature again (navigation, links, buttons and routes all read these flags).
  */
 export const agencyProfileVisible = false;
-/** Favourites need somewhere to save: demo builds use this browser; real sign-in waits for an API (see favourites-store.ts). */
+/** Favourites: saved in this browser for each signed-in user and company (see favourites-store.ts). */
 export { favouritesAvailable as favouritesVisible } from "@/features/favourites/favourites-store";

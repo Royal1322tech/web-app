@@ -38,6 +38,8 @@
 .rate[data-selectable="true"]:hover { border-color: color-mix(in srgb, var(--rv-gold) 45%, var(--border)); box-shadow: var(--elevation-3); }
 .rate[data-selectable="false"] { background: #fbfcfe; }
 .rateInfo { display: grid; gap: var(--space-2); min-width: 0; }
+.rateTitle { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.rateTitle h3 { align-self: center; }
 .rateInfo h3 { margin: 0; font-size: var(--font-size-base); font-weight: var(--weight-bold); overflow-wrap: anywhere; }
 .rateFacts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .rateFacts li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--rounded-pill); background: #f1f5fa; color: #34485f; font-size: var(--font-size-xs); font-weight: var(--weight-semibold); }

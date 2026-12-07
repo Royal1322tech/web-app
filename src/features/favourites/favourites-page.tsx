@@ -9,7 +9,12 @@ import { roomsForHotel } from "@/features/hotels/data/rooms.fixture";
 import { hotelDisplayAddress, hotelDisplayName } from "@/features/hotels/lib/presentation";
 import { useLocale } from "@/features/localization/locale-provider";
 import { savedHotelCatalog } from "@/features/preferences/saved-hotel-catalog";
-import { favouriteKey, favourites, favouritesAvailable, useFavourites, type FavouriteItem } from "./favourites-store";
+import { useTravelPreferences } from "@/features/preferences/travel-preferences";
+import { defaultSearchCriteria } from "@/features/hotels/lib/default-hotel-search";
+import { hotelImageUrl } from "@/features/hotels/lib/live-hotels";
+import { roomsPath, type RoomsHotelSummary } from "@/features/hotels/lib/rooms-route";
+import { stayQuery } from "@/features/hotels/lib/stay-query";
+import { favouriteKey, favourites, useFavourites, type FavouriteItem } from "./favourites-store";
 import { HeartButton } from "./heart-button";
 import styles from "./favourites-page.module.css";
 
@@ -39,13 +44,10 @@ export function FavouritesPage() {
   };
   const tabs: [Tab, string, number][] = [["hotels", t("Hotels", "الفنادق"), hotels.length], ["rooms", t("Rooms", "الغرف"), rooms.length]];
 
-  if (!favouritesAvailable) {
-    return <Workspace title={t("My Favourites", "مفضلتي")}><div className={styles.state} data-favourites-state="unavailable"><h2>{t("Favourites aren't available yet", "المفضلة غير متاحة حاليًا")}</h2><p>{t("Saving hotels and rooms to your account is coming soon.", "حفظ الفنادق والغرف في حسابك سيتوفر قريبًا.")}</p><Link className="button button--primary" to="/search">{t("Explore hotels", "استكشف الفنادق")}</Link></div></Workspace>;
-  }
   return (
     <Workspace title={t("My Favourites", "مفضلتي")}>
       <div className={styles.page} data-favourites-page>
-        <p className={styles.note}><Icon name="info" aria-hidden="true" />{t("Saved on this browser. Prices aren't saved: check availability for current prices and cancellation terms.", "محفوظة في هذا المتصفح. لا تُحفظ الأسعار: تحقق من التوفر لمعرفة الأسعار وشروط الإلغاء الحالية.")}</p>
+        <p className={styles.note}><Icon name="info" aria-hidden="true" />{t("Prices aren't saved: check availability for current prices and cancellation terms.", "لا تُحفظ الأسعار: تحقق من التوفر لمعرفة الأسعار وشروط الإلغاء الحالية.")}</p>
         <div className={styles.tabs} role="tablist" aria-label={t("Favourites", "المفضلة")}>
           {tabs.map(([key, label, count]) => (
             <button key={key} id={`${id}-tab-${key}`} type="button" role="tab" aria-selected={tab === key} aria-controls={`${id}-panel`} tabIndex={tab === key ? 0 : -1} className={styles.tab} onClick={() => setTab(key)} onKeyDown={onKey}>
@@ -87,8 +89,42 @@ function Missing({ item, label }: { item: FavouriteItem; label: string }) {
   );
 }
 
+/** A hotel or room saved from the live search: the details its card showed, and a fresh rooms search. */
+function LiveFavourite({ item }: { item: FavouriteItem }) {
+  const { t } = useLocale();
+  const preferences = useTravelPreferences();
+  const live = item.live!;
+  const hid = Number(item.hotelId);
+  const room = item.kind === "room";
+  const fallback = room ? t("Saved room", "غرفة محفوظة") : t("Saved hotel", "فندق محفوظ");
+  if (!Number.isInteger(hid) || hid <= 0) return <Missing item={item} label={live.name ?? fallback} />;
+  const name = live.name ?? fallback;
+  const hotelName = room ? live.hotelName : live.name;
+  const image = hotelImageUrl(live.image);
+  const summary: RoomsHotelSummary = { hid, name: hotelName, address: live.address, stars: live.stars, image: live.image, latitude: null, longitude: null };
+  return (
+    <li className={styles.card} data-favourite-card={favouriteKey(item)}>
+      <div className={styles.media}>
+        {image ? <img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <div className={styles.noPhoto}><Icon name={room ? "bed" : "building"} aria-hidden="true" /></div>}
+        <HeartButton target={{ kind: item.kind, hotelId: item.hotelId, roomId: item.roomId, live }} label={name} />
+      </div>
+      <div className={styles.body}>
+        <h3><bdi>{name}</bdi></h3>
+        {room && hotelName && <p className={styles.muted}><Icon name="building" aria-hidden="true" /><bdi>{hotelName}</bdi></p>}
+        {!room && live.address && <p className={styles.muted}><Icon name="pin" aria-hidden="true" /><bdi>{live.address}</bdi></p>}
+        {!room && live.stars && <HotelRating stars={live.stars} />}
+        {room && live.bedding && <ul className={styles.facts}><li><Icon name="bed" aria-hidden="true" /><bdi>{live.bedding}</bdi></li></ul>}
+        <div className={styles.actions}>
+          <Link className="button button--primary" to={roomsPath(hid, stayQuery(defaultSearchCriteria(preferences.nationality)))} state={{ hotel: summary }}>{t("Check availability", "تحقق من التوفر")}</Link>
+        </div>
+      </div>
+    </li>
+  );
+}
+
 function HotelFavourite({ item }: { item: FavouriteItem }) {
   const { t, locale } = useLocale();
+  if (item.live) return <LiveFavourite item={item} />;
   const hotel = savedHotelCatalog.find((entry) => entry.id === item.hotelId);
   if (!hotel) return <Missing item={item} label={t("Saved hotel", "فندق محفوظ")} />;
   const name = hotelDisplayName(hotel.name[locale]);
@@ -114,6 +150,7 @@ function HotelFavourite({ item }: { item: FavouriteItem }) {
 
 function RoomFavourite({ item }: { item: FavouriteItem }) {
   const { t, locale } = useLocale();
+  if (item.live) return <LiveFavourite item={item} />;
   const hotel = hotelListings.find((entry) => entry.id === item.hotelId);
   const room = hotel ? roomsForHotel(hotel.id).find((entry) => entry.id === item.roomId) : undefined;
   if (!hotel || !room) return <Missing item={item} label={t("Saved room", "غرفة محفوظة")} />;

@@ -216,7 +216,6 @@ export const router = createBrowserRouter([
       },
       {
         path: "favourites",
-        // Needs somewhere to save (see favourites-store.ts): demo builds only until the API has favourites.
         ...(favouritesVisible ? { lazy: page(() => import("@/pages/favourites"), "Favourites", "المفضلة") } : { element: <Navigate to="/" replace /> }),
       },
       {

@@ -6,6 +6,7 @@ import type { B2BHotel, B2BHotelSearchResult } from "../api/b2b-hotel-search";
 import { bookingAllowed, breakfastAvailability, hotelImageUrl, mealLabel, roomOptions, verifiedPrice } from "../lib/live-hotels";
 import styles from "./live-hotel-card.module.css";
 import { ViewLocationButton } from "./view-location-button";
+import { HeartButton } from "@/features/favourites/heart-button";
 
 type ResultFlags = Pick<B2BHotelSearchResult, "pricingVerified" | "bookingEnabled" | "currency">;
 
@@ -53,6 +54,9 @@ export function LiveHotelCard({ hotel, result, variant = "full", eager = false, 
             <span className={styles.placeholderIcon} aria-hidden="true"><Icon name="building" /></span>
             <span>{t("No photo provided", "لم تُقدَّم صورة")}</span>
           </div>
+        )}
+        {hotel.hid && (
+          <HeartButton label={name} target={{ kind: "hotel", hotelId: String(hotel.hid), live: { name: hotel.name, address: hotel.address, stars, image: hotel.image, hotelName: null, bedding: null } }} />
         )}
       </div>
 

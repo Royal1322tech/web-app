@@ -3,7 +3,7 @@
 Status (2026-12-07): the B2B API has **no favourites endpoints**. `GET /api/v1/b2b/favorites`, `/favourites`, `/me/favorites`, `/favorites/hotels` and `/wishlist` all answer 404 on staging (same as an unknown route), while `/api/v1/b2b/me` answers 401 without a token.
 
 Frontend behaviour until then:
-- Real sign-in builds (staging): Favourites stays hidden — no hearts, no header icon, no menu item, `/favourites` redirects home. Nothing is saved to the browser in place of the account.
+- Real sign-in builds (staging), owner decision 2026-12-07: Favourites is enabled and frontend-only. Each signed-in user of each company has a separate list in this browser's localStorage (`royal-vacation.favourites.v3:<companyId>:<userId>`); signed out, nothing is read or written. Live hotels are keyed by `hid`, live rooms by `hid` + normalised room name, with the card's display details (name, address, stars, image, bedding); never prices, rate indexes or tokens. The list doesn't follow the user to another browser until an API exists.
 - Demo builds (sample hotels only): favourites are kept in this browser (`royal-vacation.favourites.v2`, migrating the old v1 hotel list), and the page says so.
 
 Frontend architecture ready for the API: `src/features/favourites/favourites-store.ts` (`FavouritesAdapter { list, add, remove }`, one shared load, optimistic updates with rollback, per-item in-flight guard, `reset()` for account switches). A backend adapter only has to implement the interface and be returned from `favouritesAdapter`.

@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { visit } from "./helpers/demo-login";
 
 /*
- * Favourites (demo builds: saved in this browser — the API has no favourites endpoints yet), the
- * phone Profile hub and the phone bottom navigation. Demo build on 4173; the API part uses MOCKED
- * replies on 4174 (api.royal.test), nothing reaches staging.
+ * Favourites (saved in this browser, per signed-in user and company), the phone Profile hub and the
+ * phone bottom navigation. Demo build on 4173; the API parts use MOCKED replies on 4174/4176
+ * (api.royal.test), nothing reaches staging.
  */
 const search = "/search?destination=Sharm%20El%20Sheikh&nationality=EG&checkIn=2030-11-20&checkOut=2030-11-23&rooms=%5B%7B%22adults%22%3A2%2C%22childAges%22%3A%5B%5D%7D%5D";
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -164,7 +164,7 @@ test.describe("phone profile hub with real sign-in (mocked API)", () => {
     });
   }
 
-  test("real name, wallet balance, points, API-only links; no favourites without a backend", async ({ page }) => {
+  test("real name, wallet balance, points, API-only links and Favourites", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signedIn(page);
     await page.goto("/profile");
@@ -176,7 +176,7 @@ test.describe("phone profile hub with real sign-in (mocked API)", () => {
     await expect(hub.getByRole("link", { name: "Incomplete Bookings" })).toHaveAttribute("href", "/bookings?view=incomplete");
     await expect(hub.getByRole("link", { name: "Reduce Price Requests" })).toHaveAttribute("href", "/price-requests");
     await expect(hub.getByRole("link", { name: "Customers" })).toHaveAttribute("href", "/customers");
-    await expect(page.locator('a[href="/favourites"]')).toHaveCount(0);
+    await expect(hub.getByRole("link", { name: "Favourites" })).toHaveAttribute("href", "/favourites");
   });
 
   test("an employee without wallet access sees why, not a made-up balance", async ({ page }) => {
@@ -185,5 +185,88 @@ test.describe("phone profile hub with real sign-in (mocked API)", () => {
     await page.goto("/profile");
     await expect(page.locator("[data-summary-card=wallet]")).toContainText("Company administrators only");
     await expect(page.locator("[data-summary-card=wallet]")).not.toContainText("$");
+  });
+});
+
+test.describe("favourites with real sign-in (mocked API, port 4176)", () => {
+  const APP = "http://127.0.0.1:4176";
+  const COMPANY = "8f14e45f-ceea-467a-9575-3c4b1f0b5c1a";
+  const HID = 8675779;
+  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Accept, Authorization, Content-Type, X-Locale", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+  const stay = new URLSearchParams({ destination: "dubai", nationality: "EG", checkIn: "2030-12-06", checkOut: "2030-12-09", rooms: JSON.stringify([{ adults: 2, childAges: [] }]) }).toString();
+  const profile = (userId: number, companyId = COMPANY) => ({ message: "ok", data: { user: { id: userId, name: "Laila Hassan", email: "laila@example.com" }, company: { id: companyId, name: "Nile Gate Tours", legal_name: null, display_name: "Nile Gate Tours", status: "approved", account_currency: "USD", preferred_locale: "en", country_code: "EG", city: "Alexandria", address: "1 Corniche Road", business_type: "travel_agency", registration_no: "CR-1", tax_no: null, employee_count: 12 }, membership: { role_code: "company_admin", status: "active" } } });
+  const card = { result_index: 0, hid: HID, name: "Test Hotel 1", address: "1 Test Street", stars: 4, image: null, rooms: [{ room_name: "Junior Suite", meal_name: "breakfast", has_breakfast: true, bedding_type: null, selling_price: null, booking_enabled: false }], pricing_status: "unverified", booking_enabled: false };
+  const searchReply = { success: true, code: "HOTEL_SEARCH_PREVIEW", message: "preview", data: { hotels: [card], total: 1, page: 1, per_page: 20, currency: "USD", pricing_verified: false, booking_enabled: false } };
+  const price = { verified: true, selling_price: "108.15", agency_purchase_price: "103.00", currency: "USD", price_on_request: false, taxes_at_property: [] };
+  const roomsReply = { hotel_hid: HID, rooms_token: "rooms-token-A", expires_in_seconds: 900, total: 1, rooms: [{ rate_index: 0, room_name: "Test Room 1", bedding_type: "double", meal_name: "breakfast", has_breakfast: true, price, selectable: true, booking_enabled: false }] };
+
+  async function signedIn(page: Page, user = { id: 7, company: COMPANY }) {
+    await page.addInitScript((companyId) => {
+      if (!sessionStorage.getItem("royal-travel.b2b-session.v1")) sessionStorage.setItem("royal-travel.b2b-session.v1", JSON.stringify({ token: "12|mocked", expiresAt: Date.now() + 3_600_000, companyId }));
+    }, user.company);
+    await page.route("https://api.royal.test/**", async (route) => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      const path = new URL(request.url()).pathname;
+      if (path === "/api/v1/foundation-check") return route.fulfill({ headers: cors, json: { locale: "en", direction: "ltr" } });
+      if (path === "/api/v1/b2b/me") return route.fulfill({ headers: cors, json: profile(user.id, user.company) });
+      if (path === "/api/v1/b2b/hotels/search") return route.fulfill({ headers: cors, json: searchReply });
+      if (path === `/api/v1/b2b/hotels/${HID}/rooms`) return route.fulfill({ headers: cors, json: roomsReply });
+      return route.fulfill({ status: 404, headers: cors, json: {} });
+    });
+  }
+
+  test("hotel and room hearts save to this user's list, survive a refresh and open a fresh rooms search", async ({ page }) => {
+    await signedIn(page);
+    await page.goto(`${APP}/search?${stay}`);
+    const heart = page.locator(`[data-live-hotel] [data-favourite="hotel:${HID}"]`);
+    await expect(heart).toHaveAttribute("aria-pressed", "false");
+    await heart.click();
+    await expect(heart).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/\/search\?/);
+    await expect(toast(page)).toHaveText("Hotel saved to favourites");
+
+    await page.locator("[data-live-hotel]").getByRole("link", { name: "View rooms" }).click();
+    const roomHeart = page.locator('[data-favourite="room:8675779:test room 1"]');
+    await roomHeart.click();
+    await expect(roomHeart).toHaveAttribute("aria-pressed", "true");
+
+    // Stable IDs and display details only: no tokens, prices or rate indexes are stored.
+    const stored = await page.evaluate((key) => localStorage.getItem(key), `royal-vacation.favourites.v3:${COMPANY}:7`);
+    expect(stored).toContain(`"hotelId":"${HID}"`);
+    expect(stored).not.toMatch(/token|108\.15|103\.00|rate_index|price/i);
+
+    await page.goto(`${APP}/favourites`);
+    await page.reload();
+    const list = page.locator("[data-favourites-page]");
+    await expect(list).toBeVisible();
+    await expect(list).not.toContainText(/demo|mock|coming soon|sample/i);
+    const hotelCard = list.locator(`[data-favourite-card="hotel:${HID}"]`);
+    await expect(hotelCard).toContainText("Test Hotel 1");
+    await expect(hotelCard).toContainText("1 Test Street");
+    await expect(hotelCard.getByRole("link", { name: "Check availability" })).toHaveAttribute("href", new RegExp(`^/hotels/rooms/${HID}\\?`));
+    await page.getByRole("tab", { name: /Rooms/ }).click();
+    const roomCard = list.locator('[data-favourite-card="room:8675779:test room 1"]');
+    await expect(roomCard).toContainText("Test Room 1");
+    await expect(roomCard).toContainText("Test Hotel 1");
+    await roomCard.getByRole("button", { name: "Remove Test Room 1 from favourites" }).click();
+    await expect(roomCard).toHaveCount(0);
+    await expect(list.locator("[data-favourites-state=empty]")).toBeVisible();
+  });
+
+  test("each user and company has a separate list; header, menu and phone profile link to it", async ({ page }) => {
+    await page.addInitScript(([key, hid]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify([{ kind: "hotel", hotelId: String(hid), savedAt: "2030-01-01T00:00:00.000Z", live: { name: "Other User Hotel", address: null, stars: null, image: null, hotelName: null, bedding: null } }]));
+    }, [`royal-vacation.favourites.v3:${COMPANY}:99`, HID] as const);
+    await signedIn(page, { id: 7, company: COMPANY });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${APP}/favourites`);
+    await expect(page.locator("[data-favourites-state=empty]")).toBeVisible();
+    await expect(page.getByText("Other User Hotel")).toHaveCount(0);
+    await expect(page.locator('header a[href="/favourites"]').first()).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${APP}/profile`);
+    await expect(page.locator("[data-mobile-profile]").getByRole("link", { name: "Favourites" })).toHaveAttribute("href", "/favourites");
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 });

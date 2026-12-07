@@ -437,7 +437,7 @@ test.describe("rooms → price check → review (mocked API)", () => {
         const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(await overflow()).toBeLessThanOrEqual(1);
         for (const button of await page.locator("[data-rate-index] button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        await page.locator("[data-rate-index='0'] button").click();
+        await page.locator("[data-rate-index='0'] button:not([data-favourite])").click();
         await expect(state(page)).toHaveAttribute("data-rooms-state", "review-price-changed");
         await expect(page.locator("body")).not.toContainText(/agency(?: purchase)? price|agent price|سعر (?:شراء )?(?:الوكالة|الوكيل)/i);
         await expect(page.locator("[data-sidebar-price]")).not.toContainText("103.00");
