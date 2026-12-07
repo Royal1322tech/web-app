@@ -122,7 +122,9 @@ test.describe("booking draft (mocked API)", () => {
     await toPayment(page);
     await page.getByRole("button", { name: "Create booking draft" }).click();
     await expect(page.getByRole("heading", { name: "Booking Draft Created" })).toBeFocused();
-    await expect(page.getByText("A draft is not a confirmed reservation, and no payment has been taken.")).toBeVisible();
+    // The compact draft card drops the long description; the confirmation panel states the unconfirmed status.
+    await expect(page.getByText("Draft: not confirmed yet")).toBeVisible();
+    await expect(page.getByText("Nothing has been charged and no reservation has been made.")).toBeVisible();
     await expect(page.getByText("HTL-TEST0000000001")).toBeVisible();
     await expect(page.getByRole("link", { name: "View booking" })).toHaveAttribute("href", "/bookings/b6f0c1d2-0000-4000-8000-000000000001");
     await expect(page.locator("body")).not.toContainText(confirmedWords);
@@ -140,17 +142,20 @@ test.describe("booking draft (mocked API)", () => {
         { first_name: "Youssef", last_name: "Said", guest_type: "child", room_index: 1, age: 7, is_lead: false, nationality_code: "EG" },
       ],
     });
-    // The confirmation step shows one price, the customer's; the exact wallet debit is stated only in the authorization.
+    // The confirmation step shows one price, the customer's; no debit amount and no authorization checkbox.
     const panel = page.locator("[data-confirm-view=draft]");
     await expect(panel.locator("[data-price]")).toHaveCount(1);
     await expect(panel.locator("[data-price=customer]")).toContainText("Customer selling price");
     await expect(panel.locator("[data-price=customer]")).toContainText("USD 108.15");
     await expect(panel.locator("[data-price=customer] dd")).toHaveCSS("font-weight", "600");
     await expect(panel).not.toContainText("Wallet debit on confirmation");
-    await expect(panel.getByLabel("I authorize a wallet debit of USD 103.00 when I confirm this booking.")).not.toBeChecked();
+    await expect(panel.locator("input[type=checkbox]")).toHaveCount(0);
+    await expect(panel).not.toContainText("103.00");
+    await expect(panel.locator("[data-debit-note]")).toHaveText("Confirming this booking debits your company wallet.");
     await expect(page.locator("[data-booking-step=payment] [data-price]")).toHaveCount(1);
     await expect(panel).not.toContainText(/agency(?: purchase)? price|agent price/i);
-    await expect(panel.getByRole("button", { name: "Confirm booking" })).toBeDisabled();
+    // Confirm is the explicit consent: enabled, and nothing is sent until it's clicked.
+    await expect(panel.getByRole("button", { name: "Confirm booking" })).toBeEnabled();
     expect(isIdempotencyKey(request.headers()["idempotency-key"])).toBe(true);
     expect(request.headers()["authorization"]).toBe(`Bearer ${TOKEN}`);
     expect(JSON.stringify(request.postDataJSON())).not.toContain("company_id");
@@ -348,16 +353,15 @@ test.describe("booking confirmation (mocked API)", () => {
     await page.getByRole("button", { name: "Create booking draft" }).click();
     await expect(page.locator("[data-confirm-view=draft]")).toBeVisible();
   }
-  const accept = (page: Page) => page.getByLabel(/I authorize a wallet debit of USD 103\.00/).check();
 
-  test("the price must be accepted; a double click sends one confirm, and only a confirmed reply says confirmed", async ({ page }) => {
+  test("only the Confirm click accepts the price; a double click sends one confirm, and only a confirmed reply says confirmed", async ({ page }) => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
     const calls = await mockFlow(page, () => created, { confirm: () => ({ ...state("confirmed", "confirmed", "2030-12-01T10:00:00.000000Z"), delay: held }) });
     await toDraft(page);
     const button = page.getByRole("button", { name: "Confirm booking" });
-    await expect(button).toBeDisabled();
-    await accept(page);
+    await expect(button).toBeEnabled();
+    expect(calls.confirm).toHaveLength(0);
     await button.dblclick();
     await expect(page.getByRole("button", { name: "Confirming…" })).toBeDisabled();
     release();
@@ -371,7 +375,6 @@ test.describe("booking confirmation (mocked API)", () => {
   test("200 with processing isn't shown as confirmed; the status is polled until the backend confirms", async ({ page }) => {
     const calls = await mockFlow(page, () => created, { confirm: () => state("draft", "processing"), status: () => state("confirmed", "confirmed", "2030-12-01T10:00:00.000000Z") });
     await toDraft(page);
-    await accept(page);
     await page.getByRole("button", { name: "Confirm booking" }).click();
     await expect(page.locator("[data-confirm-view=processing]")).toContainText("Supplier processing");
     await expect(page.locator("body")).not.toContainText(confirmedWords);
@@ -383,7 +386,6 @@ test.describe("booking confirmation (mocked API)", () => {
   test("an unknown outcome is never resent automatically: the status is read; Check with supplier reconciles once", async ({ page }) => {
     const calls = await mockFlow(page, () => created, { confirm: (_, call) => (call === 1 ? { abort: true } : state("draft", "processing")), status: () => state("draft", "finish_unknown") });
     await toDraft(page);
-    await accept(page);
     await page.getByRole("button", { name: "Confirm booking" }).click();
     await expect(page.locator("[data-confirm-failure=uncertain]")).toBeVisible();
     await expect(page.locator("[data-confirm-view=uncertain]")).toContainText("Outcome not confirmed yet");
@@ -403,8 +405,7 @@ test.describe("booking confirmation (mocked API)", () => {
     test(`${name}: its own message, nothing shown as confirmed`, async ({ page }) => {
       const calls = await mockFlow(page, () => created, { confirm: () => reply, status: () => state("draft", null) });
       await toDraft(page);
-      await accept(page);
-      await page.getByRole("button", { name: "Confirm booking" }).click();
+        await page.getByRole("button", { name: "Confirm booking" }).click();
       await expect(page.locator(`[data-confirm-failure=${failure}]`)).toContainText(text);
       await expect(page.getByText("SERVER WORDING")).toHaveCount(0);
       await expect(page.locator("body")).not.toContainText(confirmedWords);
@@ -416,7 +417,6 @@ test.describe("booking confirmation (mocked API)", () => {
   test("409 (already confirming or a legacy draft): the status is read instead of confirming again", async ({ page }) => {
     const calls = await mockFlow(page, () => created, { confirm: () => ({ status: 409, json: { message: "x" } }), status: () => state("draft", "form_unknown") });
     await toDraft(page);
-    await accept(page);
     await page.getByRole("button", { name: "Confirm booking" }).click();
     await expect(page.locator("[data-confirm-failure=conflict]")).toBeVisible();
     await expect(page.locator("[data-confirm-view=manual_review]")).toContainText("Manual review");
@@ -449,7 +449,8 @@ test.describe("booking confirmation (mocked API)", () => {
     await page.getByRole("button", { name: "إنشاء مسودة حجز" }).click();
     await expect(page.locator("[data-confirm-view=draft] [data-price=customer]")).toContainText("سعر البيع للعميل");
     await expect(page.locator("[data-price=wallet-debit]")).toHaveCount(0);
-    await page.getByLabel(/أوافق على خصم 103\.00 دولار أمريكي/).check();
+    await expect(page.locator("[data-debit-note]")).toHaveText("تأكيد هذا الحجز يخصم المبلغ من محفظة شركتك.");
+    await expect(page.locator("[data-confirm-view=draft]")).not.toContainText("103.00");
     await page.getByRole("button", { name: "تأكيد الحجز" }).click();
     await expect(page.locator("[data-confirm-view=uncertain]")).toContainText("لم تتأكد النتيجة بعد");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

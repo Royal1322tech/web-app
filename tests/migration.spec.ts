@@ -123,13 +123,13 @@ test("search validation, rooms, child ages, query navigation and browser history
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("filters, sorting and comparison; Favourites is hidden for now", async ({
+test("filters, sorting and comparison; Favourites hearts in the demo build", async ({
   page,
 }) => {
   await visit(page, "/search");
   await expect(page.locator("article").first()).toBeVisible();
-  // Favourites is hidden for now: no heart buttons, no navigation item, and its route goes home.
-  await expect(page.getByRole("button", { name: /^Favourite:/ })).toHaveCount(0);
+  // Demo builds keep favourites in this browser: each result has its heart.
+  await expect(page.locator("[data-favourite^='hotel:']").first()).toBeVisible();
   await page.getByLabel("Hotel Name", { exact: true }).fill("does-not-exist");
   await expect(page.getByText("No hotels match")).toBeVisible();
   await page.getByLabel("Hotel Name", { exact: true }).fill("");
@@ -145,9 +145,9 @@ test("filters, sorting and comparison; Favourites is hidden for now", async ({
     .getByRole("dialog")
     .getByRole("button", { name: "Close", exact: true })
     .click();
-  await expect(page.getByRole("link", { name: "Favourites", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: /Favourites/ })).toHaveCount(0);
   await page.goto("/favourites");
-  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  await expect(page.locator("[data-favourites-page]")).toBeVisible();
 });
 
 test("gallery, room and rate dialogs, chart, map", async ({ page }) => {

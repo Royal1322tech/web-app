@@ -1,4 +1,4 @@
-import { favouritesVisible } from "@/app/hidden-features";
+import { useFavouriteToggle } from "@/features/favourites/heart-button";
 import { hotelDisplayAddress, hotelDisplayName } from "../lib/presentation";
 import { stayQuery } from "../lib/stay-query";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
@@ -25,18 +25,21 @@ export function FavouriteButton({
   hotel: Pick<HotelSummary, "id" | "name">;
 }) {
   const { locale, t } = useLocale();
-  const { ids, toggle } = useHotelPreferences("favourites");
-  const active = ids.includes(hotel.id);
-  if (!favouritesVisible) return null;
+  const favourite = useFavouriteToggle({ kind: "hotel", hotelId: hotel.id });
+  if (!favourite.available) return null;
+  const name = hotelDisplayName(hotel.name[locale]);
   return (
     <button
       type="button"
       className={styles.heart}
-      aria-pressed={active}
-      aria-label={`${t("Favourite", "المفضلة")}: ${hotelDisplayName(hotel.name[locale])}`}
-      onClick={() => toggle(hotel.id)}
+      aria-pressed={favourite.saved}
+      aria-busy={favourite.busy || undefined}
+      aria-label={favourite.saved ? t(`Remove ${name} from favourites`, `إزالة ${name} من المفضلة`) : t(`Save ${name} to favourites`, `حفظ ${name} في المفضلة`)}
+      title={favourite.saved ? t("Remove from favourites", "إزالة من المفضلة") : t("Save to favourites", "حفظ في المفضلة")}
+      data-favourite={`hotel:${hotel.id}`}
+      onClick={favourite.onClick}
     >
-      <Icon name="heart" fill={active ? "currentColor" : "none"} />
+      <Icon name="heart" fill={favourite.saved ? "currentColor" : "none"} />
     </button>
   );
 }

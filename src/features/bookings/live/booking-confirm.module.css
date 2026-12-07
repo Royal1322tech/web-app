@@ -10,15 +10,15 @@
 .viewIcon[data-view="uncertain"], .viewIcon[data-view="manual_review"] { background: #eaf2fb; color: var(--royal, #0b4a8b); }
 .panel p { margin: 0; line-height: 1.55; }
 .prices { margin: 0; }
-.prices > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; min-width: 0; padding: 14px 16px; border-radius: 12px; background: var(--subtle, #f4f7fb); }
-.prices dt { color: var(--muted); font-size: 14px; font-weight: 600; }
-.prices dd { margin: 0; color: var(--navy); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.panel label.accept { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: var(--navy); font-weight: 600; cursor: pointer; }
-.accept input { flex-shrink: 0; width: 20px; height: 20px; margin-top: 2px; accent-color: var(--primary); }
+.prices > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-width: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--subtle, #f4f7fb); }
+.prices dt { color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
+.prices dd { margin: 0; color: var(--navy); font-size: 24px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.debitNote { color: #34485f; font-size: 14px; font-weight: 600; }
 .note { color: var(--muted); font-size: 14px; }
 .warning { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #fff4e5; color: #7a4a00; font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3, 12px); }
-.actions > :global(.button) { min-height: 44px; }
+.actions > :global(.button) { min-height: 48px; padding-inline: 28px; font-weight: 700; }
+.actions > :global(.button--primary) { min-width: 200px; }
 @media (max-width: 599px) {
-  .actions > :global(.button) { flex: 1 1 100%; justify-content: center; }
+  .actions > :global(.button) { flex: 1 1 100%; justify-content: center; min-width: 0; }
 }

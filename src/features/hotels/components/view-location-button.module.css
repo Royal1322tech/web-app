@@ -5,6 +5,6 @@
 /* A map pin is not directional: never mirror it in right-to-left layouts. */
 :global([dir="rtl"]) .button svg { rotate: none; transform: none; }
 .button:disabled { pointer-events: none; }
-.loading, .failed { position: fixed; inset-block-end: 16px; inset-inline-start: 50%; z-index: 1000; padding: 8px 14px; border-radius: 999px; background: var(--navy); color: #fff; font-size: 14px; transform: translateX(-50%); }
+.loading, .failed { position: fixed; inset-block-end: calc(16px + var(--bottom-nav-space, 0px)); inset-inline-start: 50%; z-index: 1000; padding: 8px 14px; border-radius: 999px; background: var(--navy); color: #fff; font-size: 14px; transform: translateX(-50%); }
 :global([dir="rtl"]) .loading, :global([dir="rtl"]) .failed { transform: translateX(50%); }
 .failed { background: var(--error); }

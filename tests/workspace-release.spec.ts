@@ -137,8 +137,8 @@ test('policy acknowledgment gates the flow, persists within an attempt and reset
   await expect(page.getByText('Cancellation schedule not supplied for this offer.')).toBeVisible();
   await expect(page.locator('.policy-table tbody tr')).toHaveCount(0);
   await expect(page.locator('.policy-conditions-empty')).toBeVisible();
-  await expect(page.getByText('Hotel Norms', { exact: true })).toBeVisible();
-  await expect(page.getByText('Terms & Conditions', { exact: true })).toBeVisible();
+  await expect(page.getByText('Hotel Norms', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Terms & Conditions', { exact: true })).toHaveCount(0);
   await expect(page.locator('.policy-compact-accordion[open]')).toHaveCount(0);
   const acknowledge = page.getByRole('checkbox', { name: /I have reviewed the cancellation and stay information/ });
   await expect(acknowledge).not.toBeChecked();
@@ -216,7 +216,8 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) for (const locale of 
   test(`workspace, points and comparison remain usable at ${width}px ${locale}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await visit(page, '/profile');
+    // Phones open the account hub at /profile; the profile details page is one tap away.
+    await visit(page, width < 768 ? '/profile?view=details' : '/profile');
     await selectLanguage(page, locale);
     await closeHeaderMenu(page);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
@@ -254,13 +255,13 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) for (const locale of 
   });
 }
 
-test('Favourites is hidden: no hearts on hotel cards and its route goes home', async ({ page }) => {
+test('Favourites (demo build): hearts on hotel cards, a header link, no main-navigation item', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await visit(page, '/');
-  await expect(page.getByRole('button', { name: /^Favourite:/ })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Favourites', exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-favourite^="hotel:"]').first()).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: /Favourites/ })).toHaveCount(0);
   await page.goto('/favourites');
-  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  await expect(page.locator('[data-favourites-page]')).toBeVisible();
 });
 
 for (const locale of ['en', 'ar']) test(`enhanced workspace and comparison meet accessibility checks in ${locale}`, async ({ page }) => {

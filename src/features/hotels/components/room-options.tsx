@@ -1,4 +1,5 @@
 import { cancellationPolicyLabels } from "../cancellation-policy";
+import { HeartButton } from "@/features/favourites/heart-button";
 import { demoOfferIsSelectable } from "@/features/demo/room-policy";
 import { ResponsiveImage as Image } from "@/components/ui/responsive-image";
 import { useEffect, useId, useRef, useState } from "react";
@@ -152,6 +153,7 @@ export function RoomOptions({
                   >
                     {t("Room Details", "تفاصيل الغرفة")}
                   </button>
+                  <HeartButton variant="inline" target={{ kind: "room", hotelId: hotel.id, roomId: room.id }} label={room.name[locale]} />
                 </div>
                 <div id={panelId} hidden={!isOpen}>
                   {room.rates.map((rate, index) => (

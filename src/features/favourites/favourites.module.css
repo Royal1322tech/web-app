@@ -1,0 +1,15 @@
+/* Favourites: the site's tokens only. */
+.heart { position: absolute; z-index: 2; inset-block-start: 8px; inset-inline-end: 8px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--navy); box-shadow: var(--elevation-1); cursor: pointer; }
+.heart::before { content: ""; position: absolute; inset: -2px; border-radius: 50%; }
+.heart svg { width: 20px; height: 20px; }
+.heart[aria-pressed="true"] { color: var(--error); }
+.heart:hover { border-color: var(--primary); }
+.heart:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.heart[aria-busy="true"] { opacity: .7; cursor: progress; }
+.heart:disabled { cursor: wait; opacity: .6; }
+.heartInline { position: relative; inset: auto; width: 44px; height: 44px; box-shadow: none; }
+.toast { position: fixed; z-index: 60; inset-inline: 16px; inset-block-end: calc(16px + var(--bottom-nav-space, 0px)); width: fit-content; max-width: min(420px, calc(100vw - 32px)); margin-inline: auto; padding: 10px 16px; border-radius: var(--rounded-md); background: var(--navy); color: #fff; font-size: var(--font-size-sm); font-weight: var(--weight-semibold); box-shadow: var(--elevation-2); opacity: 0; transform: translateY(8px); transition: opacity .18s ease, transform .18s ease; pointer-events: none; }
+.toast[data-visible] { opacity: 1; transform: none; }
+.toast[data-tone="error"] { background: var(--error); }
+.toast:empty { padding: 0; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; transform: none; } }

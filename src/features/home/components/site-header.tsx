@@ -74,7 +74,7 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
           ["/", t("Home", "الرئيسية"), "home"], ["/search", t("Search", "بحث"), "search"],
           ["/car-rental", t("Car Rental", "تأجير السيارات"), "car"], ["/bookings", t("My Bookings", "حجوزاتي"), "calendar"],
           ["/group-quotation", t("Group Quotation", "عرض سعر للمجموعات"), "users"],
-          ["/wallet", t("Wallet", "المحفظة"), "tag"], ...(favouritesVisible ? [["/favourites", t("Favourites", "المفضلة"), "heart"]] : []), ["/contact", t("Contact Us", "تواصل معنا"), "headset"],
+          ["/wallet", t("Wallet", "المحفظة"), "tag"], ["/contact", t("Contact Us", "تواصل معنا"), "headset"],
         ] as [string, string, IconName][]).map(([href, label, icon]) => <Link key={href} to={href} aria-current={active(href) ? "page" : undefined} onClick={close}><Icon name={icon} className={styles.navIcon} aria-hidden="true" />{label}</Link>)}
       </nav>
       <div id="header-tools" className={styles.tools}>
@@ -83,6 +83,7 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
           <TravelPreferences />
         </div>
         <div className={styles.icons}>
+          {favouritesVisible && demoSessionActive && <Link className={styles.favouritesLink} to="/favourites" onClick={close} aria-label={t("My Favourites", "مفضلتي")} title={t("My Favourites", "مفضلتي")} aria-current={active("/favourites") ? "page" : undefined}><Icon name="heart" /><span className={styles.iconLabel} aria-hidden="true">{t("Favourites", "المفضلة")}</span></Link>}
           <Link to="/notifications" onClick={close} aria-label={t("Notifications", "الإشعارات")} title={t("Notifications", "الإشعارات")}><Icon name="bell" /><span className={styles.iconLabel} aria-hidden="true">{t("Notifications", "الإشعارات")}</span></Link>
           {/* The example checkout isn't the real booking flow (rooms → draft → confirm), so real sign-in has no cart. */}
           {!apiAuthEnabled && <Link to="/booking/summary" onClick={close} aria-label={t("Booking summary", "ملخص الحجز")} title={t("Booking summary", "ملخص الحجز")}><Icon name="cart" /></Link>}
@@ -92,7 +93,7 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
           {([
             [t("Bookings", "الحجوزات"), [["/bookings", t("My Bookings", "حجوزاتي")], ["/car-rental/bookings", t("My Rentals", "تأجيراتي")], ["/tickets", t("My Tickets", "تذاكري")], ...(apiAuthEnabled ? [["/customers", t("Customers", "العملاء")], ["/price-requests", t("Price Requests", "طلبات الأسعار")]] : [])]],
             [t("Finance", "المالية"), [["/wallet", t("Wallet", "المحفظة")], ["/points", t("Points", "النقاط")], ["/transactions", t("Transactions", "المعاملات")], ["/invoices", t("Invoices", "الفواتير")]]],
-            [t("Account", "الحساب"), [["/profile", t("My Profile", "ملفي الشخصي")], ["/account/settings", t("Account Settings", "إعدادات الحساب")]]],
+            [t("Account", "الحساب"), [["/profile", t("My Profile", "ملفي الشخصي")], ...(favouritesVisible ? [["/favourites", t("My Favourites", "مفضلتي")]] : []), ["/account/settings", t("Account Settings", "إعدادات الحساب")]]],
           ] as [string, string[][]][]).map(([group, links]) => (
             <div key={group} className={styles.accountGroup} role="group" aria-label={group}>
               <p className={styles.accountGroupLabel} aria-hidden="true">{group}</p>

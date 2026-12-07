@@ -1,0 +1,128 @@
+import { useSyncExternalStore, type ComponentType } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { favouritesVisible } from "@/app/hidden-features";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { apiAuthEnabled } from "@/features/auth/auth-config";
+import { useDemo } from "@/features/demo/demo-provider";
+import { demoFinance } from "@/features/demo/fixtures";
+import { demoPoints, pointsSummary } from "@/features/demo/points-data";
+import { useMoney } from "@/features/demo/shared";
+import { classifyFinanceError, fetchFinance, formatCents, type Finance, type FinanceFailure } from "@/features/finance/b2b-finance";
+import { LanguageSelector } from "@/features/localization/language-selector";
+import { useLocale } from "@/features/localization/locale-provider";
+import { useLoyalty } from "@/features/loyalty/use-loyalty";
+import { useB2BResource } from "@/lib/api/use-b2b-resource";
+import styles from "./mobile-profile.module.css";
+
+const PHONE = "(max-width: 767px)";
+function usePhone() {
+  return useSyncExternalStore(
+    (listener) => { const query = matchMedia(PHONE); query.addEventListener("change", listener); return () => query.removeEventListener("change", listener); },
+    () => matchMedia(PHONE).matches,
+    () => false,
+  );
+}
+
+/**
+ * /profile: on phones, the account hub (unless ?view=details asks for the personal information page);
+ * tablets and desktops keep the existing profile page unchanged.
+ */
+export function ProfileRoute({ Details }: { Details: ComponentType }) {
+  const phone = usePhone();
+  const [params] = useSearchParams();
+  return phone && params.get("view") !== "details" ? <MobileProfileHub /> : <Details />;
+}
+
+type Row = { to: string; label: string; icon: IconName };
+
+function MobileProfileHub() {
+  const { t } = useLocale();
+  const { profile, signOut } = useDemo();
+  const navigate = useNavigate();
+  const name = profile.contact || t("Your account", "حسابك");
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  const groups: [string, Row[]][] = [
+    [t("Account", "الحساب"), [
+      { to: "/profile?view=details", label: t("Personal Information", "المعلومات الشخصية"), icon: "id" },
+      ...(apiAuthEnabled ? [{ to: "/customers", label: t("Customers", "العملاء"), icon: "users" as IconName }] : []),
+      ...(favouritesVisible ? [{ to: "/favourites", label: t("Favourites", "المفضلة"), icon: "heart" as IconName }] : []),
+      { to: "/account/settings", label: t("Settings", "الإعدادات"), icon: "lock" },
+    ]],
+    [t("Bookings & Requests", "الحجوزات والطلبات"), [
+      { to: "/bookings", label: t("My Bookings", "حجوزاتي"), icon: "calendar" },
+      ...(apiAuthEnabled ? [{ to: "/bookings?view=incomplete", label: t("Incomplete Bookings", "الحجوزات غير المكتملة"), icon: "hourglass" as IconName }] : []),
+      { to: "/car-rental/bookings", label: t("My Rentals", "تأجيراتي"), icon: "car" },
+      { to: "/tickets", label: t("My Tickets", "تذاكري"), icon: "document" },
+      { to: "/group-quotation", label: t("Group Quotations", "عروض أسعار المجموعات"), icon: "users" },
+      { to: "/group-requests", label: t("My Group Requests", "طلبات مجموعاتي"), icon: "people" },
+      ...(apiAuthEnabled ? [{ to: "/price-requests", label: t("Reduce Price Requests", "طلبات تخفيض السعر"), icon: "priceDown" as IconName }] : []),
+    ]],
+    [t("Finance", "المالية"), [
+      { to: "/transactions", label: t("Transactions", "المعاملات"), icon: "tag" },
+      { to: "/invoices", label: t("Invoices", "الفواتير"), icon: "document" },
+    ]],
+    [t("Support", "الدعم"), [{ to: "/contact", label: t("Contact Us", "تواصل معنا"), icon: "headset" }]],
+  ];
+  const logOut = () => { void signOut().then((result) => navigate(result === "confirmed" ? "/welcome" : "/login", { replace: true, state: result === "confirmed" ? undefined : { notice: "logout-unconfirmed" } })); };
+  return (
+    <main className={styles.page} data-mobile-profile>
+      <title>{`${t("My Profile", "ملفي الشخصي")} | Royal Vacation`}</title>
+      <header className={styles.top}>
+        <h1>{t("My Profile", "ملفي الشخصي")}</h1>
+        <div className={styles.tools}>
+          <LanguageSelector />
+          <Link to="/notifications" className={styles.toolIcon} aria-label={t("Notifications", "الإشعارات")} title={t("Notifications", "الإشعارات")}><Icon name="bell" /></Link>
+        </div>
+      </header>
+      <Link to="/profile?view=details" className={styles.identity} data-profile-identity>
+        <span className={styles.avatar} aria-hidden="true">{initials}</span>
+        <span className={styles.who}><strong><bdi>{name}</bdi></strong>{profile.name && <small><bdi>{profile.name}</bdi></small>}<span className={styles.edit}>{t("View and edit personal information", "عرض وتعديل المعلومات الشخصية")}</span></span>
+        <Icon name="chevronEnd" className={styles.chevron} aria-hidden="true" />
+      </Link>
+      <div className={styles.summary}>{apiAuthEnabled ? <><LiveWallet /><LivePoints /></> : <><DemoWallet /><DemoPoints /></>}</div>
+      {groups.map(([title, rows]) => (
+        <section key={title} className={styles.group} aria-label={title}>
+          <h2>{title}</h2>
+          <ul>{rows.map((row) => <li key={row.to}><Link to={row.to} className={styles.row}><span className={styles.rowIcon} aria-hidden="true"><Icon name={row.icon} /></span><span>{row.label}</span><Icon name="chevronEnd" className={styles.chevron} aria-hidden="true" /></Link></li>)}</ul>
+        </section>
+      ))}
+      <button type="button" className={`button button--danger ${styles.logout}`} onClick={logOut}><Icon name="signOut" aria-hidden="true" />{t("Log Out", "تسجيل الخروج")}</button>
+    </main>
+  );
+}
+
+function SummaryCard({ to, icon, label, value, note }: { to: string; icon: IconName; label: string; value: React.ReactNode; note?: string }) {
+  return (
+    <Link to={to} className={styles.card} data-summary-card={to.slice(1)}>
+      <span className={styles.cardIcon} aria-hidden="true"><Icon name={icon} /></span>
+      <span className={styles.cardLabel}>{label}</span>
+      <strong className={styles.cardValue}>{value}</strong>
+      {note && <small className={styles.cardNote}>{note}</small>}
+    </Link>
+  );
+}
+
+function LiveWallet() {
+  const { t, locale } = useLocale();
+  const { state } = useB2BResource<Finance, FinanceFailure>("finance", (token, signal) => fetchFinance({ token, signal }), classifyFinanceError);
+  const value = state.status === "done" ? <bdi dir="ltr">{formatCents(state.data.account.wallet_available_cents, state.data.account.currency, locale)}</bdi> : state.status === "loading" ? <span className={styles.loading}>{t("Loading…", "جارٍ التحميل…")}</span> : "—";
+  const note = state.status === "error" ? (state.failure === "forbidden" ? t("Company administrators only", "لمسؤولي الشركة فقط") : t("Not available right now", "غير متاح حاليًا")) : undefined;
+  return <SummaryCard to="/wallet" icon="tag" label={t("My Wallet", "محفظتي")} value={value} note={note} />;
+}
+function LivePoints() {
+  const { t, locale } = useLocale();
+  const { state } = useLoyalty();
+  const available = state.status === "done" ? state.loyalty.available : null;
+  const value = state.status === "loading" ? <span className={styles.loading}>{t("Loading…", "جارٍ التحميل…")}</span> : available === null ? "—" : <bdi>{new Intl.NumberFormat(locale).format(available)}</bdi>;
+  const note = state.status === "error" ? (state.failure === "forbidden" ? t("Not available for your role", "غير متاح لدورك") : t("Not available right now", "غير متاح حاليًا")) : state.status === "done" && available === null ? t("Not available right now", "غير متاح حاليًا") : undefined;
+  return <SummaryCard to="/points" icon="star" label={t("My Points", "نقاطي")} value={value} note={note} />;
+}
+function DemoWallet() {
+  const { t } = useLocale();
+  const money = useMoney();
+  return <SummaryCard to="/wallet" icon="tag" label={t("My Wallet", "محفظتي")} value={<bdi>{money(demoFinance.available)}</bdi>} />;
+}
+function DemoPoints() {
+  const { t, locale } = useLocale();
+  return <SummaryCard to="/points" icon="star" label={t("My Points", "نقاطي")} value={<bdi>{new Intl.NumberFormat(locale).format(pointsSummary(demoPoints).balance)}</bdi>} />;
+}

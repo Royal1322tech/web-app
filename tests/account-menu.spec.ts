@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { visit } from "./helpers/demo-login";
 import { openHeaderTools } from "./helpers/header";
 
-const LINKS = ["/bookings", "/car-rental/bookings", "/tickets", "/wallet", "/points", "/transactions", "/invoices", "/profile", "/account/settings"];
+const LINKS = ["/bookings", "/car-rental/bookings", "/tickets", "/wallet", "/points", "/transactions", "/invoices", "/profile", "/favourites", "/account/settings"];
 
 for (const width of [320, 375, 768, 1440]) {
   for (const locale of ["en", "ar"]) {

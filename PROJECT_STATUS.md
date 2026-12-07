@@ -8,6 +8,18 @@
 - Success clears any stale session (`b2bSession.signOut`) and the pending sign-in step, then redirects to sign-in with a confirmation notice.
 - Tests: `tests/password-recovery.spec.ts` (new, mocked); `auth-integration` and `ui-polish` updated (only `/verify-otp` remains "unavailable").
 
+## Booking draft / Payment Details polish — 2026-12-07 (local, not committed)
+- `booking-draft-form.tsx`: compact "Booking Draft Created" card (icon, title, reference, View booking); the long draft description is removed. The confirmation panel still says "Draft: not confirmed yet / Nothing has been charged".
+- `booking-confirm.module.css`: stronger Customer price, quieter consent row, larger Confirm button. Logic, payloads and amounts are unchanged.
+- Owner decision: the wallet-debit checkbox and its amount (the agency price) are removed. The Confirm booking click is the explicit consent: `accept_price: true` is sent only from it, with the single-request guard unchanged. A one-line note without an amount keeps the disclosure: "Confirming this booking debits your company wallet." This applies to the shared confirmation panel, so the booking details page too.
+
+## Policy step, Favourites, phone Profile and bottom navigation — 2026-12-07 (local, not committed)
+- **Hotel booking step 3:** Hotel Norms and Terms & Conditions cards, the "Share these terms…" sentence and its Contact Royal Vacation link removed (EN/AR; live flow and the demo checkout). Policy card, stay summary, stepper, countdown, prices and the mandatory acknowledgement (reset on policy change) unchanged.
+- **Favourites:** shared store (`src/features/favourites/`) used by every heart (search results, home cards, hotel gallery, room rows), header heart icon beside notifications, account menu and sidebar link, new My Favourites page (Hotels / Rooms tabs, skeleton, empty, error/retry, rollback toast). No prices stored; "Check availability" re-enters the normal flow. **Blocker:** no favourites API (404 on staging) — real sign-in builds keep it hidden; demo builds use browser storage. Contract: `docs/favourites-backend-contract.md`.
+- **Phone Profile (<768px):** `/profile` is an account hub (name/company from the session, wallet available balance from GET /b2b/finance, points from GET /b2b/loyalty, grouped menu, log out); `/profile?view=details` and tablets/desktops keep the existing profile page. Not linked (no page exists): Payment Methods. API-only items (Customers, Incomplete Bookings, Reduce Price Requests) follow the existing visibility rules.
+- **Phone bottom navigation:** Home, Hotels, Cars, Bookings, Profile; signed-in pages only; hidden on booking steps, car-rental checkout, vouchers, invoices, ticket forms and print; safe-area aware with a spacer so content isn't covered.
+- Tests: `tests/favourites-profile-nav.spec.ts` (demo build + mocked API), updated policy-step/workspace/ux specs.
+
 ## Car with driver booking flow — 2026-12-06 (staging)
 - Nine screens (landing with five service types, vehicles with filters and sorting, vehicle details, booking details, review, payment, request saved, printable summary, my bookings and booking details) under `src/features/car-rental/with-driver/`; contract and notes: `docs/CAR_RENTAL_DEMO.md`.
 - Enabled by `VITE_ENABLE_CAR_RENTAL_DEMO=true` in `.env.production`; Playwright's other builds override it empty (old car rental stays tested).
@@ -52,7 +64,7 @@ Measured with Lighthouse 12.8 mobile on local production builds (same preview se
 - Voucher Cancellation Policy shows only the backend's free-cancellation deadline (date, time and the policy's timezone); otherwise the policy's state or "Not supplied". No date is invented and nothing is subtracted.
 - Room rate cards: "Free cancellation until 07 Dec 2030" from each rate's own policy, date in its timezone; expired, non-refundable, conditional and missing states keep their own toned labels.
 - Support tickets: offered for confirmed and cancelled bookings (completed ones still need `confirmed_at`); the API still decides.
-- Payment step and draft confirmation show only the Customer selling price; the exact wallet debit stays in the mandatory authorization checkbox. Payloads and amounts are unchanged.
+- Payment step and draft confirmation show only the Customer selling price; the wallet debit amount and authorization checkbox were removed (see 2026-12-07). Payloads and amounts are unchanged.
 - Tests: `booking-policy-step`, `b2b-booking-draft`, `b2b-live-account` updated (mocked).
 
 ## Accounting Review removed from the website — 2026-12-03

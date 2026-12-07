@@ -153,7 +153,8 @@ test.describe("profile: your details (mocked API)", () => {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((l) => localStorage.setItem("royal-vacation.locale", l), locale);
       await signedIn(page, () => ({}));
-      await page.goto("/profile");
+      // Phones open the account hub at /profile; the details page is ?view=details.
+      await page.goto("/profile?view=details");
       await page.locator("[data-profile-form]").getByRole("button", { name: locale === "ar" ? "تعديل" : "Edit" }).click();
       await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

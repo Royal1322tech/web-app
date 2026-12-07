@@ -262,12 +262,12 @@ for (const locale of ["en", "ar"] as const) {
   test(`${locale}: invoice, profile (editing) and points fit every width`, async ({ page }) => {
     test.setTimeout(150_000);
     await signedIn(page, { locale, invoice: cancelled });
-    for (const [path, ready] of [[`/bookings/${B}/invoice`, "[data-invoice-state=done]"], ["/profile", "[data-live-profile]"], ["/points", "[data-loyalty-state=done]"]]) {
+    for (const [path, ready] of [[`/bookings/${B}/invoice`, "[data-invoice-state=done]"], ["/profile?view=details", "[data-live-profile]"], ["/points", "[data-loyalty-state=done]"]]) {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(APP + path);
       await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
       await expect(page.locator(ready)).toBeVisible();
-      if (path === "/profile") {
+      if (path.startsWith("/profile")) {
         await page.locator("[data-profile-form] button").first().click();
         await page.locator("[data-profile-company] button").first().click();
       }
@@ -278,7 +278,7 @@ for (const locale of ["en", "ar"] as const) {
           expect(Math.round((await action.boundingBox())!.height), `${path} ${width}px`).toBeGreaterThanOrEqual(44);
         }
       }
-      if (process.env.SHOTS && path === "/profile") for (const width of [390, 1440]) { await page.setViewportSize({ width, height: 900 }); await page.screenshot({ path: `${process.env.SHOTS}/edit-${locale}-${width}.png`, fullPage: true }); }
+      if (process.env.SHOTS && path.startsWith("/profile")) for (const width of [390, 1440]) { await page.setViewportSize({ width, height: 900 }); await page.screenshot({ path: `${process.env.SHOTS}/edit-${locale}-${width}.png`, fullPage: true }); }
     }
   });
 }

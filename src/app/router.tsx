@@ -18,6 +18,8 @@ import {
 } from "react-router-dom";
 import { LocaleProvider } from "@/features/localization/locale-provider";
 import { PageTitle } from "@/components/layout/page-title";
+import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { FavouritesAnnouncer } from "@/features/favourites/heart-button";
 
 // Loaded when Home actually renders: signed-out visitors at "/" see Welcome instead (session gate), so
 // they no longer download the home page's code before the welcome page can start.
@@ -65,6 +67,8 @@ function Root() {
       <div ref={content} className="route-entrance">
         <DemoSessionGate />
       </div>
+      <MobileBottomNav />
+      <FavouritesAnnouncer />
       <ScrollRestoration />
     </LocaleProvider>
   );
@@ -212,7 +216,7 @@ export const router = createBrowserRouter([
       },
       {
         path: "favourites",
-        // Hidden for now (see hidden-features.ts): direct visits go home; saved favourites are kept.
+        // Needs somewhere to save (see favourites-store.ts): demo builds only until the API has favourites.
         ...(favouritesVisible ? { lazy: page(() => import("@/pages/favourites"), "Favourites", "المفضلة") } : { element: <Navigate to="/" replace /> }),
       },
       {
@@ -345,7 +349,11 @@ export const router = createBrowserRouter([
           { path: "price-requests", lazy: async () => ({ Component: (await import("@/features/hotels/components/price-requests-page")).PriceRequestsPage }) },
           { path: "invoices", lazy: async () => ({ Component: (await import("@/features/demo/invoices")).InvoiceHistoryPage }) },
           // My Profile: the real profile (GET/PATCH /b2b/me) with real sign-in; the example otherwise.
-          { path: "profile", lazy: async () => ({ Component: apiAuthEnabled ? (await import("@/features/account/live-profile-page")).LiveProfilePage : (await import("@/features/demo/profile-settings")).ProfilePage }) },
+          { path: "profile", lazy: async () => {
+            // Phones get the account hub; tablets and desktops the existing profile page.
+            const [{ ProfileRoute }, Details] = await Promise.all([import("@/features/account/mobile-profile"), apiAuthEnabled ? import("@/features/account/live-profile-page").then((m) => m.LiveProfilePage) : import("@/features/demo/profile-settings").then((m) => m.ProfilePage)]);
+            return { Component: () => <ProfileRoute Details={Details} /> };
+          } },
           { path: "account/settings", lazy: async () => ({ Component: (await import("@/features/account/account-settings-page")).AccountSettingsPage }) },
           // Agency Profile is hidden for now (see hidden-features.ts): its routes open My Profile.
           agencyProfileVisible ? {

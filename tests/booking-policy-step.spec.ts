@@ -72,8 +72,10 @@ test.describe("booking step 3", () => {
     await expect(sidebar(page)).toContainText("Dec 6, 2030");
     await expect(page.locator("[data-policy-acknowledgement]")).toContainText("free cancellation until Dec 6, 2030");
     await expect(page.locator("[data-booking-stage]")).not.toContainText(/Not provided|none were supplied|103\.00/);
-    await expect(page.locator("[data-stay-terms]")).toContainText("Hotel Norms");
-    await expect(page.locator("[data-stay-terms]")).toContainText("Terms & Conditions");
+    // Simplified step: no Hotel Norms / Terms & Conditions cards, no "share these terms" note or contact link.
+    await expect(page.locator("[data-stay-terms]")).toHaveCount(0);
+    await expect(page.locator("[data-booking-step=policy]")).not.toContainText(/Hotel Norms|Terms & Conditions|Share these terms/);
+    await expect(page.locator("[data-policy-acknowledgement]").getByRole("link", { name: "Contact Royal Vacation" })).toHaveCount(0);
     await expect(toPaymentButton(page)).toBeDisabled();
     await ack(page).check();
     await toPaymentButton(page).click();

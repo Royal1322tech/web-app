@@ -61,7 +61,7 @@ for (const width of [375, 1440]) {
       await expect(page).toHaveURL(/\/login$/);
       await submitDemoLogin(page);
       await expect(page).toHaveURL(/\/$/);
-      await visit(page, "/profile");
+      await visit(page, "/profile?view=details");
       await expect(page.locator(".profile-overview")).toContainText("Horizon Travel — Demo Agency");
       await openHeaderTools(page);
       await expect(account()).toHaveAttribute("aria-expanded", "false");
@@ -76,15 +76,19 @@ for (const width of [375, 1440]) {
         await page.locator(`.workspace-nav a[href="${path}"]`).click();
         await expect(page).toHaveURL(new RegExp(`${path}$`));
         await expect(page.locator(".demo-session-gate")).toHaveCount(0);
+        // On phones /profile opens the Profile hub (no workspace nav); continue from the details view.
+        if (path === "/profile" && width < 768) await visit(page, "/profile?view=details");
       }
       await openHeaderTools(page);
       await account().click();
       await page.locator('header a[href="/profile"]').click();
-      await expect(account()).toHaveAttribute("aria-expanded", "false");
+      // On phones the Profile hub replaces the site header, so there is no account trigger to check.
+      if (width >= 768) await expect(account()).toHaveAttribute("aria-expanded", "false");
       await expect(page).toHaveURL(/\/profile$/);
       await page
         .getByRole("button", {
-          name: locale === "en" ? "Sign Out" : "تسجيل الخروج",
+          // Desktop profile says "Sign Out"; the phone Profile hub says "Log Out".
+          name: locale === "en" ? /^(Sign Out|Log Out)$/ : "تسجيل الخروج",
           exact: true,
         })
         .click();

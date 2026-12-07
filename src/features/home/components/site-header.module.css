@@ -7,6 +7,7 @@
 .icons { display:flex; align-items:center; gap:2px; padding:0 2px; background:var(--subtle); border:1px solid var(--border); border-radius:12px; }
 .icons > a { display:grid; place-items:center; width:44px; height:44px; border-radius:10px; color:var(--navy); transition:background-color 160ms ease, color 160ms ease; }
 .icons > a:hover { background:#fff; color:var(--royal); }
+.icons > a[aria-current="page"] { background:#fff; color:var(--royal); }
 .icons > a:focus-visible { outline:2px solid var(--royal); outline-offset:-2px; }
 .icons svg { width:20px; height:20px; }
 .guest { display:flex; gap:8px; }
@@ -85,6 +86,7 @@
 /* Phone/tablet menu refinements. Desktop (1200px+) is unchanged: these icons and labels are hidden there. */
 .navIcon, .iconLabel { display: none; }
 @media (max-width: 1199px) {
+  .icons > a.favouritesLink { display: none; } /* desktop-only shortcut; the account menu and phone Profile list Favourites */
   .expanded .menuPanel { gap: 4px; }
   .expanded .navigation { gap: 2px; padding: 0 0 6px; }
   .navigation a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 15px; }

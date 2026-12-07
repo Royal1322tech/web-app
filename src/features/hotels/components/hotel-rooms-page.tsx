@@ -41,7 +41,7 @@ import { BookingDraftForm, type BookingStage } from "./booking-draft-form";
 // The original booking flow's cancellation card and policy sections, shown with what the API supplies (nothing yet).
 import { CancellationPolicySummary } from "@/features/bookings/live/cancellation-policy-view";
 import { policyKind, policyLine } from "@/features/bookings/live/cancellation-policy-model";
-import { BookingPolicyCard, PolicyAcknowledgement, UnsuppliedStayTerms, type SelectedPolicy } from "./booking-policy-step";
+import { BookingPolicyCard, PolicyAcknowledgement, type SelectedPolicy } from "./booking-policy-step";
 import "@/features/demo/workspace.css";
 import type { ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
 import { CatalogShell } from "./catalog-shell";
@@ -739,7 +739,6 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
               <h3 id={`${ackId}-policy`} ref={stageHeading} tabIndex={-1} className={styles.policyTitle}>{t("Cancellation Policy", "سياسة الإلغاء")}</h3>
               <p className={styles.note}>{t("Review the conditions supplied for your selected room and rate.", "راجع الشروط المقدمة للغرفة والسعر المحددين.")}</p>
               <BookingPolicyCard selected={selectedPolicy} roomName={roomName ?? t("Room type not provided", "لم يُذكر نوع الغرفة")} mealName={step.rate.meal_name ? mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en") : null} />
-              <UnsuppliedStayTerms />
               <PolicyAcknowledgement selected={selectedPolicy} checked={policyReviewed} onChange={(checked) => setAcknowledged(checked ? policySignature : null)}>
                 <div className={styles.stepActions}>
                   <button type="button" className="button button--outline" onClick={() => go(2)}>{t("Back to guest details", "العودة إلى بيانات الضيوف")}</button>

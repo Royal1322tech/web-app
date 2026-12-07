@@ -16,7 +16,6 @@ import { HotelSearchForm } from "@/features/home/components/hotel-search-form";
 import { SystemState } from "@/components/ui/system-state";
 import { Icon } from "@/components/ui/icon";
 import { hotels } from "@/features/hotels/data/hotels.fixture";
-import { HotelPolicySections } from "./hotel-policy-sections";
 import { AccommodationVoucher } from "./accommodation-voucher";
 import { useDemo, totalFor } from "./demo-provider";
 import type { DemoBookingOutcome } from "./demo-provider";
@@ -366,10 +365,6 @@ export function CancellationPolicyPage() {
               policy={selection.rate.cancellationPolicy}
               roomName={selection.room.name[locale]}
               rateName={selection.rate.board[locale]}
-            />
-            <HotelPolicySections
-              hotel={hotels.find((item) => item.id === selection.hotelId)}
-              rate={selection.rate}
             />
             <section className="workspace-card policy-acknowledgement">
               <label className="choice-label">

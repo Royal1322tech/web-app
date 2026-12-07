@@ -244,7 +244,7 @@ test("account workspace navigation appears only on appropriate pages", async ({ 
 for (const [width, layout] of [[1440, "sidebar"], [1024, "row"], [375, "row"]] as const) {
   test(`account navigation is a compact ${layout} at ${width}px without page overflow`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await visit(page, "/profile");
+    await visit(page, "/profile?view=details");
     const nav = (await page.locator(".workspace-nav").boundingBox())!;
     const heading = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
     if (layout === "sidebar") {

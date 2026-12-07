@@ -1,9 +1,4 @@
-import { Suspense } from "react";
-import { Favourites } from "@/features/hotels/components/favourites";
+import { FavouritesPage } from "@/features/favourites/favourites-page";
 export default function Page() {
-  return (
-    <Suspense>
-      <Favourites />
-    </Suspense>
-  );
+  return <FavouritesPage />;
 }

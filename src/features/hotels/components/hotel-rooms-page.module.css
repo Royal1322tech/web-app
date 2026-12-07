@@ -123,11 +123,15 @@
 .leadChoice { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: var(--font-size-sm); cursor: pointer; }
 .leadChoice input { width: 18px; height: 18px; accent-color: var(--primary); }
 .draftError { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--rounded-md); background: #fff4f5; color: var(--error); font-weight: var(--weight-semibold); }
-.draftDone { display: grid; gap: var(--space-2); padding: var(--space-4) var(--space-5); border: 1px solid color-mix(in srgb, var(--success) 35%, var(--border)); border-radius: var(--rounded-lg); background: #f2faf6; }
-.draftDone h3 { display: inline-flex; align-items: center; gap: 8px; color: var(--success); outline: none; }
+.draftDone { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--success) 30%, var(--border)); border-radius: var(--rounded-lg); background: #f2faf6; }
 .draftDone[hidden] { display: none; }
-.draftDone h3 svg { width: 20px; height: 20px; }
-.draftDone p { margin: 0; color: #34485f; }
+.draftDoneIcon { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--success) 15%, white); color: var(--success); }
+.draftDoneIcon svg { width: 18px; height: 18px; }
+.draftDoneText { display: grid; flex: 1 1 220px; gap: 2px; min-width: 0; }
+.draftDone h3 { color: var(--success); font-size: var(--font-size-md, 16px); font-weight: var(--weight-bold, 700); line-height: 1.3; outline: none; }
+.draftDone .draftReference { color: #34485f; font-size: var(--font-size-sm); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.draftDone > :global(.button) { flex: none; min-height: 44px; }
+@media (max-width: 599px) { .draftDone > :global(.button) { flex: 1 1 100%; justify-content: center; } }
 @media (max-width: 1023px) and (min-width: 721px) {
   .guestRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .guestLabel { grid-column: 1 / -1; padding-block-end: 0; }

@@ -1,5 +1,5 @@
 import { apiAuthEnabled } from "@/features/auth/auth-config";
-import { agencyProfileVisible } from "@/app/hidden-features";
+import { agencyProfileVisible, favouritesVisible } from "@/app/hidden-features";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "@/components/ui/icon";
@@ -79,6 +79,7 @@ export function WorkspaceNavigation() {
           <p className="workspace-nav__label" id={`${id}-account`}>{t("Account", "الحساب")}</p>
           <NavLink to="/profile">{t("My Profile", "ملفي الشخصي")}</NavLink>
           {agencyProfileVisible && <NavLink to="/agency">{t("Agency Profile", "ملف الوكالة")}</NavLink>}
+          {favouritesVisible && <NavLink to="/favourites">{t("My Favourites", "مفضلتي")}</NavLink>}
           <NavLink to="/notifications">{t("Notifications", "الإشعارات")}</NavLink>
           <NavLink to="/account/settings">{t("Account Settings", "إعدادات الحساب")}</NavLink>
           {demoSessionActive && (

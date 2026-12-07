@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { Icon } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
 import type { CancellationPolicy } from "@/features/bookings/live/b2b-cancellation";
@@ -8,7 +7,7 @@ import styles from "./booking-policy-step.module.css";
 /*
  * Booking step 3. The terms come with the price check (or, when it doesn't repeat them, with the
  * selected rate); no booking exists yet, so no booking endpoint is called. Hotel norms and rate terms
- * aren't part of either reply, so they are listed compactly as not supplied. No refund amount is shown
+ * aren't part of either reply and are not shown. No refund amount is shown
  * before confirmation (Estimated Refund belongs to Booking Details and the cancellation dialog).
  */
 export interface SelectedPolicy {
@@ -52,24 +51,6 @@ export function BookingPolicyCard({ selected, roomName, mealName }: { selected: 
   );
 }
 
-export function UnsuppliedStayTerms() {
-  const { t } = useLocale();
-  const rows = [
-    { icon: "people" as const, title: t("Hotel Norms", "سياسات الفندق"), text: t("Not supplied for this rate.", "لم تُقدَّم لهذا السعر.") },
-    { icon: "document" as const, title: t("Terms & Conditions", "الشروط والأحكام"), text: t("No hotel or rate terms were supplied.", "لم تُقدَّم شروط للفندق أو السعر.") },
-  ];
-  return (
-    <ul className={styles.terms} data-stay-terms="not-supplied">
-      {rows.map((row) => (
-        <li key={row.icon}>
-          <span className={styles.icon} aria-hidden="true"><Icon name={row.icon} /></span>
-          <div><h4>{row.title}</h4><p>{row.text}</p></div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export function PolicyAcknowledgement({ selected, checked, onChange, children }: { selected: SelectedPolicy; checked: boolean; onChange: (checked: boolean) => void; children: React.ReactNode }) {
   const { t, locale } = useLocale();
   const supplied = selected.kind !== "unavailable";
@@ -79,12 +60,7 @@ export function PolicyAcknowledgement({ selected, checked, onChange, children }:
         <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
         <span>{policyAcknowledgement(selected.policy, selected.kind, locale, t)}</span>
       </label>
-      <p>
-        {supplied
-          ? t("Share these terms with your customer before you continue.", "شارك هذه الشروط مع عميلك قبل المتابعة.")
-          : t("This isn't an acceptance of cancellation terms: none were supplied.", "هذا ليس قبولًا لشروط إلغاء، فلم تُقدَّم أي شروط.")}{" "}
-        <Link to="/contact">{t("Contact Royal Vacation", "تواصل مع رويال فاكيشن")}</Link>
-      </p>
+      {!supplied && <p>{t("This isn't an acceptance of cancellation terms: none were supplied.", "هذا ليس قبولًا لشروط إلغاء، فلم تُقدَّم أي شروط.")}</p>}
       {children}
     </section>
   );

@@ -1,0 +1,34 @@
+/* The phone account hub. Site tokens only. */
+.page { display: grid; gap: var(--space-4); min-width: 0; max-width: 640px; margin: 0 auto; padding: 12px 16px var(--space-6); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 52px; }
+.top h1 { margin: 0; color: var(--navy); font-size: 22px; font-weight: var(--weight-bold); }
+.tools { display: flex; align-items: center; gap: var(--space-2); }
+.toolIcon { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--navy); }
+.toolIcon svg { width: 20px; height: 20px; }
+.toolIcon:focus-visible, .identity:focus-visible, .card:focus-visible, .row:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.identity { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--rounded-lg); background: var(--surface); box-shadow: var(--elevation-1); color: inherit; text-decoration: none; }
+.avatar { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 20px; font-weight: var(--weight-bold); }
+.who { display: grid; gap: 1px; min-width: 0; }
+.who strong { color: var(--navy); font-size: var(--font-size-lg); line-height: 1.3; overflow-wrap: anywhere; }
+.who small { color: var(--muted); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+.edit { margin-top: 2px; color: var(--primary); font-size: var(--font-size-sm); font-weight: var(--weight-semibold); }
+.chevron { flex: none; width: 18px; height: 18px; color: var(--muted); }
+:global([dir="rtl"]) .chevron { transform: scaleX(-1); }
+.summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.card { display: grid; align-content: start; gap: 4px; min-width: 0; min-height: 112px; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--rounded-lg); background: var(--surface); box-shadow: var(--elevation-1); color: inherit; text-decoration: none; }
+.cardIcon { display: grid; place-items: center; width: 36px; height: 36px; margin-block-end: 4px; border-radius: 10px; background: var(--subtle); color: var(--primary); }
+.cardIcon svg { width: 18px; height: 18px; }
+.cardLabel { color: var(--muted); font-size: var(--font-size-sm); font-weight: var(--weight-semibold); }
+.cardValue { color: var(--navy); font-size: 18px; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cardNote { color: var(--muted); font-size: var(--font-size-xs); line-height: 1.35; }
+.loading { color: var(--muted); font-size: var(--font-size-sm); font-weight: var(--weight-regular); }
+.group { display: grid; gap: var(--space-2); }
+.group h2 { margin: 0; padding-inline: 4px; color: var(--muted); font-size: var(--font-size-sm); font-weight: var(--weight-semibold); }
+.group ul { margin: 0; padding: 0; list-style: none; overflow: hidden; border: 1px solid var(--border); border-radius: var(--rounded-lg); background: var(--surface); }
+.group li + li { border-block-start: 1px solid var(--border); }
+.row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 52px; padding: 6px var(--space-4); color: var(--navy); font-weight: var(--weight-semibold); text-decoration: none; }
+.row span:nth-child(2) { overflow-wrap: anywhere; line-height: 1.3; }
+.rowIcon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--subtle); color: var(--primary); }
+.rowIcon svg { width: 18px; height: 18px; }
+.row:active { background: var(--subtle); }
+.logout { justify-content: center; min-height: 48px; }

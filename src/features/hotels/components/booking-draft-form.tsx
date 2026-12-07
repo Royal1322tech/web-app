@@ -125,10 +125,13 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
         <p className={styles.stepEyebrow}>{result ? t("05 · RESULT", "٠٥ · النتيجة") : t("04 · PAYMENT DETAILS", "٠٤ · بيانات الدفع")}</p>
         {/* Result: the backend's status (below) is the outcome; the draft notice would contradict it. */}
         <section className={styles.draftDone} data-draft-state="created" aria-labelledby={`${formId}-done`} hidden={result}>
-          <h3 id={`${formId}-done`} ref={successRef} tabIndex={-1}><Icon name="check" />{t("Booking Draft Created", "تم إنشاء مسودة الحجز")}</h3>
-          <p>{t("The guest details and this price check were saved as a booking draft. A draft is not a confirmed reservation, and no payment has been taken.", "تم حفظ بيانات الضيوف وهذا التحقق من السعر كمسودة حجز. المسودة ليست حجزًا مؤكدًا، ولم يتم أي دفع.")}</p>
-          {reference}
-          <div className={styles.actions}>{viewBooking}</div>
+          {/* Compact: the confirmation panel below states that nothing is confirmed or charged yet. */}
+          <span className={styles.draftDoneIcon} aria-hidden="true"><Icon name="check" /></span>
+          <div className={styles.draftDoneText}>
+            <h3 id={`${formId}-done`} ref={successRef} tabIndex={-1}>{t("Booking Draft Created", "تم إنشاء مسودة الحجز")}</h3>
+            {reference}
+          </div>
+          {viewBooking}
         </section>
         {created.next_step === "confirm" && (
           <BookingConfirmPanel
@@ -418,7 +421,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
         {prices.currency !== "USD" && <p className={styles.note} data-confirm-blocked="currency">{t("Confirmation is available for USD bookings only.", "التأكيد متاح لحجوزات الدولار الأمريكي فقط.")}</p>}
         <ol className={styles.paymentSteps}>
           <li>{t("Create the booking draft: nothing is charged and nothing is reserved.", "أنشئ مسودة الحجز: لا يتم أي خصم ولا يُحجز أي شيء.")}</li>
-          <li>{t("Authorize the wallet debit and confirm. Your wallet is charged only then.", "وافق على الخصم من المحفظة وأكّد. لا تُخصم محفظتك إلا عندها.")}</li>
+          <li>{t("Confirm the booking. Your wallet is charged only then.", "أكّد الحجز. لا تُخصم محفظتك إلا عندها.")}</li>
         </ol>
         {failureNote}
         <div className={styles.stepActions}>

@@ -17,8 +17,8 @@ test("booking records omit catalogue actions while search results keep them", as
   await visit(page, search);
   const result = page.locator('article[class*="resultCard"]').first();
   await expect(result.getByRole("button", { name: "Compare" })).toBeVisible();
-  // Favourites is hidden for now, so search results show no heart.
-  await expect(result.locator('[class*="heart"]')).toHaveCount(0);
+  // Demo builds save favourites in this browser, so each result has its heart.
+  await expect(result.locator('[data-favourite]')).toHaveCount(1);
 });
 
 test("transactional flows hide the account navigation and account pages keep it", async ({ page }) => {

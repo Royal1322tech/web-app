@@ -55,8 +55,8 @@ const failureText: Record<ConfirmFailure, Text> = {
 };
 
 /**
- * Confirms a booking draft (API builds). The exact wallet debit is shown and must be accepted
- * explicitly; one confirmation request runs at a time. A response is shown as confirmed only when
+ * Confirms a booking draft (API builds). The Confirm booking click is the explicit authorization of the
+ * wallet debit (its amount, the agency price, isn't displayed); one confirmation request runs at a time. A response is shown as confirmed only when
  * the backend says confirmed. An unknown outcome is never retried automatically: the status is read
  * instead, and "Check with supplier" reconciles the same attempt on request.
  */
@@ -77,7 +77,6 @@ export function BookingConfirmPanel({ bookingId, agencyPurchasePrice, customerTo
   const id = useId();
   const lang = locale === "ar" ? "ar" : "en";
   const [state, setState] = useState<BookingConfirmation | null>(initial);
-  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState<"confirm" | "status" | null>(null);
   const [failure, setFailure] = useState<{ kind: ConfirmFailure; retryAt?: number } | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -161,7 +160,7 @@ export function BookingConfirmPanel({ bookingId, agencyPurchasePrice, customerTo
 
       {view === "draft" && (
         <>
-          {/* Only the customer's price is shown as a price; the exact wallet debit is stated in the authorization below. */}
+          {/* Customer price only: the wallet debit amount (the agency price) is never shown. */}
           {money(customerTotal) && (
             <dl className={styles.prices}>
               <div data-price="customer"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd><bdi dir="ltr">{money(customerTotal)}</bdi></dd></div>
@@ -175,12 +174,9 @@ export function BookingConfirmPanel({ bookingId, agencyPurchasePrice, customerTo
               {onRefreshRates && <button type="button" className="button button--outline" onClick={onRefreshRates}>{t("Refresh rates", "تحديث الأسعار")}</button>}
             </p>
           )}
-          {canConfirm && (
-            <label className={styles.accept}>
-              <input type="checkbox" checked={accepted} disabled={!!busy} onChange={(event) => setAccepted(event.target.checked)} />
-              <span>{t(`I authorize a wallet debit of USD ${agencyPurchasePrice} when I confirm this booking.`, `أوافق على خصم ${agencyPurchasePrice} دولار أمريكي من محفظة الشركة عند تأكيد هذا الحجز.`)}</span>
-            </label>
-          )}
+          {/* Owner decision (2026-12-07): no authorization checkbox and no debit amount (it is the agency price).
+              The deliberate Confirm booking click is the consent; accept_price is sent only from that click. */}
+          {canConfirm && <p className={styles.debitNote} data-debit-note>{t("Confirming this booking debits your company wallet.", "تأكيد هذا الحجز يخصم المبلغ من محفظة شركتك.")}</p>}
         </>
       )}
 
@@ -197,7 +193,7 @@ export function BookingConfirmPanel({ bookingId, agencyPurchasePrice, customerTo
 
       <div className={styles.actions}>
         {canConfirm && (
-          <button type="button" className="button button--primary" disabled={!accepted || !!busy || waitSeconds > 0} onClick={() => void send()}>
+          <button type="button" className="button button--primary" disabled={!!busy || waitSeconds > 0} onClick={() => void send()}>
             {busy === "confirm" ? t("Confirming…", "جارٍ التأكيد…") : t("Confirm booking", "تأكيد الحجز")}
           </button>
         )}

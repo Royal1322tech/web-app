@@ -90,8 +90,7 @@ test.describe("five booking steps (mocked API)", () => {
     // 3. Cancellation policy: the API doesn't send one, so none is invented.
     await expect(current(page)).toContainText("Cancellation Policy");
     await expect(page.locator("[data-policy=not-provided]")).toContainText("Cancellation terms not supplied");
-    await expect(page.locator("[data-booking-step=policy]")).toContainText("Hotel Norms");
-    await expect(page.locator("[data-booking-step=policy]")).toContainText("Terms & Conditions");
+    await expect(page.locator("[data-booking-step=policy]")).not.toContainText(/Hotel Norms|Terms & Conditions|Share these terms/);
     await expect(page.locator("[data-booking-step=policy]")).not.toContainText(/free cancellation|refundable until|rate is non-refundable\.$/i);
     await expect(page.locator("[data-sidebar-policy=unavailable]")).toContainText("Not supplied");
     // Continuing needs the review acknowledgement, which isn't an acceptance of terms (none were supplied).
@@ -131,11 +130,10 @@ test.describe("five booking steps (mocked API)", () => {
     await expect(progress(page).getByRole("button")).toHaveCount(0);
     await expect(current(page)).toContainText("Payment Details");
     const confirm = page.getByRole("button", { name: "Confirm booking" });
-    await expect(confirm).toBeDisabled();
+    await expect(confirm).toBeEnabled();
     expect(calls.confirm).toHaveLength(0);
 
     // 5. Result: only the backend's state. "Processing" isn't shown as confirmed.
-    await page.getByLabel(/I authorize a wallet debit of USD 103\.00/).check();
     await confirm.click();
     await expect(current(page)).toContainText("Result");
     await expect(page.locator("[data-booking-step=result]")).toContainText("05 · RESULT");
@@ -195,6 +193,44 @@ test.describe("five booking steps (mocked API)", () => {
       await check("policy");
       await toPayment(page);
       await check("payment");
+    });
+  }
+
+  for (const locale of ["en", "ar"] as const) {
+    test(`${locale}: the draft card is compact, Confirm is the only authorization and no debit amount is shown, and it fits 320px to 1920px`, async ({ page }) => {
+      await mock(page, { locale });
+      await page.setViewportSize({ width: 390, height: 900 });
+      test.setTimeout(120_000);
+      await page.goto(roomsUrl);
+      await button(page, "Select room", "اختيار الغرفة").click();
+      await toGuests(page);
+      await fillGuest(page);
+      await toPolicy(page);
+      await toPayment(page);
+      await button(page, "Create booking draft", "إنشاء مسودة حجز").click();
+      const card = page.locator("[data-draft-state=created]");
+      await expect(card).toBeVisible();
+      // No long draft description; the panel keeps the unconfirmed status.
+      await expect(card.locator("p")).toHaveCount(1);
+      await expect(page.locator("[data-confirm-view=draft] h3")).toBeVisible();
+      // Customer price is the only price; the exact debit is the mandatory authorization's label.
+      await expect(page.locator("[data-confirm-view=draft] dl > div")).toHaveCount(1);
+      // The wallet debit (agency price, USD 103.00) is never displayed; there is no checkbox.
+      await expect(page.locator("body")).not.toContainText("103.00");
+      await expect(page.locator("[data-confirm-view=draft] input[type=checkbox]")).toHaveCount(0);
+      await expect(button(page, "Confirm booking", "تأكيد الحجز")).toBeEnabled();
+      for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow, `draft ${width}px`).toBeLessThanOrEqual(0);
+        for (const action of await page.locator("[data-booking-step=payment] :is(.button, button):visible").all()) {
+          expect(Math.round((await action.boundingBox())!.height), `draft ${width}px`).toBeGreaterThanOrEqual(44);
+        }
+      }
+      await page.setViewportSize({ width: 375, height: 900 });
+      await page.screenshot({ path: `test-results/draft-card-${locale}-375.png`, fullPage: true });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.screenshot({ path: `test-results/draft-card-${locale}-1440.png`, fullPage: true });
     });
   }
 });
