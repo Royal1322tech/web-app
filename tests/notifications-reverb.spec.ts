@@ -140,8 +140,16 @@ test.describe("Reverb notification hints (mocked WebSocket)", () => {
     const server = await setup(page);
     await signIn(page, "a");
     await expect.poll(() => server.sockets.length ? subscribes(server.sockets[0]).length : 0).toBe(1);
-    // The catch-up refetch after subscribing (debounced), then nothing more while subscribed.
-    await page.clock.runFor(1_000);
+    // Wait for the catch-up refetch after subscribing (the sign-in check plus one more), until the count is
+    // stable; then nothing more is requested while subscribed.
+    let seen = -1;
+    await expect.poll(async () => {
+      await page.clock.runFor(1_000);
+      const now = count(server, "GET /b2b/notifications/unread-count");
+      const stable = now === seen && now >= 2;
+      seen = now;
+      return stable;
+    }).toBe(true);
     const before = count(server, "GET /b2b/notifications/unread-count");
     await page.clock.runFor(130_000);
     expect(count(server, "GET /b2b/notifications/unread-count")).toBe(before);
