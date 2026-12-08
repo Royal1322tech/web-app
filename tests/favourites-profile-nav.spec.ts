@@ -192,7 +192,7 @@ test.describe("favourites with real sign-in (mocked API, port 4176)", () => {
   const APP = "http://127.0.0.1:4176";
   const COMPANY = "8f14e45f-ceea-467a-9575-3c4b1f0b5c1a";
   const HID = 8675779;
-  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Accept, Authorization, Content-Type, X-Locale", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Accept, Authorization, Content-Type, X-Locale", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS" };
   const stay = new URLSearchParams({ destination: "dubai", nationality: "EG", checkIn: "2030-12-06", checkOut: "2030-12-09", rooms: JSON.stringify([{ adults: 2, childAges: [] }]) }).toString();
   const profile = (userId: number, companyId = COMPANY) => ({ message: "ok", data: { user: { id: userId, name: "Laila Hassan", email: "laila@example.com" }, company: { id: companyId, name: "Nile Gate Tours", legal_name: null, display_name: "Nile Gate Tours", status: "approved", account_currency: "USD", preferred_locale: "en", country_code: "EG", city: "Alexandria", address: "1 Corniche Road", business_type: "travel_agency", registration_no: "CR-1", tax_no: null, employee_count: 12 }, membership: { role_code: "company_admin", status: "active" } } });
   const card = { result_index: 0, hid: HID, name: "Test Hotel 1", address: "1 Test Street", stars: 4, image: null, rooms: [{ room_name: "Junior Suite", meal_name: "breakfast", has_breakfast: true, bedding_type: null, selling_price: null, booking_enabled: false }], pricing_status: "unverified", booking_enabled: false };
@@ -200,7 +200,10 @@ test.describe("favourites with real sign-in (mocked API, port 4176)", () => {
   const price = { verified: true, selling_price: "108.15", agency_purchase_price: "103.00", currency: "USD", price_on_request: false, taxes_at_property: [] };
   const roomsReply = { hotel_hid: HID, rooms_token: "rooms-token-A", expires_in_seconds: 900, total: 1, rooms: [{ rate_index: 0, room_name: "Test Room 1", bedding_type: "double", meal_name: "breakfast", has_breakfast: true, price, selectable: true, booking_enabled: false }] };
 
-  async function signedIn(page: Page, user = { id: 7, company: COMPANY }) {
+  /** The server's saved hotels for the signed-in user (GET/POST/DELETE /b2b/favorites/hotels), and the calls made. */
+  type Server = { saved: Map<number, Record<string, unknown>>; calls: string[] };
+  async function signedIn(page: Page, user = { id: 7, company: COMPANY }): Promise<Server> {
+    const server: Server = { saved: new Map(), calls: [] };
     await page.addInitScript((companyId) => {
       if (!sessionStorage.getItem("royal-travel.b2b-session.v1")) sessionStorage.setItem("royal-travel.b2b-session.v1", JSON.stringify({ token: "12|mocked", expiresAt: Date.now() + 3_600_000, companyId }));
     }, user.company);
@@ -210,14 +213,27 @@ test.describe("favourites with real sign-in (mocked API, port 4176)", () => {
       const path = new URL(request.url()).pathname;
       if (path === "/api/v1/foundation-check") return route.fulfill({ headers: cors, json: { locale: "en", direction: "ltr" } });
       if (path === "/api/v1/b2b/me") return route.fulfill({ headers: cors, json: profile(user.id, user.company) });
-      if (path === "/api/v1/b2b/hotels/search") return route.fulfill({ headers: cors, json: searchReply });
-      if (path === `/api/v1/b2b/hotels/${HID}/rooms`) return route.fulfill({ headers: cors, json: roomsReply });
+      if (path === "/api/v1/b2b/hotels/search") return route.fulfill({ headers: cors, json: { ...searchReply, data: { ...searchReply.data, hotels: [{ ...card, is_favorite: server.saved.has(HID) }] } } });
+      if (path === `/api/v1/b2b/hotels/${HID}/rooms`) return route.fulfill({ headers: cors, json: { ...roomsReply, hotel: { is_favorite: server.saved.has(HID), latitude: null, longitude: null } } });
+      if (path.startsWith("/api/v1/b2b/favorites/hotels")) {
+        server.calls.push(`${request.method()} ${path}${request.method() === "POST" ? ` ${request.postData()}` : ""}`);
+        if (request.method() === "POST") {
+          const { hid } = request.postDataJSON() as { hid: number };
+          const existed = server.saved.has(hid);
+          server.saved.set(hid, { id: 1, hid, supplier_code: "ratehawk", is_favorite: true, created_at: "2030-11-20T10:00:00Z", name: "Test Hotel 1", address: "1 Test Street", stars: 4, image: null, latitude: null, longitude: null });
+          return route.fulfill({ status: existed ? 200 : 201, headers: cors, json: { success: true, data: server.saved.get(hid) } });
+        }
+        if (request.method() === "DELETE") { server.saved.delete(Number(path.split("/").pop())); return route.fulfill({ headers: cors, json: { success: true } }); }
+        const items = [...server.saved.values()];
+        return route.fulfill({ headers: cors, json: { success: true, data: { current_page: 1, data: items, per_page: 24, total: items.length, last_page: 1 } } });
+      }
       return route.fulfill({ status: 404, headers: cors, json: {} });
     });
+    return server;
   }
 
-  test("hotel and room hearts save to this user's list, survive a refresh and open a fresh rooms search", async ({ page }) => {
-    await signedIn(page);
+  test("hotel hearts save on the server, room hearts in this user's browser list; both survive a refresh and open a fresh rooms search", async ({ page }) => {
+    const server = await signedIn(page);
     await page.goto(`${APP}/search?${stay}`);
     const heart = page.locator(`[data-live-hotel] [data-favourite="hotel:${HID}"]`);
     await expect(heart).toHaveAttribute("aria-pressed", "false");
@@ -225,16 +241,21 @@ test.describe("favourites with real sign-in (mocked API, port 4176)", () => {
     await expect(heart).toHaveAttribute("aria-pressed", "true");
     await expect(page).toHaveURL(/\/search\?/);
     await expect(toast(page)).toHaveText("Hotel saved to favourites");
+    expect(server.calls).toEqual([`POST /api/v1/b2b/favorites/hotels {"hid":${HID},"language":"en"}`]);
 
     await page.locator("[data-live-hotel]").getByRole("link", { name: "View rooms" }).click();
     const roomHeart = page.locator('[data-favourite="room:8675779:test room 1"]');
+    // The rooms reply says the hotel is saved: its heart is filled without another request.
+    await expect(page.locator(`[data-hotel-intro] [data-favourite="hotel:${HID}"]`)).toHaveAttribute("aria-pressed", "true");
     await roomHeart.click();
     await expect(roomHeart).toHaveAttribute("aria-pressed", "true");
 
-    // Stable IDs and display details only: no tokens, prices or rate indexes are stored.
+    // Rooms only, stable IDs and display details: no hotels, tokens, prices or rate indexes are stored.
     const stored = await page.evaluate((key) => localStorage.getItem(key), `royal-vacation.favourites.v3:${COMPANY}:7`);
-    expect(stored).toContain(`"hotelId":"${HID}"`);
+    expect(stored).toContain('"kind":"room"');
+    expect(stored).not.toContain('"kind":"hotel"');
     expect(stored).not.toMatch(/token|108\.15|103\.00|rate_index|price/i);
+    expect(server.calls.filter((call) => call.startsWith("GET"))).toHaveLength(0);
 
     await page.goto(`${APP}/favourites`);
     await page.reload();

@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { selectLanguage } from "./helpers/header";
 import { guestSlots, isIdempotencyKey, newIdempotencyKey } from "../src/features/hotels/api/b2b-booking-draft";
 
 /*
@@ -458,79 +459,294 @@ test.describe("booking confirmation (mocked API)", () => {
 });
 
 test.describe("special requests on the draft (mocked API, docs/b2b-special-requests.md)", () => {
-  const field = (page: Page) => page.getByLabel("Special requests (optional)");
-
-  test("optional textarea: 256-character limit with a counter, the disclaimer, and no old notice", async ({ page }) => {
-    await mockFlow(page, () => created);
-    await toReview(page);
-    await expect(page.locator('[data-special-requests="unavailable"]')).toHaveCount(0);
-    await expect(field(page)).toHaveAttribute("maxlength", "256");
-    await expect(page.locator("[data-requests-count]")).toContainText("0/256");
-    await expect(page.locator("[data-special-requests] [data-special-requests-disclaimer]")).toHaveText("Special requests are subject to availability and hotel confirmation.");
-    await field(page).fill("x".repeat(300));
-    await expect(field(page)).toHaveValue("x".repeat(256));
-    await expect(page.locator("[data-requests-count]")).toContainText("256/256");
-  });
-
-  test("kept across steps and after a local validation error; sent trimmed as special_requests with line breaks", async ({ page }) => {
-    const calls = await mockFlow(page, () => created);
-    await toReview(page);
-    const text = "  Quiet room\nlate arrival around 22:00.  ";
-    await field(page).fill(text);
-    // A missing name stops the step; the request text stays.
-    await continueFromGuests(page);
-    await expect(page.locator("[data-guest] [aria-invalid=true]").first()).toBeVisible();
-    await expect(field(page)).toHaveValue(text);
-    await fillNames(page, FOUR);
-    await toPayment(page);
-    await expect(page.locator("[data-review-requests]")).toContainText("Quiet room");
-    await page.getByRole("button", { name: "Back", exact: true }).click();
-    await page.getByRole("button", { name: "Back to guest details" }).click();
-    await expect(field(page)).toHaveValue(text);
+  const field = (page: Page) => page.getByLabel("Additional requests (optional)");
+  const chip = (page: Page, id: string) => page.locator(`[data-request-presets] [data-preset=${id}]`);
+  const count = (page: Page) => page.locator("[data-requests-count]");
+  const ORDER = ["king_bed", "twin_beds", "honeymoon", "early_check_in", "late_check_out", "mice_group", "non_smoking", "high_floor", "connecting_rooms"];
+  const LABELS = ["King size bed", "Twin beds", "Honeymoon", "Early check-in", "Late check-out", "MICE group", "Non-smoking room", "High floor", "Connecting rooms"];
+  async function submitDraft(page: Page) {
     await toPayment(page);
     await page.getByRole("button", { name: "Create booking draft" }).click();
     await expect(page.getByRole("heading", { name: "Booking Draft Created" })).toBeVisible();
-    expect(calls.draft[0].postDataJSON().special_requests).toBe("Quiet room\nlate arrival around 22:00.");
+  }
+
+  test("presets in the fixed order, each can be selected and removed, with the disclaimer and counter", async ({ page }) => {
+    await mockFlow(page, () => created);
+    await toReview(page);
+    await expect(page.locator("[data-request-presets] [data-preset]")).toHaveCount(9);
+    expect(await page.locator("[data-request-presets] [data-preset]").evaluateAll((els) => els.map((el) => el.getAttribute("data-preset")))).toEqual(ORDER);
+    expect(await page.locator("[data-request-presets] [data-preset]").allTextContents()).toEqual(LABELS);
+    await expect(count(page)).toContainText("0/256");
+    await expect(page.locator("[data-special-requests] [data-special-requests-disclaimer]")).toHaveText("Special requests are subject to availability and hotel confirmation.");
+    for (const id of ORDER) {
+      await chip(page, id).click();
+      await expect(chip(page, id)).toHaveAttribute("aria-pressed", "true");
+      await chip(page, id).click();
+      await expect(chip(page, id)).toHaveAttribute("aria-pressed", "false");
+    }
+    await expect(count(page)).toContainText("0/256");
+    const box = await chip(page, "honeymoon").boundingBox();
+    expect(Math.round(box!.height)).toBeGreaterThanOrEqual(44);
   });
 
-  test("blank or whitespace-only text is left out of the request", async ({ page }) => {
+  test("King size bed and Twin beds exclude each other; several others combine", async ({ page }) => {
+    await mockFlow(page, () => created);
+    await toReview(page);
+    await chip(page, "king_bed").click();
+    await chip(page, "twin_beds").click();
+    await expect(chip(page, "twin_beds")).toHaveAttribute("aria-pressed", "true");
+    await expect(chip(page, "king_bed")).toHaveAttribute("aria-pressed", "false");
+    await chip(page, "king_bed").click();
+    await expect(chip(page, "twin_beds")).toHaveAttribute("aria-pressed", "false");
+    await chip(page, "high_floor").click();
+    await chip(page, "honeymoon").click();
+    await expect(page.locator("[data-request-presets] [aria-pressed=true]")).toHaveCount(3);
+    // "King size bed\nHoneymoon\nHigh floor" = 13 + 1 + 9 + 1 + 10.
+    await expect(count(page)).toContainText("34/256");
+  });
+
+  test("presets and own text are sent as one string: English labels in the fixed order, then the text, trimmed", async ({ page }) => {
+    const calls = await mockFlow(page, () => created);
+    await toReview(page);
+    await fillNames(page, FOUR);
+    await chip(page, "non_smoking").click();
+    await chip(page, "early_check_in").click();
+    await field(page).fill("  Quiet room\nlate arrival around 22:00.  ");
+    await submitDraft(page);
+    expect(calls.draft[0].postDataJSON().special_requests).toBe("Early check-in\nNon-smoking room\nQuiet room\nlate arrival around 22:00.");
+    expect(typeof calls.draft[0].postDataJSON().special_requests).toBe("string");
+  });
+
+  test("presets only, and own text only", async ({ page }) => {
+    const calls = await mockFlow(page, () => created);
+    await toReview(page);
+    await fillNames(page, FOUR);
+    await chip(page, "connecting_rooms").click();
+    await chip(page, "twin_beds").click();
+    await submitDraft(page);
+    expect(calls.draft[0].postDataJSON().special_requests).toBe("Twin beds\nConnecting rooms");
+
+    const second = await mockFlow(page, () => created);
+    await toReview(page);
+    await fillNames(page, FOUR);
+    await field(page).fill("Sea view please");
+    await submitDraft(page);
+    expect(second.draft[0].postDataJSON().special_requests).toBe("Sea view please");
+  });
+
+  test("blank or whitespace-only text with no preset is left out of the request", async ({ page }) => {
     const calls = await mockFlow(page, () => created);
     await toReview(page);
     await fillNames(page, FOUR);
     await field(page).fill("   \n  ");
-    await toPayment(page);
-    await page.getByRole("button", { name: "Create booking draft" }).click();
-    await expect(page.getByRole("heading", { name: "Booking Draft Created" })).toBeVisible();
+    await submitDraft(page);
     expect(calls.draft[0].postDataJSON()).not.toHaveProperty("special_requests");
   });
 
-  test("422 errors.special_requests is shown beside the field, which keeps its text", async ({ page }) => {
-    const message = "The special requests field must not be greater than 256 characters.";
-    await mockFlow(page, () => ({ status: 422, json: { message, errors: { special_requests: [message] } } }));
+  test("256 code points in all: separators count, Arabic, emoji and new lines count once each, over-long input is refused whole", async ({ page }) => {
+    await mockFlow(page, () => created);
+    await toReview(page);
+    await field(page).fill("😀".repeat(10) + "\n" + "غرفة");
+    await expect(count(page)).toContainText("15/256");
+    await field(page).fill("x".repeat(256));
+    await expect(count(page)).toContainText("256/256");
+    await expect(count(page)).toHaveAttribute("data-full", "true");
+    // One more character does not fit, so the typed change is not applied.
+    await field(page).press("End");
+    await field(page).pressSequentially("y");
+    await expect(field(page)).toHaveValue("x".repeat(256));
+    await expect(page.locator("[data-requests-notice=limit]")).toHaveText("You've reached the 256-character limit. Remove some text or options to add more.");
+    await field(page).fill("x".repeat(300));
+    await expect(field(page)).toHaveValue("x".repeat(256));
+    // A preset that would pass the limit is refused, nothing changes, and the reason is given.
+    await chip(page, "honeymoon").click();
+    await expect(chip(page, "honeymoon")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("[data-requests-notice=preset]")).toHaveText("Shorten your additional request to select more options.");
+    await expect(field(page)).toHaveValue("x".repeat(256));
+    // With "Honeymoon" (9) and its separator (1), the text may hold 246.
+    await field(page).fill("x".repeat(246));
+    await chip(page, "honeymoon").click();
+    await expect(chip(page, "honeymoon")).toHaveAttribute("aria-pressed", "true");
+    await expect(count(page)).toContainText("256/256");
+  });
+
+  test("a paste adds only what fits and never shortens the text already there", async ({ page }) => {
+    await mockFlow(page, () => created);
+    await toReview(page);
+    await chip(page, "high_floor").click();
+    // "High floor" (10) + separator (1) leave 245 for the text.
+    await field(page).fill("a".repeat(240));
+    await field(page).press("End");
+    await field(page).evaluate((element) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "bcdefghij");
+      element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await expect(field(page)).toHaveValue("a".repeat(240) + "bcdef");
+    await expect(count(page)).toContainText("256/256");
+    await expect(page.locator("[data-requests-notice=paste]")).toHaveText("Only the first 5 characters of the pasted text fit; 4 weren't added. Your existing text is unchanged.");
+    // Full: a further paste adds nothing and says so; the text stays as it was.
+    await field(page).evaluate((element) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "zz");
+      element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await expect(page.locator("[data-requests-notice=paste-none]")).toHaveText("The pasted text wasn't added: there's no room left within 256 characters.");
+    await expect(field(page)).toHaveValue("a".repeat(240) + "bcdef");
+  });
+
+  test("a language change keeps the customer, contact, guests, lead guest and requests while the room is re-checked; the payload stays English", async ({ page }) => {
+    const calls = await mockFlow(page, () => created);
+    await toReview(page);
+    const text = "Quiet room please";
+    await chip(page, "late_check_out").click();
+    await field(page).fill(text);
+    // A missing name stops the step; the requests stay.
+    await continueFromGuests(page);
+    await expect(page.locator("[data-guest] [aria-invalid=true]").first()).toBeVisible();
+    await expect(field(page)).toHaveValue(text);
+    await expect(chip(page, "late_check_out")).toHaveAttribute("aria-pressed", "true");
+    await fillNames(page, FOUR);
+    await toPayment(page);
+    await expect(page.locator("[data-review-requests]")).toContainText("Late check-out");
+    await expect(page.locator("[data-review-requests]")).toContainText(text);
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("button", { name: "Back to guest details" }).click();
+    await expect(field(page)).toHaveValue(text);
+    await page.locator("[data-guest]").nth(1).getByRole("radio", { name: "Lead guest" }).check();
+    // A language change asks the supplier again in that language, so the room is chosen again;
+    // the requests are still there.
+    await selectLanguage(page, "ar");
+    await page.getByRole("button", { name: "اختيار الغرفة" }).click();
+    await page.getByRole("button", { name: "المتابعة إلى بيانات الضيوف" }).click();
+    await expect(page.getByLabel("طلبات إضافية (اختياري)")).toHaveValue(text);
+    await expect(chip(page, "late_check_out")).toHaveAttribute("aria-pressed", "true");
+    await expect(chip(page, "late_check_out")).toHaveText("تسجيل مغادرة متأخر");
+    // Everything else entered is kept too: customer, contact, guest names and the lead guest.
+    await expect(page.locator("[data-customer-picker] label[data-selected]")).toContainText("Nour Adel");
+    await expect(page.getByLabel("هاتف التواصل")).toHaveValue("+201000000001");
+    for (const [i, [first, last]] of FOUR.entries()) {
+      await expect(page.locator("[data-guest]").nth(i).getByLabel("الاسم الأول")).toHaveValue(first);
+      await expect(page.locator("[data-guest]").nth(i).getByLabel("اسم العائلة")).toHaveValue(last);
+    }
+    await expect(page.locator("[data-guest]").nth(1)).toHaveAttribute("data-lead", /.*/);
+    await toPayment(page);
+    await page.getByRole("button", { name: "إنشاء مسودة حجز" }).click();
+    await expect.poll(() => calls.draft.length).toBe(1);
+    const body = calls.draft[0].postDataJSON();
+    expect(body.special_requests).toBe(`Late check-out\n${text}`);
+    expect(body.customer_id).toBe(CUSTOMER);
+    expect(body.guests.filter((guest: { is_lead: boolean }) => guest.is_lead).map((guest: { first_name: string }) => guest.first_name)).toEqual(["Omar"]);
+    // The price check was redone in the new language: the draft uses the new review token.
+    expect(calls.rooms.length).toBeGreaterThanOrEqual(2);
+  });
+
+  test("422 errors.special_requests: every message is shown beside the field, which keeps its data", async ({ page }) => {
+    const first = "The special requests field must not be greater than 256 characters.";
+    const second = "The special requests field contains unsupported characters.";
+    await mockFlow(page, () => ({ status: 422, json: { message: first, errors: { special_requests: [first, second] } } }));
     await toReview(page);
     await fillNames(page, FOUR);
+    await chip(page, "mice_group").click();
     await field(page).fill("Sea view please");
     await toPayment(page);
     await page.getByRole("button", { name: "Create booking draft" }).click();
-    const error = page.locator("[data-special-requests] [data-requests-error]");
-    await expect(error).toHaveText(message);
+    const errors = page.locator("[data-special-requests] [data-requests-error] li");
+    await expect(errors).toHaveText([first, second]);
     await expect(field(page)).toHaveAttribute("aria-invalid", "true");
     await expect(field(page)).toHaveValue("Sea view please");
+    await expect(chip(page, "mice_group")).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("[data-guest] .field-error")).toHaveCount(0);
   });
 
-  test("Arabic at 375px: RTL labels, Arabic disclaimer and no sideways scroll", async ({ page }) => {
+  test("Arabic at 375px: Arabic chips and labels, English-counted total, Arabic disclaimer and no sideways scroll", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await mockFlow(page, () => created, { locale: "ar" });
     await page.goto(roomsUrl());
     await page.getByRole("button", { name: "اختيار الغرفة" }).click();
     await page.getByRole("button", { name: "المتابعة إلى بيانات الضيوف" }).click();
-    const box = page.getByLabel("طلبات خاصة (اختياري)");
+    const box = page.getByLabel("طلبات إضافية (اختياري)");
     await expect(box).toBeVisible();
+    await expect(chip(page, "king_bed")).toHaveText("سرير كينج");
     await box.fill("غرفة هادئة من فضلك");
-    await expect(page.locator("[data-requests-count]")).toContainText("18/256");
+    await expect(count(page)).toContainText("18/256");
+    await chip(page, "honeymoon").click();
+    // The English label "Honeymoon" (9) and a separator (1) are what gets sent and counted.
+    await expect(count(page)).toContainText("28/256");
     await expect(page.locator("[data-special-requests] [data-special-requests-disclaimer]")).toHaveText("الطلبات الخاصة حسب التوافر وتخضع لتأكيد الفندق.");
     expect(await page.evaluate(() => document.documentElement.dir)).toBe("rtl");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
+});
+
+test.describe("guest details layout (mocked API)", () => {
+  const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+  test("customer choice: segmented Existing/New, searchable rows with name and email, the chosen row marked", async ({ page }) => {
+    await mockFlow(page, () => created);
+    await toReview(page);
+    const picker = page.locator("[data-customer-picker]");
+    await expect(picker.getByRole("radio", { name: "Existing customer" })).toBeChecked();
+    await expect(picker.getByRole("searchbox").or(picker.getByLabel("Search by name, email or phone"))).toBeVisible();
+    const row = picker.locator("label").filter({ hasText: "Nour Adel" });
+    await expect(row).toContainText("nour@example.test");
+    await chooseCustomer(page);
+    await expect(picker.locator("label[data-selected]")).toHaveCount(1);
+    await expect(picker.locator("label[data-selected]")).toContainText("Nour Adel");
+    await picker.getByRole("radio", { name: "New customer" }).check();
+    await expect(picker.getByLabel("First name")).toBeVisible();
+    // Switching back starts a fresh choice: nothing is pre-selected.
+    await picker.getByRole("radio", { name: "Existing customer" }).check();
+    await expect(picker.locator("label[data-selected]")).toHaveCount(0);
+  });
+
+  test("guest cards: adults and children told apart, one clear lead guest", async ({ page }) => {
+    await mockFlow(page, () => created);
+    await toReview(page);
+    const guests = page.locator("[data-guest]");
+    await expect(guests).toHaveCount(4);
+    await expect(page.locator("[data-guest][data-guest-type=adult]")).toHaveCount(3);
+    await expect(page.locator("[data-guest][data-guest-type=child]")).toContainText("Child");
+    await expect(page.locator("[data-guest][data-guest-type=child]")).toContainText("Age 7");
+    await expect(page.locator("[data-guest][data-lead]")).toHaveCount(1);
+    await expect(guests.first()).toHaveAttribute("data-lead", /.*/);
+    await guests.nth(1).getByRole("radio", { name: "Lead guest" }).check();
+    await expect(page.locator("[data-guest][data-lead]")).toHaveCount(1);
+    await expect(guests.nth(1)).toHaveAttribute("data-lead", /.*/);
+    await expect(page.locator("[data-guest][data-guest-type=child]").getByRole("radio", { name: "Lead guest" })).toHaveCount(0);
+  });
+
+  test("summary: Customer Price shown, agency price never; collapsible on phones, open beside the form on desktop", async ({ page }) => {
+    await mockFlow(page, () => created);
+    await toReview(page);
+    const summary = page.locator("[data-booking-summary]");
+    await expect(summary.locator("[data-summary-toggle]")).toHaveCount(0);
+    await expect(summary).toContainText("108.15");
+    await expect(summary).not.toContainText("103.00");
+    await expect(summary).not.toContainText(/Agency Price|سعر الوكالة/);
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const toggle = summary.locator("[data-summary-toggle]");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toContainText("108.15");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(summary).not.toContainText("103.00");
+    expect(Math.round((await toggle.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+  });
+
+  for (const locale of ["en", "ar"] as const) {
+    test(`no sideways scroll at phone, tablet and desktop widths (${locale})`, async ({ page }) => {
+      await mockFlow(page, () => created, { locale });
+      await page.goto(roomsUrl());
+      await page.getByRole("button", { name: locale === "ar" ? "اختيار الغرفة" : "Select room" }).click();
+      await page.getByRole("button", { name: locale === "ar" ? "المتابعة إلى بيانات الضيوف" : "Continue to guest details" }).click();
+      await expect(page.locator("[data-draft-state=form]")).toBeVisible();
+      for (const width of [320, 390, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(page.locator("[data-special-requests]")).toBeVisible();
+        expect(await overflow(page), `${locale} at ${width}px`).toBeLessThanOrEqual(0);
+      }
+    });
+  }
 });

@@ -41,6 +41,8 @@ async function mockFlow(page: Page, handlers: { rooms?: Handler; select?: Handle
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/b2b/me") return route.fulfill({ status: 200, headers: cors, json: profile });
+    // Signed in, the header polls the unread notification count.
+    if (path === "/api/v1/b2b/notifications/unread-count") return route.fulfill({ headers: cors, json: { unread_count: 0 } });
     if (path === "/api/v1/foundation-check") return route.fulfill({ status: 200, headers: cors, json: { locale: "en", direction: "ltr" } });
     const key = path === "/api/v1/b2b/hotels/search" ? "search" : /^\/api\/v1\/b2b\/hotels\/[^/]+\/rooms$/.test(path) ? "rooms" : path === "/api/v1/b2b/hotels/rooms/select" ? "select" : path === "/api/v1/b2b/hotels/rooms/prebook" ? "prebook" : null;
     if (!key || request.method() !== "POST" || !handlers[key]) { unexpected.push(`${request.method()} ${path}`); return route.fulfill({ status: 500, headers: cors, json: {} }); }

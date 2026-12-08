@@ -45,6 +45,8 @@ async function mockApi(page: Page, handlers: Record<string, Handler>) {
     const key = `${request.method()} ${new URL(request.url()).pathname.replace("/api/v1", "")}`;
     // The sign-in and registration screens check the API is reachable; answer it unless a test overrides it.
     if (key === "GET /foundation-check" && !handlers[key]) return route.fulfill({ status: 200, headers: cors, json: { locale: "en", direction: "ltr" } });
+    // Signed in, the header polls the unread notification count.
+    if (key === "GET /b2b/notifications/unread-count" && !handlers[key]) return route.fulfill({ status: 200, headers: cors, json: { unread_count: 0 } });
     calls.push({ key, request });
     const handler = handlers[key];
     if (!handler) {

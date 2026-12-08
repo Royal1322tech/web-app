@@ -47,6 +47,7 @@ import { BookingPolicyCard, PolicyAcknowledgement, type SelectedPolicy } from ".
 import "@/features/demo/workspace.css";
 import type { ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
 import { CatalogShell } from "./catalog-shell";
+import { usePhone } from "@/lib/use-phone";
 import styles from "./hotel-rooms-page.module.css";
 
 type Text = [en: string, ar: string];
@@ -105,7 +106,7 @@ export function HotelRoomsPage() {
             <CollapsibleSearch criteria={criteria} showDestination={false}>
               {(close) => <HotelSearchForm compact fixedDestination initialValues={criteria} onSearch={(next) => { close(); navigate(roomsPath(hid, stayQuery({ ...next, destination: criteria.destination })), { state: location.state }); }} />}
             </CollapsibleSearch>
-            <LiveHotelIntro title={title} summary={summary} criteria={criteria} request={request} location={hotelLocation} />
+            <LiveHotelIntro hid={hid} title={title} summary={summary} criteria={criteria} request={request} location={hotelLocation} />
             <section className={styles.roomsBoards} aria-labelledby="rooms-boards">
               <div className={styles.roomsBoardsHeading}>
                 <span aria-hidden="true"><Icon name="bed" /></span>
@@ -610,6 +611,10 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
 }) {
   const { t, locale } = useLocale();
   const ackId = useId();
+  // Phones: the stay summary is a compact panel above the steps, opened on demand.
+  const phone = usePhone();
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const summaryCollapsed = phone && !summaryOpen;
   const [ticked, setTicked] = useState(false);
   const review = step.review.value;
   const latest = confirmedPrice(review.price);
@@ -774,10 +779,21 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
           )}
         </div>
 
-        <aside className={styles.bookingSidebar} aria-label={t("Your booking", "حجزك")}>
+        <aside className={styles.bookingSidebar} aria-label={t("Your booking", "حجزك")} data-booking-summary data-collapsed={summaryCollapsed || undefined}>
+          {phone && (
+            <button type="button" className={styles.sidebarToggle} aria-expanded={!summaryCollapsed} aria-controls={`${ackId}-stay`} onClick={() => setSummaryOpen((open) => !open)} data-summary-toggle>
+              <span className={styles.sidebarToggleText}>
+                <strong>{t("Your selected stay", "إقامتك المختارة")}</strong>
+                <small><bdi>{roomName ?? t("Room type not provided", "لم يُذكر نوع الغرفة")}</bdi></small>
+              </span>
+              <span className={styles.sidebarTogglePrice}><Money amount={latest.amount} currency={latest.currency} /></span>
+              <Icon name="chevron" aria-hidden="true" className={styles.sidebarToggleIcon} />
+            </button>
+          )}
+          <div id={`${ackId}-stay`} className={styles.sidebarBody} hidden={summaryCollapsed}>
           {summary?.name && (
             <div className={styles.sidebarHotel}>
-              {hotelImage ? <img src={hotelImage} alt="" referrerPolicy="no-referrer" /> : <span className={styles.sidebarHotelNoImage} aria-hidden="true"><Icon name="building" /></span>}
+              {hotelImage && <img src={hotelImage} alt="" referrerPolicy="no-referrer" />}
               <div>
                 <p className={styles.sidebarHotelName}><bdi>{summary.name}</bdi></p>
                 {hotelStars ? <span className={styles.sidebarHotelStars} aria-label={t(`${hotelStars}-star hotel`, `فندق ${hotelStars} نجوم`)}>{"★".repeat(hotelStars)}</span> : null}
@@ -802,6 +818,7 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
             <strong>{t("Cancellation terms", "شروط الإلغاء")}</strong>
             <span>{policySummary.title}</span>
             {policySummary.detail && <span>{policySummary.detail}</span>}
+          </div>
           </div>
         </aside>
       </div>

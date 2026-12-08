@@ -50,5 +50,14 @@ export default defineConfig({
           timeout: 120000,
           env: { VITE_AUTH_MODE: "demo", VITE_AUTH_COMPANY_ID_ENTRY: "", VITE_HOTEL_SEARCH_MODE: "", VITE_ENABLE_CAR_RENTAL_DEMO: "true" },
         },
+        // tests/notifications-reverb.spec.ts: Reverb on, against a reserved test host whose WebSocket the
+        // tests answer (page.routeWebSocket). Never a real key or the staging host.
+        {
+          command: "npx vite build --outDir dist-reverb --emptyOutDir && npx vite preview --outDir dist-reverb --host 127.0.0.1 --port 4180 --strictPort",
+          url: "http://127.0.0.1:4180",
+          reuseExistingServer: false,
+          timeout: 120000,
+          env: { VITE_AUTH_MODE: "api", VITE_AUTH_COMPANY_ID_ENTRY: "true", VITE_HOTEL_SEARCH_MODE: "api", VITE_API_BASE_URL: "https://api.royal.test", VITE_ENABLE_CAR_RENTAL_DEMO: "", VITE_REVERB_ENABLED: "true", VITE_REVERB_APP_KEY: "test-public-key", VITE_REVERB_HOST: "ws.royal.test", VITE_REVERB_PORT: "443", VITE_REVERB_SCHEME: "https", VITE_NOTIFICATIONS_POLL_SECONDS: "60" },
+        },
       ],
 });

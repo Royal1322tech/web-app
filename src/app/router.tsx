@@ -20,6 +20,7 @@ import { LocaleProvider } from "@/features/localization/locale-provider";
 import { PageTitle } from "@/components/layout/page-title";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { FavouritesAnnouncer } from "@/features/favourites/heart-button";
+import { NotificationsSync } from "@/features/notifications/notifications-store";
 
 // Loaded when Home actually renders: signed-out visitors at "/" see Welcome instead (session gate), so
 // they no longer download the home page's code before the welcome page can start.
@@ -69,6 +70,7 @@ function Root() {
       </div>
       <MobileBottomNav />
       <FavouritesAnnouncer />
+      <NotificationsSync />
       <ScrollRestoration />
     </LocaleProvider>
   );
@@ -370,9 +372,11 @@ export const router = createBrowserRouter([
           } : { path: "agency/edit", element: <Navigate to="/profile" replace /> },
           {
             path: "notifications",
+            // Real sign-in: the notifications API; the examples otherwise.
             lazy: async () => ({
-              Component: (await import("@/features/demo/account"))
-                .NotificationsPage,
+              Component: apiAuthEnabled
+                ? (await import("@/features/notifications/notifications-page")).LiveNotificationsPage
+                : (await import("@/features/demo/account")).NotificationsPage,
             }),
           },
           {

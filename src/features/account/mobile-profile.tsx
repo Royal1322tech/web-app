@@ -11,6 +11,7 @@ import { classifyFinanceError, fetchFinance, formatCents, type Finance, type Fin
 import { LanguageSelector } from "@/features/localization/language-selector";
 import { TravelPreferences } from "@/features/preferences/travel-preferences";
 import { useLocale } from "@/features/localization/locale-provider";
+import { NotificationBell, useNotificationsLabel } from "@/features/notifications/notification-bell";
 import { useLoyalty } from "@/features/loyalty/use-loyalty";
 import { useB2BResource } from "@/lib/api/use-b2b-resource";
 import { usePhone } from "@/lib/use-phone";
@@ -31,6 +32,7 @@ type Row = { to: string; label: string; icon: IconName } | { preferences: true }
 
 function MobileProfileHub() {
   const { t } = useLocale();
+  const notificationsLabel = useNotificationsLabel();
   const { profile, signOut } = useDemo();
   const navigate = useNavigate();
   const name = profile.contact || t("Your account", "حسابك");
@@ -66,7 +68,7 @@ function MobileProfileHub() {
         <h1>{t("My Profile", "ملفي الشخصي")}</h1>
         <div className={styles.tools}>
           <LanguageSelector compact />
-          <Link to="/notifications" className={styles.toolIcon} aria-label={t("Notifications", "الإشعارات")} title={t("Notifications", "الإشعارات")}><Icon name="bell" /></Link>
+          <Link to="/notifications" className={styles.toolIcon} aria-label={notificationsLabel} title={notificationsLabel} data-notifications-link><NotificationBell /></Link>
           {/* Demo builds only, as in the site header: real sign-in has no example cart. */}
           {!apiAuthEnabled && <Link to="/booking/summary" className={styles.toolIcon} aria-label={t("Booking summary", "ملخص الحجز")} title={t("Booking summary", "ملخص الحجز")}><Icon name="cart" /></Link>}
         </div>

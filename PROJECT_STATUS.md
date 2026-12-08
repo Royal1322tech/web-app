@@ -1,3 +1,70 @@
+# Guest Details, Special Requests presets, Notifications, server Favourites, Reverb — 2026-12-08
+- Guest Details: the customer choice is a segmented Existing/New control with a search icon. Rows are compact, with name, email and phone; the selected row is tinted and checked. Loading, empty and error states are shown, with no nested scroll beyond a 312px list. Guest cards carry Adult/Child badges ("Child · Age n"), a lead-guest pill on adults only, and a 3/2/1-column field grid; no new required fields. The booking summary shows the image only when one is provided and stays sticky on desktop. On phones it is a collapsible panel (room and Customer Price in the toggle). Agency price is never shown.
+- Special Requests: 9 preset chips in a fixed order (King size bed and Twin beds exclude each other) plus optional own text. The combined value is the English labels in fixed order, then the trimmed text, joined with new lines. It is ≤256 code points (counted with `Array.from`, separators included), with a live counter. Typing over the limit is refused; a paste inserts what fits; a preset that would pass the limit is refused with "Shorten your additional request…". Nothing is ever cut silently. It is sent as `special_requests` only when non-empty, and all 422 `errors.special_requests` messages are shown beside the field. The requests are kept across steps, validation errors and language changes. A language change re-asks the supplier and the room is chosen again, so the value is held in memory only (never storage), scoped to the user and stay URL, and cleared once a draft is created. Booking Details labels follow the brief. The follow-up `ticket_id` (internal Operations) is no longer parsed, and unknown statuses show "Status unavailable". Code: `features/bookings/special-request-presets.ts`, `special-requests-field.tsx`.
+- Notifications (real sign-in), via `features/notifications/`:
+  - Calls GET list (20 per page, `unread_only`), GET `unread-count`, PATCH `{id}/read`, PATCH `read-all` and DELETE `{id}`.
+  - One shared unread count drives the badge on the desktop header, the phone header and the Profile hub, and the accessible name says "n unread". The count is polled every 60 s while the tab is visible and checked again on focus and when back online. Concurrent checks share one request, a 429 pauses checks, and the count resets on account change.
+  - The page has an All/Unread filter, unread styling, mark one read and mark all read, and delete with an in-page confirmation. There is one request per item at a time, failures show an error and change nothing, and loading, empty, error and retry states are covered, along with paging.
+  - Links follow `action_url` only for same-site paths on an allowlist (`/bookings[/id]`, `/wallet`, `/transactions`, `/points`, `/invoices`, `/profile`). Otherwise `booking.*` notifications that carry a `booking_id` open that booking.
+  - Demo builds keep the example page.
+- Hotel favourites (real sign-in), via `features/favourites/b2b-favourites.ts` and the store:
+  - Calls GET `/b2b/favorites/hotels` (24 per page), POST `{hid, language}` and DELETE `/{hid}`.
+  - Heart state comes from `is_favorite` in search (`data.hotels[]`), map (`data.hotels[]`) and rooms (`hotel.is_favorite`) replies, and from the saved list. There is no per-card check, and `/check` is unused.
+  - Updates are optimistic with rollback. There is one request per hotel at a time. On a 429 the store waits (Retry-After, or 60 s) without retrying.
+  - Ordering ticks (`hotel-flags.ts`) stop an older reply from undoing a newer change, and the state clears on account switch.
+  - New hearts appear on map cards and the rooms-page hotel title. The Favourites page Hotels tab is the paged server list and always opens a fresh rooms search.
+  - Rooms stay in this browser, per account. Hotel entries saved locally before are kept in storage untouched but are not shown or uploaded.
+- Reverb (off by default): `VITE_REVERB_ENABLED=true` plus `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST` and `VITE_REVERB_PORT` (and `VITE_REVERB_SCHEME`, default https).
+  - With these set, the app lazy-loads `laravel-echo` and `pusher-js` (new dependencies, separate chunks) and subscribes to private `b2b.company.{companyId}.user.{userId}` for `.notification.changed` with `{refresh_notifications: true}`, authorized at `{API}/api/v1/broadcasting/auth` with the Bearer header.
+  - Polling pauses while connected and catches up on reconnect, and the connection closes on sign-out.
+  - `VITE_NOTIFICATIONS_POLL_SECONDS` takes 15–600 (default 60). Documented in `.env.example`; not set in any build.
+- Tests:
+  - New: `notifications-api.spec.ts` and `favourites-api.spec.ts`.
+  - Updated: `b2b-booking-draft` (presets, limits, paste, persistence across language, 422, Guest Details layout and widths), `booking-detail-cancellation`, `favourites-profile-nav` (server hotels), and `results-map-view` (map hearts; mock answers unread-count).
+- Regression updates (first full run: 1,186 passed, 31 failed, 25 skipped). The 31 failing tests, by cause:
+  - (A) 13 tests: strict mocks rejected the new unread-count poll. The earlier report said "16", but that counted unexpected-request entries (12 + 4), not tests. One more test of this kind surfaced in `booking-five-steps` after its first failure (C) was fixed.
+  - (B) 1 test: the parser expectation lacked `is_favorite`. The earlier "2" counted two assertions in that one test.
+  - (C) 13 tests: guest helpers filled the lead radio. The earlier report said "12".
+  - (D) 4 tests: layout assertions for the redesigned phone summary (2) and the customer-type segmented control (2).
+  - Total 13 + 1 + 13 + 4 = 31. The earlier "34" came from those miscounts.
+- Final pre-release pass (2026-12-08):
+  - Account isolation: `tests/account-isolation.spec.ts` (new) signs in as company A / user 7, then company B / user 8, in one tab. It checks:
+    - A's badge, list, server flags and saved hotels never appear for B.
+    - A's held mark-read reply and held favourite save arrive after the switch and change nothing for B.
+    - A's in-flight count check is cancelled.
+    - No notification request is made while signed out, even after 3 minutes, focus and online events.
+    - A's browser-saved room stays stored for A only.
+  - Fix found by these tests: a late mark-read or delete from the previous account could lower the next account's badge. Count updates now carry the account that started them (`notificationsStore.owner()`).
+  - Language change during booking: the customer choice, contact email and phone, guest names and genders, lead guest and Special Requests are kept in memory (scoped to user and stay URL, cleared on draft creation or sign-out). The rooms, select and prebook re-check still runs in the new language, and the draft uses the new review token.
+  - Special Requests limit: existing text is never cut. Typing past the limit is refused with "You've reached the 256-character limit…". A paste that only partly fits says how many characters were added and how many weren't. A paste with no room left says it wasn't added.
+  - Visual review (390/820/1440 px, EN/AR): Guest Details, Special Requests, Notifications and Favourites render correctly in LTR and RTL. One defect was fixed: the selected Lead guest pill wrapped its check above the label because a global form-label rule overrode it. Accepted as is: "Existing customer" wraps to two lines in its 44px segment at 390px.
+- Notification model, verified against backend `B2BNotification::toClientArray` and its migration:
+  - `id`: UUID (`HasUuids`).
+  - `type`: string ≤100.
+  - `title`: `{en, ar}`, NOT NULL strings.
+  - `body`: `{en, ar}`, NOT NULL text.
+  - `data`: jsonb. Missing data is sent as `[]`, which the parser reads as `{}`.
+  - `action_url`: ≤500, nullable.
+  - `is_read`: `read_at !== null`.
+  - `read_at`, `created_at`: ISO strings.
+  - The list is ordered by `created_at` then `id`, descending, scoped to the token's company and user. `per_page` is 1–100 (default 20) and `unread_only` is a boolean.
+  - Mark-read returns `{message, data}`. Read-all returns `{message, updated_count, unread_count}`.
+  - `deduplication_key`, `company_id` and `user_id` are never sent to the client.
+- Reverb integration pass (handoff `reverb-client-handoff.md`, the copy attached by the owner and verified against backend `aad16b6`; that file is not in the backend repository):
+  - The channel company ID comes from `/b2b/me` `data.company.id`, lowercased, never from the login `company_id`. The user ID comes from the verified session.
+  - Channel authorization goes through `apiRequest` (POST `api/v1/broadcasting/auth`, Bearer token, `Accept: application/json`, `{socket_id, channel_name}`).
+  - The app listens for `.notification.changed` (leading dot) and treats it only as a signal: the payload is never used. Hints arriving in a burst are combined into one list reload plus one count check (400 ms). The app also reloads on (re)subscribe and when the tab becomes visible again.
+  - There is one connection per session, kept outside React, so Strict Mode and remounts reuse it. On sign-out or an account switch the app leaves the channel, then disconnects; events from the old connection are ignored. Polling runs only while the connection is not live, and REST keeps working without the socket.
+  - Discrepancy with the handoff: its sample `enabledTransports: ["wss"]` fails at once with pusher-js 8.6.0, which needs the "ws" transport. The app uses `["ws", "wss"]` with `forceTLS`, so it still connects only over `wss://`.
+  - Fix: the session's company check is case-insensitive. The login reply echoes the casing the user typed, while `/me` returns lowercase.
+  - B2C check (owner request): there are no B2C auth calls. Every auth call is `api/v1/b2b/auth/*`, `api/v1/b2b/me` or `api/v1/broadcasting/auth`, and every token comes from `b2bSession`. `b2c-hotel-search.ts` dates from 2026-11-13, is not an auth endpoint and is imported only by `api-contracts.spec.ts`, so it was left as is.
+  - Tests: `notifications-reverb.spec.ts` (new) runs on the Reverb test build (port 4180, host `ws.royal.test`, fake key). It uses `page.routeWebSocket` with the Pusher protocol.
+  - Staging still needs:
+    - the `VITE_REVERB_*` values set at build time (staging: `staging-ws.royalis.tech`, port 443, https);
+    - the app served from `https://staging.royalis.tech`, the only allowed origin;
+    - a live check of subscription and event delivery with a test account.
+- Not verified: live WSS (localhost is not an allowed origin; the WebSocket is verified with mocks only), and `action_url` values from real producers (the backend currently sends null).
+
 # Backend PR #42 compatibility (invoice privacy) — 2026-12-06
 - Verified against 35c1c14: the customer invoice's `cancellation` object is `{status, customer_refund_amount, customer_cancellation_charge}` (no `agency_wallet_refund_*`), and the PDF shows only the customer charge and refund. The frontend already ignores the removed fields, so no code change was needed. Agency wallet refund amounts and statuses stay in Booking Details only. Covered by a test of the new shape (screen and print, null amounts, original total, confirmed invoice, no extra requests).
 

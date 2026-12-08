@@ -2,23 +2,37 @@
 .picker { display: grid; gap: var(--space-3); min-width: 0; margin: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: 14px; background: #fbfcfe; }
 .picker legend { padding-inline: 6px; color: var(--navy); font-weight: 800; }
 .help, .muted { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.modes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.picker .mode { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: var(--navy); font-weight: 600; cursor: pointer; }
-.picker .mode:has(input:checked) { border-color: var(--primary); background: #eef3fa; color: var(--primary); }
+/* Existing / New customer: a two-part segmented control (radios underneath, for keyboard and forms). */
+.modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; max-width: 420px; padding: 4px; border-radius: 12px; background: #eef3f8; }
+.picker .mode { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border-radius: 9px; color: #34485f; font-weight: 600; text-align: center; cursor: pointer; }
+.picker .mode:has(input:checked) { background: var(--surface); color: var(--primary); box-shadow: 0 1px 2px #0b254526, 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent); }
 .picker .mode:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent); outline-offset: 2px; }
-.picker .mode:hover { border-color: var(--gold); }
-.picker .mode input[type="radio"] { flex: 0 0 18px; width: 18px; height: 18px; min-height: 18px; margin: 0; padding: 0; accent-color: var(--primary); }
+.picker .mode input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .picker .mode span { min-width: 0; overflow-wrap: anywhere; }
-.result input { accent-color: var(--primary); }
-.existing { display: grid; gap: var(--space-2); }
+.existing { display: grid; gap: 10px; }
 .field { display: grid; gap: 6px; min-width: 0; color: var(--navy); font-size: 14px; font-weight: 700; }
 .field input { min-height: 44px; }
-.results { display: grid; gap: 6px; max-height: 260px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.result { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; cursor: pointer; }
-.result[data-selected] { border-color: var(--primary); background: #eef3fa; }
-.result span { display: grid; gap: 2px; min-width: 0; }
+.search { position: relative; display: block; }
+.search svg { position: absolute; inset-block-start: 50%; inset-inline-start: 12px; width: 18px; height: 18px; color: var(--muted); translate: 0 -50%; pointer-events: none; }
+.search input { width: 100%; padding-inline-start: 40px; }
+.results { display: grid; gap: 0; max-height: 312px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.results li + li { border-block-start: 1px solid #eef2f6; }
+/* Compact selectable rows: name, then email and phone; the chosen one is tinted with a check. */
+.result { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; background: transparent; cursor: pointer; }
+.result input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.result:hover { background: #f6f9fc; }
+.result[data-selected] { background: color-mix(in srgb, var(--primary) 8%, white); box-shadow: inset 0 0 0 1px var(--primary); }
+.result:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent); outline-offset: -3px; }
+.resultText { display: grid; gap: 1px; min-width: 0; }
 .result b { color: var(--navy); overflow-wrap: anywhere; }
-.result small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.result small { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.result small svg { flex: none; width: 13px; height: 13px; }
+.resultCheck { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; }
+.result[data-selected] .resultCheck { background: var(--primary); }
+.resultCheck svg { width: 14px; height: 14px; }
+.spinner { display: inline-block; width: 14px; height: 14px; margin-inline-end: 8px; border: 2px solid #d5dfe9; border-block-start-color: var(--primary); border-radius: 50%; vertical-align: -2px; animation: picker-spin .8s linear infinite; }
+@keyframes picker-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .span { grid-column: 1 / -1; margin: 0; }
 @media (max-width: 599px) { .grid { grid-template-columns: minmax(0, 1fr); } .picker { padding: var(--space-3); } }

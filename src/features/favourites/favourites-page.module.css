@@ -30,3 +30,6 @@
 .skeleton { height: 320px; border-radius: var(--rounded-lg); background: var(--subtle); }
 @media (prefers-reduced-motion: no-preference) { .skeleton { animation: pulse 1.4s ease-in-out infinite; } }
 @keyframes pulse { 50% { opacity: .55; } }
+
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); margin-top: var(--space-4); }
+.pager :global(.button) { min-height: 44px; }

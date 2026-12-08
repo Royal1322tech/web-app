@@ -11,12 +11,13 @@ const DELIVERY: Record<SpecialRequestDelivery, Text> = {
   unsupported: ["Royal follow-up required", "يحتاج متابعة رويال"],
 };
 const FOLLOW_UP: Record<SpecialRequestFollowUp, Text> = {
-  open: ["Open", "مفتوحة"],
-  in_progress: ["In progress", "قيد المتابعة"],
-  waiting_for_customer: ["Waiting for your reply", "بانتظار ردك"],
-  resolved: ["Resolved", "تمت المعالجة"],
-  closed: ["Closed", "مغلقة"],
+  open: ["Open", "مفتوح"],
+  in_progress: ["In progress", "قيد المعالجة"],
+  waiting_for_customer: ["Waiting for customer", "بانتظار العميل"],
+  resolved: ["Resolved", "تم الحل"],
+  closed: ["Closed", "مغلق"],
 };
+const UNAVAILABLE: Text = ["Status unavailable", "الحالة غير متاحة"];
 export const DISCLAIMER: Text = ["Special requests are subject to availability and hotel confirmation.", "الطلبات الخاصة حسب التوافر وتخضع لتأكيد الفندق."];
 
 /**
@@ -35,12 +36,12 @@ export function SpecialRequestsCard({ request }: { request: BookingSpecialReques
       <dl className={styles.facts}>
         <div>
           <dt>{t("Request status", "حالة الطلب")}</dt>
-          <dd><span className={styles.pill} data-tone={status === "delivery_unknown" || status === "unsupported" ? "attention" : undefined} data-delivery-label>{status ? t(...DELIVERY[status]) : t("Status not available", "الحالة غير متاحة")}</span></dd>
+          <dd><span className={styles.pill} data-tone={status === "delivery_unknown" || status === "unsupported" ? "attention" : undefined} data-delivery-label>{t(...(status ? DELIVERY[status] : UNAVAILABLE))}</span></dd>
         </div>
         {request.followUp && (
           <div data-follow-up={request.followUp.status}>
             <dt>{t("Royal follow-up", "متابعة رويال")}</dt>
-            <dd>{t(...FOLLOW_UP[request.followUp.status])}</dd>
+            <dd data-follow-up-label>{t(...(request.followUp.status === "unknown" ? UNAVAILABLE : FOLLOW_UP[request.followUp.status]))}</dd>
           </div>
         )}
       </dl>

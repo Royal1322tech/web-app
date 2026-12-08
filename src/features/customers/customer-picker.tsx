@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { Icon } from "@/components/ui/icon";
 import { b2bSession } from "@/features/auth/b2b-session";
 import { useLocale } from "@/features/localization/locale-provider";
 import { classifyCustomerError, customerName, listCustomers, type Customer, type CustomerFailure } from "./b2b-customers";
@@ -105,10 +106,13 @@ export function CustomerPicker({ value, onChange, errors, disabled = false }: { 
         <div className={styles.existing}>
           <label className={styles.field}>
             <span>{t("Search by name, email or phone", "ابحث بالاسم أو البريد أو الهاتف")}</span>
-            <input className="input" type="search" maxLength={100} value={query} onChange={(event) => setQuery(event.target.value)} />
+            <span className={styles.search}>
+              <Icon name="search" aria-hidden="true" />
+              <input className="input" type="search" maxLength={100} value={query} onChange={(event) => setQuery(event.target.value)} />
+            </span>
           </label>
           {!current ? (
-            <p className={styles.muted} role="status">{t("Loading customers…", "جارٍ تحميل العملاء…")}</p>
+            <p className={styles.muted} role="status" data-customers-state="loading"><span className={styles.spinner} aria-hidden="true" />{t("Loading customers…", "جارٍ تحميل العملاء…")}</p>
           ) : current.failure ? (
             <p className="field-error" role="alert">{t(...failureText[current.failure])}</p>
           ) : current.items && current.items.length === 0 ? (
@@ -119,7 +123,12 @@ export function CustomerPicker({ value, onChange, errors, disabled = false }: { 
                 <li key={customer.id}>
                   <label className={styles.result} data-selected={value.customer?.id === customer.id || undefined} aria-label={customerName(customer)}>
                     <input type="radio" name={`${id}-customer`} checked={value.customer?.id === customer.id} onChange={() => onChange({ mode: "existing", customer })} />
-                    <span><b><bdi>{customerName(customer)}</bdi></b><small><bdi dir="ltr">{[customer.email, customer.phone].filter(Boolean).join(" · ")}</bdi></small></span>
+                    <span className={styles.resultText}>
+                      <b><bdi>{customerName(customer)}</bdi></b>
+                      {customer.email && <small><Icon name="mail" aria-hidden="true" /><bdi dir="ltr">{customer.email}</bdi></small>}
+                      {customer.phone && <small><Icon name="phone" aria-hidden="true" /><bdi dir="ltr">{customer.phone}</bdi></small>}
+                    </span>
+                    <span className={styles.resultCheck} aria-hidden="true">{value.customer?.id === customer.id && <Icon name="check" />}</span>
                   </label>
                 </li>
               ))}

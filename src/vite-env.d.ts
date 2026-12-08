@@ -20,6 +20,16 @@ interface ImportMetaEnv {
   readonly VITE_ENABLE_DRIVING_ROUTES?: string;
   /** "true" builds the simulated car-with-driver flow (demonstration only; never set in a real build). */
   readonly VITE_ENABLE_CAR_RENTAL_DEMO?: string;
+  /** "true" listens for notification changes over Laravel Reverb (off by default; needs the four values below). */
+  readonly VITE_REVERB_ENABLED?: string;
+  /** Reverb application key (public by design, never a secret). */
+  readonly VITE_REVERB_APP_KEY?: string;
+  readonly VITE_REVERB_HOST?: string;
+  readonly VITE_REVERB_PORT?: string;
+  /** "https" (default) or "http". */
+  readonly VITE_REVERB_SCHEME?: string;
+  /** Seconds between unread-count checks while the tab is visible (15–600, default 60). */
+  readonly VITE_NOTIFICATIONS_POLL_SECONDS?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

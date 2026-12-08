@@ -62,7 +62,10 @@ const specialRequestsSchema = z.object({
   text: z.string().refine((value) => value.trim().length > 0),
   delivery_status: z.enum(specialRequestDeliveryStatuses).nullable().optional().catch(null).transform((value) => value ?? null),
   supplier_accepted_at: text,
-  follow_up: z.object({ ticket_id: z.string().min(1), status: z.enum(specialRequestFollowUpStatuses) }).nullable().optional().catch(null).transform((value) => value ?? null),
+  // Public follow-up status only: the ticket ID is an internal Operations reference and is never kept.
+  // An unrecognised status stays (as "unknown") so a neutral label can be shown.
+  follow_up: z.object({ status: z.string().nullable().optional() }).nullable().optional().catch(null)
+    .transform((value) => value ? { status: (specialRequestFollowUpStatuses as readonly string[]).includes(value.status ?? "") ? value.status as SpecialRequestFollowUp : "unknown" as const } : null),
 }).transform(({ text, delivery_status, supplier_accepted_at, follow_up }) => ({ text, deliveryStatus: delivery_status, supplierAcceptedAt: supplier_accepted_at, followUp: follow_up }));
 export type BookingSpecialRequests = z.infer<typeof specialRequestsSchema>;
 /** null when absent, null, or not the documented shape (no request is shown rather than a guess). */

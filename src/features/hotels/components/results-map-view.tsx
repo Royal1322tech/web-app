@@ -5,6 +5,7 @@ import { b2bSession } from "@/features/auth/b2b-session";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
 import { useLocale } from "@/features/localization/locale-provider";
 import { ApiError } from "@/lib/api/client";
+import { HeartButton } from "@/features/favourites/heart-button";
 import { fetchAreaMap, fetchHotelAreas, toMapRequest, type AreaMapResult, type HotelArea, type MapTarget } from "../api/b2b-hotel-map";
 import { placesSearchEnabled, clampRadius, type PlaceDetails } from "../api/b2b-places";
 import { destinationName as destinationLabel } from "../lib/destination-name";
@@ -259,7 +260,10 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
                   </div>
                   <div className={styles.body}>
                     {hotel.stars ? <p className={styles.stars} aria-label={t(`${Math.round(hotel.stars)}-star hotel`, `فندق ${Math.round(hotel.stars)} نجوم`)}>{"★".repeat(Math.round(hotel.stars))}</p> : null}
-                    <h3 className={styles.name}><bdi>{hotel.name}</bdi></h3>
+                    <div className={styles.nameLine}>
+                      <h3 className={styles.name}><bdi>{hotel.name}</bdi></h3>
+                      <HeartButton variant="inline" className={styles.mapHeart} label={hotel.name} target={{ kind: "hotel", hotelId: String(hotel.hid), live: { name: hotel.name, address: hotel.address, stars: hotel.stars, image: hotel.image, hotelName: null, bedding: null } }} />
+                    </div>
                     {hotel.address && <p className={styles.address}><Icon name="pin" /><bdi>{hotel.address}</bdi></p>}
                     <p className={styles.distance} data-distance-km={distanceKm.toFixed(1)}>
                       <bdi>{t(`${formatDistance(distanceKm)} km ${referenceLabel}`, `${formatDistance(distanceKm)} كم ${referenceLabel}`)}</bdi>

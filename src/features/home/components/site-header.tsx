@@ -6,6 +6,7 @@ import { BrandLogo, HomepageBrandLogo } from "@/components/brand-logo";
 import { useDemo } from "@/features/demo/demo-provider";
 import { TravelPreferences } from "@/features/preferences/travel-preferences";
 import { Popover } from "@/components/ui/popover";
+import { NotificationBell, useNotificationsLabel } from "@/features/notifications/notification-bell";
 import { LanguageSelector } from "@/features/localization/language-selector";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useB2BSession } from "@/features/auth/b2b-session";
@@ -16,6 +17,7 @@ import styles from "./site-header.module.css";
 
 export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
   const { t } = useLocale();
+  const notificationsLabel = useNotificationsLabel();
   const { pathname, key: navigationKey } = useLocation();
   const navigate = useNavigate();
   const { demoSessionActive, signOut } = useDemo();
@@ -78,7 +80,7 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
       {bottomNav && phone && <div className={styles.phoneTools} data-phone-header-tools>
         <LanguageSelector compact />
         {favouritesVisible && <Link className={styles.phoneIcon} to="/favourites" aria-label={t("My Favourites", "مفضلتي")} title={t("My Favourites", "مفضلتي")} aria-current={active("/favourites") ? "page" : undefined}><Icon name="heart" /></Link>}
-        <Link className={styles.phoneIcon} to="/notifications" aria-label={t("Notifications", "الإشعارات")} title={t("Notifications", "الإشعارات")} aria-current={active("/notifications") ? "page" : undefined}><Icon name="bell" /></Link>
+        <Link className={styles.phoneIcon} to="/notifications" aria-label={notificationsLabel} title={notificationsLabel} aria-current={active("/notifications") ? "page" : undefined} data-notifications-link><NotificationBell /></Link>
         <Link className={styles.phoneIcon} to="/profile" aria-label={t("My Profile", "ملفي الشخصي")} title={t("My Profile", "ملفي الشخصي")} aria-current={pathname === "/profile" ? "page" : undefined}><Icon name="userOutline" /></Link>
       </div>}
       <button ref={toggle} type="button" className={styles.toggle} aria-label={menuOpen ? t("Close navigation", "إغلاق القائمة") : t("Open navigation", "فتح القائمة")} aria-expanded={menuOpen} aria-controls="home-navigation header-tools" onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? "close" : "menu"} /></button>
@@ -100,7 +102,7 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
         </div>
         <div className={styles.icons}>
           {favouritesVisible && demoSessionActive && <Link className={styles.favouritesLink} to="/favourites" onClick={close} aria-label={t("My Favourites", "مفضلتي")} title={t("My Favourites", "مفضلتي")} aria-current={active("/favourites") ? "page" : undefined}><Icon name="heart" /><span className={styles.iconLabel} aria-hidden="true">{t("Favourites", "المفضلة")}</span></Link>}
-          <Link to="/notifications" onClick={close} aria-label={t("Notifications", "الإشعارات")} title={t("Notifications", "الإشعارات")}><Icon name="bell" /><span className={styles.iconLabel} aria-hidden="true">{t("Notifications", "الإشعارات")}</span></Link>
+          <Link to="/notifications" onClick={close} aria-label={notificationsLabel} title={notificationsLabel} data-notifications-link><NotificationBell /><span className={styles.iconLabel} aria-hidden="true">{t("Notifications", "الإشعارات")}</span></Link>
           {/* The example checkout isn't the real booking flow (rooms → draft → confirm), so real sign-in has no cart. */}
           {!apiAuthEnabled && <Link to="/booking/summary" onClick={close} aria-label={t("Booking summary", "ملخص الحجز")} title={t("Booking summary", "ملخص الحجز")}><Icon name="cart" /></Link>}
           {demoSessionActive ? <Popover key={navigationKey} triggerClassName={styles.profileTrigger} panelClassName={styles.accountPanel} maxHeight={620} label={t("Account menu", "قائمة الحساب")} trigger={<Icon name="personFilled" />}>

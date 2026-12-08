@@ -2,6 +2,7 @@ import { stayDateIssue, toLocalDay } from "@/lib/stay-dates";
 import type { CancellationPolicy } from "@/features/bookings/live/b2b-cancellation";
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
+import { hotelFlags } from "@/features/favourites/hotel-flags";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
 import { isB2BSearchCurrency, type B2BSearchCurrency } from "./b2b-hotel-search";
 
@@ -109,6 +110,7 @@ export type RoomRate = z.infer<typeof rateSchema>;
 
 /** Hotel coordinates from the rooms reply (cache-only on the backend; nullable, may be absent on older backends). */
 const roomsHotelSchema = z.object({
+  is_favorite: z.boolean().nullable().optional().catch(null).transform((value) => value ?? null),
   latitude: z.number().min(-90).max(90).nullable().optional().catch(null).transform((value) => value ?? null),
   longitude: z.number().min(-180).max(180).nullable().optional().catch(null).transform((value) => value ?? null),
 });
@@ -166,7 +168,9 @@ interface CallOptions { token: string; signal?: AbortSignal; locale?: "en" | "ar
 
 export function fetchHotelRooms(hid: number, request: RoomsRequest, options: CallOptions): Promise<RoomsResult> {
   if (!isHotelHid(hid)) return Promise.reject(new ApiError("validation"));
-  return apiRequest(`api/v1/b2b/hotels/${hid}/rooms`, { method: "POST", body: request, timeoutMs: 60000, ...options, parse: (value) => roomsSchema.parse(value) });
+  const requestedAt = hotelFlags.clock();
+  return apiRequest(`api/v1/b2b/hotels/${hid}/rooms`, { method: "POST", body: request, timeoutMs: 60000, ...options, parse: (value) => roomsSchema.parse(value) })
+    .then((result) => { hotelFlags.publish([[result.hotel_hid, result.hotel?.is_favorite ?? null]], requestedAt); return result; });
 }
 
 export function selectHotelRoom(roomsToken: string, rateIndex: number, options: CallOptions): Promise<SelectResult> {

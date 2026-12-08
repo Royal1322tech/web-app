@@ -76,6 +76,9 @@
 .placeholder svg { width: 28px; height: 28px; }
 .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .stars { margin: 0; color: #c99a2e; font-size: 13px; letter-spacing: 1px; line-height: 1; }
+.nameLine { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.nameLine .name { flex: 1; min-width: 0; }
+.nameLine .mapHeart { margin-block: -10px -6px; margin-inline: 0 -10px; }
 .name { margin: 0; color: var(--navy, #123c4a); font-size: 16px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .address { display: flex; align-items: flex-start; gap: 4px; margin: 0; color: #34485f; font-size: 13px; line-height: 1.4; }
 .address svg { flex: none; width: 14px; height: 14px; margin-block-start: 2px; color: #6b7b87; }

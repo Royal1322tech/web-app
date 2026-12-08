@@ -40,6 +40,8 @@ async function mock(page: Page, { search, rooms }: { search?: unknown; rooms?: (
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/b2b/me") return route.fulfill({ status: 200, headers: cors, json: profile });
+    // Signed in, the header polls the unread notification count.
+    if (path === "/api/v1/b2b/notifications/unread-count") return route.fulfill({ headers: cors, json: { unread_count: 0 } });
     if (path === "/api/v1/foundation-check") return route.fulfill({ status: 200, headers: cors, json: { locale, direction: locale === "ar" ? "rtl" : "ltr" } });
     if (request.method() === "GET" && path === "/api/v1/b2b/destinations") {
       return route.fulfill({ status: 200, headers: cors, json: { success: true, code: "OK", scope: "sandbox_known", data: [{ id: "dubai", type: "city", name: "Dubai", country: "United Arab Emirates", country_code: "AE", parent: null }] } });

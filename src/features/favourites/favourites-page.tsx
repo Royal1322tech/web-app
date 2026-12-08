@@ -1,4 +1,4 @@
-import { useEffect, useId, type KeyboardEvent } from "react";
+import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/ui/icon";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
@@ -14,6 +14,10 @@ import { defaultSearchCriteria } from "@/features/hotels/lib/default-hotel-searc
 import { hotelImageUrl } from "@/features/hotels/lib/live-hotels";
 import { roomsPath, type RoomsHotelSummary } from "@/features/hotels/lib/rooms-route";
 import { stayQuery } from "@/features/hotels/lib/stay-query";
+import { apiAuthEnabled } from "@/features/auth/auth-config";
+import { b2bSession } from "@/features/auth/b2b-session";
+import { ApiError } from "@/lib/api/client";
+import { listFavouriteHotels, type FavouriteHotelPage } from "./b2b-favourites";
 import { favouriteKey, favourites, useFavourites, type FavouriteItem } from "./favourites-store";
 import { HeartButton } from "./heart-button";
 import styles from "./favourites-page.module.css";
@@ -42,7 +46,9 @@ export function FavouritesPage() {
     setTab(next);
     document.getElementById(`${id}-tab-${next}`)?.focus();
   };
-  const tabs: [Tab, string, number][] = [["hotels", t("Hotels", "الفنادق"), hotels.length], ["rooms", t("Rooms", "الغرف"), rooms.length]];
+  // Real sign-in: saved hotels come from the server (its total), rooms from this browser.
+  const [serverTotal, setServerTotal] = useState<number | null>(null);
+  const tabs: [Tab, string, number | null][] = [["hotels", t("Hotels", "الفنادق"), apiAuthEnabled ? serverTotal : hotels.length], ["rooms", t("Rooms", "الغرف"), rooms.length]];
 
   return (
     <Workspace title={t("My Favourites", "مفضلتي")}>
@@ -51,18 +57,74 @@ export function FavouritesPage() {
         <div className={styles.tabs} role="tablist" aria-label={t("Favourites", "المفضلة")}>
           {tabs.map(([key, label, count]) => (
             <button key={key} id={`${id}-tab-${key}`} type="button" role="tab" aria-selected={tab === key} aria-controls={`${id}-panel`} tabIndex={tab === key ? 0 : -1} className={styles.tab} onClick={() => setTab(key)} onKeyDown={onKey}>
-              {label}{state.status === "ready" && <span className={styles.count}>{count}</span>}
+              {label}{(key === "hotels" && apiAuthEnabled ? count != null : state.status === "ready") && <span className={styles.count}>{count}</span>}
             </button>
           ))}
         </div>
         <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`} className={styles.panel}>
+          {apiAuthEnabled && tab === "hotels" ? <ServerHotels onTotal={setServerTotal} /> : <>
           {(state.status === "loading" || state.status === "idle") && <ul className={styles.grid} aria-busy="true" data-favourites-state="loading">{[0, 1, 2].map((n) => <li key={n} className={styles.skeleton} />)}</ul>}
           {state.status === "error" && <div className={styles.state} role="alert" data-favourites-state="error"><h2>{t("Favourites couldn't be loaded", "تعذر تحميل المفضلة")}</h2><button type="button" className="button button--primary" onClick={() => favourites.load(true)}>{t("Try again", "حاول مرة أخرى")}</button></div>}
           {state.status === "ready" && tab === "hotels" && (hotels.length ? <ul className={styles.grid}>{hotels.map((item) => <HotelFavourite key={favouriteKey(item)} item={item} />)}</ul> : <Empty kind="hotels" />)}
           {state.status === "ready" && tab === "rooms" && (rooms.length ? <ul className={styles.grid}>{rooms.map((item) => <RoomFavourite key={favouriteKey(item)} item={item} />)}</ul> : <Empty kind="rooms" />)}
+          </>}
         </div>
       </div>
     </Workspace>
+  );
+}
+
+type ServerLoad = { status: "loading" } | { status: "ready"; data: FavouriteHotelPage } | { status: "error"; rateLimited: boolean };
+
+/** Real sign-in: the saved hotels on the server, a page at a time; a heart removal drops the card. */
+function ServerHotels({ onTotal }: { onTotal: (total: number | null) => void }) {
+  const { t } = useLocale();
+  const { hotels } = useFavourites();
+  const [page, setPage] = useState(1);
+  const [attempt, setAttempt] = useState(0);
+  const key = `${page}|${attempt}`;
+  const [result, setResult] = useState<{ key: string; load: ServerLoad } | null>(null);
+  const load: ServerLoad = result?.key === key ? result.load : { status: "loading" };
+  useEffect(() => {
+    const token = b2bSession.token();
+    if (!token) return;
+    const controller = new AbortController();
+    const requestedAt = favourites.clock();
+    listFavouriteHotels(page, { token, signal: controller.signal })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (!data.items.length && page > data.lastPage) { setPage(data.lastPage); return; }
+        favourites.applyHotelFlags(data.items.map((item) => [item.hid, true] as const), requestedAt);
+        setResult({ key, load: { status: "ready", data } });
+      })
+      .catch((error: unknown) => { if (!controller.signal.aborted) setResult({ key, load: { status: "error", rateLimited: error instanceof ApiError && error.kind === "rate_limited" } }); });
+    return () => controller.abort();
+  }, [key, page]);
+  const shown = load.status === "ready" ? load.data.items.filter((item) => hotels[String(item.hid)] !== false) : [];
+  const total = load.status === "ready" ? Math.max(0, load.data.total - (load.data.items.length - shown.length)) : null;
+  useEffect(() => { onTotal(total); }, [onTotal, total]);
+
+  if (load.status === "loading") return <ul className={styles.grid} aria-busy="true" data-favourites-state="loading">{[0, 1, 2].map((n) => <li key={n} className={styles.skeleton} />)}</ul>;
+  if (load.status === "error") return (
+    <div className={styles.state} role="alert" data-favourites-state="error">
+      <h2>{load.rateLimited ? t("Too many requests. Wait a minute, then try again.", "طلبات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.") : t("Favourites couldn't be loaded", "تعذر تحميل المفضلة")}</h2>
+      <button type="button" className="button button--primary" onClick={() => setAttempt((value) => value + 1)}>{t("Try again", "حاول مرة أخرى")}</button>
+    </div>
+  );
+  if (!shown.length && load.data.lastPage <= 1) return <Empty kind="hotels" />;
+  return (
+    <>
+      <ul className={styles.grid} data-server-favourites>
+        {shown.map((item) => <LiveFavourite key={item.hid} item={{ kind: "hotel", hotelId: String(item.hid), savedAt: item.created_at ?? "", live: { name: item.name, address: item.address, stars: item.stars, image: item.image, hotelName: null, bedding: null } }} />)}
+      </ul>
+      {load.data.lastPage > 1 && (
+        <nav className={styles.pager} aria-label={t("Saved hotel pages", "صفحات الفنادق المحفوظة")} data-favourites-pager>
+          <button type="button" className="button button--outline" onClick={() => setPage(page - 1)} disabled={page <= 1}>{t("Previous", "السابق")}</button>
+          <span aria-live="polite"><bdi>{t(`Page ${load.data.page} of ${load.data.lastPage}`, `صفحة ${load.data.page} من ${load.data.lastPage}`)}</bdi></span>
+          <button type="button" className="button button--outline" onClick={() => setPage(page + 1)} disabled={page >= load.data.lastPage}>{t("Next", "التالي")}</button>
+        </nav>
+      )}
+    </>
   );
 }
 

@@ -74,6 +74,7 @@ const paths = {
   tag: "M3 12.6V4a1 1 0 0 1 1-1h8.6l8.7 8.7a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0ZM8 8h.01",
   percent: "M19 5 5 19M7 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm10 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
   send: "M21 3 10 14M21 3l-7 18-4-7-7-4Z",
+  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
 } as const;
 
 export type IconName = keyof typeof paths;

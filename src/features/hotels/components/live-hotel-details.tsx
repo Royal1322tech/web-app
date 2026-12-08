@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
+import { HeartButton } from "@/features/favourites/heart-button";
 import type { RoomsRequest } from "../api/b2b-hotel-rooms";
 import { findDestination } from "../data/destinations";
 import { destinationName } from "../lib/destination-name";
@@ -24,7 +25,7 @@ import styles from "./live-hotel-details.module.css";
  */
 type Criteria = NonNullable<ReturnType<typeof readStayQuery>>;
 
-export function LiveHotelIntro({ title, summary, criteria, request, location }: { title: string; summary: RoomsHotelSummary | null; criteria: Criteria; request: RoomsRequest; location?: HotelCoordinates | null }) {
+export function LiveHotelIntro({ hid, title, summary, criteria, request, location }: { hid?: number; title: string; summary: RoomsHotelSummary | null; criteria: Criteria; request: RoomsRequest; location?: HotelCoordinates | null }) {
   const { t, locale } = useLocale();
   const [imageFailed, setImageFailed] = useState(false);
   const image = imageFailed ? null : hotelImageUrl(summary?.image ?? null);
@@ -58,7 +59,10 @@ export function LiveHotelIntro({ title, summary, criteria, request, location }: 
       <div className={styles.titleRow}>
         <div className={styles.titleBlock}>
           {stars ? <p className={styles.stars} aria-label={t(`${stars}-star hotel`, `فندق ${stars} نجوم`)}><span aria-hidden="true">{"★".repeat(stars)}</span></p> : null}
-          <h1 className={styles.title}><bdi>{title}</bdi></h1>
+          <div className={styles.titleLine}>
+            <h1 className={styles.title}><bdi>{title}</bdi></h1>
+            {hid ? <HeartButton variant="inline" className={styles.titleHeart} label={title} target={{ kind: "hotel", hotelId: String(hid) }} /> : null}
+          </div>
           {(summary?.address || criteria.destination) && (
             <p className={styles.address}><Icon name="pin" /><bdi>{summary?.address ?? (place ? t(place.name.en, place.name.ar) : destinationName(criteria.destination, locale))}</bdi></p>
           )}

@@ -83,7 +83,7 @@ async function verify(): Promise<B2BSessionState> {
     const identity = await (await authApi()).fetchCurrentUser(session.token);
     if (stored !== session) return state;
     // The token is scoped to one company; a profile for any other company is never accepted.
-    if (identity.company.id !== session.companyId) end("company-mismatch");
+    if (identity.company.id.toLowerCase() !== session.companyId.toLowerCase()) end("company-mismatch");
     else setState({ status: "active", identity });
   } catch (error) {
     if (stored !== session) return state;
@@ -128,7 +128,7 @@ export const b2bSession = {
     if (!session || state.status !== "active") return false;
     try {
       const identity = await (await authApi()).fetchCurrentUser(session.token);
-      if (stored !== session || identity.company.id !== session.companyId) return false;
+      if (stored !== session || identity.company.id.toLowerCase() !== session.companyId.toLowerCase()) return false;
       setState({ status: "active", identity });
       return true;
     } catch {

@@ -7,7 +7,8 @@ import { ApiError } from "@/lib/api/client";
 import { useLocale } from "@/features/localization/locale-provider";
 import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
 import { BookingConfirmPanel } from "@/features/bookings/live/booking-confirm-panel";
-import { DISCLAIMER as REQUESTS_DISCLAIMER } from "@/features/bookings/live/special-requests-card";
+import { SpecialRequestsField } from "@/features/bookings/special-requests-field";
+import { combineSpecialRequests, emptySpecialRequests, type SpecialRequestsValue } from "@/features/bookings/special-request-presets";
 import type { ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
 import { formatMoney } from "@/lib/money";
 import { formatCalendarDate } from "@/lib/format-date";
@@ -62,6 +63,15 @@ const MESSAGES: Record<Exclude<DraftFailure, "validation" | "signed_out">, Text>
  * reused only when the exact same submission is retried, and replaced as soon as anything in it
  * changes. A draft is never presented as a reservation or payment.
  */
+/*
+ * The guest details being entered, kept in memory only (never storage) for one stay of one user, so a
+ * language change (which re-asks the supplier and re-checks the price) doesn't lose them. Cleared
+ * once a draft is created and whenever the session ends.
+ */
+interface DraftMemo { contact: { email: string; phone: string } | null; customer: CustomerChoice; names: Names; lead: string; requests: SpecialRequestsValue }
+let remembered: { scope: string; value: DraftMemo } | null = null;
+b2bSession.subscribe(() => { if (b2bSession.getSnapshot().status !== "active") remembered = null; });
+
 export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresAt, expired, onRefresh, stage, onStage, onCreated, onConfirmView, prices, stay }: {
   reviewToken: string;
   occupancy: RoomsRequest["guests"];
@@ -84,21 +94,28 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
   const { t, locale } = useLocale();
   const b2b = useB2BSession();
   const identity = b2b.status === "active" ? b2b.identity : null;
-  const [contact, setContact] = useState<{ email: string; phone: string } | null>(null);
+  // What was entered survives the room re-selection a language change causes (the supplier is asked
+  // again in that language, so the price check is redone); see `remembered` below.
+  const [scope] = useState(() => `${identity?.user.id ?? ""}|${window.location.pathname}${window.location.search}`);
+  const [restored] = useState(() => (remembered?.scope === scope ? remembered.value : null));
+  const [contact, setContact] = useState<{ email: string; phone: string } | null>(restored?.contact ?? null);
   const contactValue = contact ?? { email: identity?.user.email ?? "", phone: (identity?.user as { phone?: string | null } | undefined)?.phone ?? "" };
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
-  // Optional; kept as typed (the form stays mounted across steps) and trimmed only when sent.
-  const [requests, setRequests] = useState("");
-  const [requestsError, setRequestsError] = useState<string | undefined>();
+  // Optional presets and own text, combined in English preset labels only when sent.
+  const [requests, setRequests] = useState<SpecialRequestsValue>(restored?.requests ?? emptySpecialRequests);
+  const [requestsErrors, setRequestsErrors] = useState<string[]>([]);
   const slots = guestSlots(occupancy);
   const adults = slots.filter((slot) => slot.type === "adult");
-  const [names, setNames] = useState<Names>({});
-  const [lead, setLead] = useState(adults[0]?.key ?? "");
+  const [names, setNames] = useState<Names>(restored?.names ?? {});
+  const [lead, setLead] = useState(restored && adults.some((slot) => slot.key === restored.lead) ? restored.lead : adults[0]?.key ?? "");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<{ kind: DraftFailure; text: string; retryAfter?: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<DraftCreated | null>(null);
-  const [customer, setCustomer] = useState<CustomerChoice>({ mode: "existing", customer: null });
+  const [customer, setCustomer] = useState<CustomerChoice>(restored?.customer ?? { mode: "existing", customer: null });
+  useEffect(() => {
+    remembered = created ? null : { scope, value: { contact, customer, names, lead, requests } };
+  }, [scope, created, contact, customer, names, lead, requests]);
   const [customerErrors, setCustomerErrors] = useState<CustomerErrors>({});
   const [now, setNow] = useState(clock);
   const pending = useRef(false);
@@ -204,9 +221,9 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
       phone: !phone ? t("Enter the agency contact phone.", "أدخل هاتف التواصل للوكالة.") : !isContactPhone(phone) ? t("Use 5–35 digits, spaces, + ( ) or -.", "استخدم من 5 إلى 35 رقمًا أو مسافة أو + ( ) -.") : undefined,
     };
     setContactErrors(foundContact);
-    const requestsText = requests.trim();
-    const foundRequests = specialRequestsLength(requestsText) > SPECIAL_REQUESTS_MAX ? t(`Use ${SPECIAL_REQUESTS_MAX} characters or fewer.`, `استخدم ${SPECIAL_REQUESTS_MAX} حرفًا أو أقل.`) : undefined;
-    setRequestsError(foundRequests);
+    const requestsText = combineSpecialRequests(requests);
+    const foundRequests = requestsText && specialRequestsLength(requestsText) > SPECIAL_REQUESTS_MAX ? t(`Use ${SPECIAL_REQUESTS_MAX} characters or fewer.`, `استخدم ${SPECIAL_REQUESTS_MAX} حرفًا أو أقل.`) : undefined;
+    setRequestsErrors(foundRequests ? [foundRequests] : []);
     const foundCustomer = validateCustomerChoice(customer, t);
     setErrors(found);
     setCustomerErrors(foundCustomer);
@@ -230,7 +247,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
     const draftCustomer: DraftCustomer = customer.mode === "existing"
       ? { customer_id: customer.customer!.id }
       : { customer: newCustomerBody(customer) };
-    return { guests, draftCustomer, draftContact: { contact_email: email, contact_phone: phone }, specialRequests: requestsText || null };
+    return { guests, draftCustomer, draftContact: { contact_email: email, contact_phone: phone }, specialRequests: requestsText };
   }
 
   /** Step 2: "Continue" checks the details locally and moves on; nothing is sent. */
@@ -283,9 +300,9 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
           phone: fields.contact_phone ? t("Check the contact phone.", "تحقق من هاتف التواصل.") : undefined,
         });
         setCustomerErrors(customerFields);
-        // The API's own message for this field when it sent one, otherwise a general one.
-        const requestsMessage = fields.special_requests?.find((message) => typeof message === "string" && message.trim());
-        setRequestsError(fields.special_requests ? requestsMessage ?? t(`Check the special requests (${SPECIAL_REQUESTS_MAX} characters or fewer).`, `تحقق من الطلبات الخاصة (${SPECIAL_REQUESTS_MAX} حرفًا أو أقل).`) : undefined);
+        // Every message the API sent for this field, otherwise a general one; presets and text are kept.
+        const requestsMessages = [...new Set((fields.special_requests ?? []).filter((message): message is string => typeof message === "string" && message.trim().length > 0))];
+        setRequestsErrors(fields.special_requests ? (requestsMessages.length ? requestsMessages : [t(`Check the special requests (${SPECIAL_REQUESTS_MAX} characters or fewer).`, `تحقق من الطلبات الخاصة (${SPECIAL_REQUESTS_MAX} حرفًا أو أقل).`)]) : []);
         setErrors(mapped);
         setFailure({ kind, text: t("Check the details: contact email and phone, a first and last name for every guest as on the passport, and exactly one lead guest.", "تحقق من البيانات: بريد وهاتف التواصل، واسم أول واسم عائلة لكل ضيف كما في جواز السفر، وضيف رئيسي واحد فقط.") });
         // The fields to fix are in the guest details.
@@ -302,6 +319,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
   }
 
   const leadName = [names[lead]?.first, names[lead]?.last].filter(Boolean).join(" ");
+  const reviewRequests = combineSpecialRequests(requests);
   const rooms = [...new Set(slots.map((slot) => slot.room))];
   const failureNote = (
     <div role="alert">
@@ -352,59 +370,47 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
         <fieldset key={room} className={styles.draftRoom} disabled={busy}>
           <legend>{rooms.length > 1 ? t(`Room ${room} guests`, `ضيوف الغرفة ${room}`) : t("Guests", "الضيوف")}</legend>
           {slots.filter((slot) => slot.room === room).map((slot) => (
-            <div key={slot.key} className={styles.guestRow} data-guest={slot.key}>
-              <p className={styles.guestLabel}>{label(slot)}{slot.type === "child" && slot.age !== undefined && <> · {t(`Age ${slot.age}`, `العمر ${slot.age}`)}</>}</p>
-              <label className={styles.guestField}>
-                <span>{t("First name", "الاسم الأول")}{required}</span>
-                <input id={`${formId}-${slot.key}-first`} className="input" autoComplete="off" maxLength={GUEST_NAME_MAX} value={names[slot.key]?.first ?? ""} aria-invalid={!!errors[slot.key]?.first} aria-describedby={errors[slot.key]?.first ? `${formId}-${slot.key}-first-error` : undefined} onChange={(event) => set(slot.key, "first", event.target.value)} />
-                {errors[slot.key]?.first && <span id={`${formId}-${slot.key}-first-error`} className="field-error" role="alert">{errors[slot.key]!.first}</span>}
-              </label>
-              <label className={styles.guestField}>
-                <span>{t("Last name", "اسم العائلة")}{required}</span>
-                <input id={`${formId}-${slot.key}-last`} className="input" autoComplete="off" maxLength={GUEST_NAME_MAX} value={names[slot.key]?.last ?? ""} aria-invalid={!!errors[slot.key]?.last} aria-describedby={errors[slot.key]?.last ? `${formId}-${slot.key}-last-error` : undefined} onChange={(event) => set(slot.key, "last", event.target.value)} />
-                {errors[slot.key]?.last && <span id={`${formId}-${slot.key}-last-error`} className="field-error" role="alert">{errors[slot.key]!.last}</span>}
-              </label>
-              <label className={styles.guestField}>
-                <span>{t("Gender (optional)", "النوع (اختياري)")}</span>
-                <select className="input" value={names[slot.key]?.gender ?? ""} onChange={(event) => setGender(slot.key, event.target.value as Gender | "")}>
-                  <option value="">{t("Not specified", "غير محدد")}</option>
-                  <option value="female">{t("Female", "أنثى")}</option>
-                  <option value="male">{t("Male", "ذكر")}</option>
-                  <option value="unknown">{t("Prefer not to say", "أفضّل عدم الذكر")}</option>
-                </select>
-              </label>
-              {slot.type === "adult" && (
-                <label className={styles.leadChoice}>
-                  <input type="radio" name={`${formId}-lead`} checked={lead === slot.key} onChange={() => setLead(slot.key)} />
-                  <span>{t("Lead guest", "الضيف الرئيسي")}</span>
+            <div key={slot.key} className={styles.guestRow} data-guest={slot.key} data-guest-type={slot.type} data-lead={lead === slot.key || undefined}>
+              <div className={styles.guestHead}>
+                <p className={styles.guestLabel}>
+                  <span className={styles.guestBadge} data-type={slot.type}>{slot.type === "adult" ? t("Adult", "بالغ") : t("Child", "طفل")}</span>
+                  <span>{label(slot)}{slot.type === "child" && slot.age !== undefined && <> · {t(`Age ${slot.age}`, `العمر ${slot.age}`)}</>}</span>
+                </p>
+                {slot.type === "adult" && (
+                  <label className={styles.leadChoice}>
+                    <input type="radio" name={`${formId}-lead`} checked={lead === slot.key} onChange={() => setLead(slot.key)} />
+                    {lead === slot.key && <Icon name="check" aria-hidden="true" />}
+                    <span>{t("Lead guest", "الضيف الرئيسي")}</span>
+                  </label>
+                )}
+              </div>
+              <div className={styles.guestFields}>
+                <label className={styles.guestField}>
+                  <span>{t("First name", "الاسم الأول")}{required}</span>
+                  <input id={`${formId}-${slot.key}-first`} className="input" autoComplete="off" maxLength={GUEST_NAME_MAX} value={names[slot.key]?.first ?? ""} aria-invalid={!!errors[slot.key]?.first} aria-describedby={errors[slot.key]?.first ? `${formId}-${slot.key}-first-error` : undefined} onChange={(event) => set(slot.key, "first", event.target.value)} />
+                  {errors[slot.key]?.first && <span id={`${formId}-${slot.key}-first-error`} className="field-error" role="alert">{errors[slot.key]!.first}</span>}
                 </label>
-              )}
+                <label className={styles.guestField}>
+                  <span>{t("Last name", "اسم العائلة")}{required}</span>
+                  <input id={`${formId}-${slot.key}-last`} className="input" autoComplete="off" maxLength={GUEST_NAME_MAX} value={names[slot.key]?.last ?? ""} aria-invalid={!!errors[slot.key]?.last} aria-describedby={errors[slot.key]?.last ? `${formId}-${slot.key}-last-error` : undefined} onChange={(event) => set(slot.key, "last", event.target.value)} />
+                  {errors[slot.key]?.last && <span id={`${formId}-${slot.key}-last-error`} className="field-error" role="alert">{errors[slot.key]!.last}</span>}
+                </label>
+                <label className={styles.guestField}>
+                  <span>{t("Gender (optional)", "النوع (اختياري)")}</span>
+                  <select className="input" value={names[slot.key]?.gender ?? ""} onChange={(event) => setGender(slot.key, event.target.value as Gender | "")}>
+                    <option value="">{t("Not specified", "غير محدد")}</option>
+                    <option value="female">{t("Female", "أنثى")}</option>
+                    <option value="male">{t("Male", "ذكر")}</option>
+                    <option value="unknown">{t("Prefer not to say", "أفضّل عدم الذكر")}</option>
+                  </select>
+                </label>
+              </div>
             </div>
           ))}
         </fieldset>
       ))}
-      {/* Sent with the draft as special_requests (optional, up to 256 characters). */}
-      <div className={`${styles.guestField} ${styles.requestsField}`} data-special-requests>
-        <label htmlFor={`${formId}-requests`}>{t("Special requests (optional)", "طلبات خاصة (اختياري)")}</label>
-        <textarea
-          id={`${formId}-requests`}
-          className="input"
-          rows={3}
-          dir="auto"
-          maxLength={SPECIAL_REQUESTS_MAX}
-          disabled={busy}
-          value={requests}
-          placeholder={t("For example: late check-in, adjoining rooms, a quiet room", "مثال: وصول متأخر، غرف متجاورة، غرفة هادئة")}
-          aria-invalid={!!requestsError}
-          aria-describedby={`${formId}-requests-note ${formId}-requests-count${requestsError ? ` ${formId}-requests-error` : ""}`}
-          onChange={(event) => { setRequests(event.target.value); setRequestsError(undefined); }}
-        />
-        <div className={styles.requestsMeta}>
-          <span id={`${formId}-requests-note`} data-special-requests-disclaimer>{t(...REQUESTS_DISCLAIMER)}</span>
-          <span id={`${formId}-requests-count`} data-requests-count aria-live="polite" aria-atomic="true"><bdi dir="ltr">{specialRequestsLength(requests)}/{SPECIAL_REQUESTS_MAX}</bdi><span className="sr-only"> {t("characters", "حرفًا")}</span></span>
-        </div>
-        {requestsError && <span id={`${formId}-requests-error`} className="field-error" role="alert" data-requests-error>{requestsError}</span>}
-      </div>
+      {/* Sent with the draft as special_requests (optional, up to 256 characters in all). */}
+      <SpecialRequestsField value={requests} onChange={(next) => { setRequests(next); setRequestsErrors([]); }} errors={requestsErrors} disabled={busy} textareaId={`${formId}-requests`} />
       <p className={styles.requiredNote}><span aria-hidden="true">*</span> {t("Required", "مطلوب")}</p>
       {/* One live message at a time: here on the guest details, otherwise on the payment step. */}
       {stage === 2 && failureNote}
@@ -422,7 +428,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
           {stay && <div><dt>{t("Dates", "التواريخ")}</dt><dd><bdi dir="ltr">{formatCalendarDate(stay.checkin, locale)} – {formatCalendarDate(stay.checkout, locale)}</bdi></dd></div>}
           {stay?.cancellation && <div data-payment-policy><dt>{t("Cancellation terms", "شروط الإلغاء")}</dt><dd><bdi>{stay.cancellation}</bdi></dd></div>}
           <div><dt>{t("Lead guest", "الضيف الرئيسي")}</dt><dd>{leadName ? <bdi>{leadName}</bdi> : t("Not entered yet", "لم يُدخل بعد")}</dd></div>
-          {requests.trim() && <div data-review-requests><dt>{t("Special requests", "طلبات خاصة")}</dt><dd><bdi>{requests.trim()}</bdi></dd></div>}
+          {reviewRequests && <div data-review-requests className={styles.reviewWide}><dt>{t("Special requests", "طلبات خاصة")}</dt><dd className={styles.reviewText} dir="auto">{reviewRequests}</dd></div>}
           <div><dt>{t("Contact", "التواصل")}</dt><dd><bdi dir="ltr">{[contactValue.email, contactValue.phone].filter(Boolean).join(" · ") || t("Not entered yet", "لم يُدخل بعد")}</bdi></dd></div>
         </dl>
         <p className={styles.stepEyebrow}>{t("PAYMENT METHOD", "طريقة الدفع")}</p>

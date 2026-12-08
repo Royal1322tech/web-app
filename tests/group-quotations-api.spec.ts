@@ -24,6 +24,8 @@ async function mockApi(page: Page, handle: (request: Request) => Reply = () => (
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/b2b/me") return route.fulfill({ headers: cors, json: profile });
+    // Signed in, the header polls the unread notification count.
+    if (path === "/api/v1/b2b/notifications/unread-count") return route.fulfill({ headers: cors, json: { unread_count: 0 } });
     if (path === "/api/v1/foundation-check") return route.fulfill({ headers: cors, json: { locale, direction: locale === "ar" ? "rtl" : "ltr" } });
     if (!path.startsWith(endpoint)) { unexpected.push(`${request.method()} ${path}`); return route.fulfill({ status: 500, headers: cors, json: {} }); }
     calls.push(request);

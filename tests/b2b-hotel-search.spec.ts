@@ -57,6 +57,8 @@ async function signedIn(page: Page, search: (request: Request, attempt: number) 
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/b2b/me") return route.fulfill({ status: 200, headers: cors, json: profile });
+    // Signed in, the header polls the unread notification count.
+    if (path === "/api/v1/b2b/notifications/unread-count") return route.fulfill({ headers: cors, json: { unread_count: 0 } });
     if (path === "/api/v1/foundation-check") return route.fulfill({ status: 200, headers: cors, json: { locale: "en", direction: "ltr" } });
     if (request.method() === "GET" && path === "/api/v1/b2b/destinations") {
       lookups.push(request);
@@ -155,9 +157,9 @@ test.describe("B2B hotel search: mapping (no browser)", () => {
   test("accepts only the known envelope and never reads hotel fields; classifies failures", () => {
     const parsed = parseB2BHotelSearch(preview({ total: 88, hotels: [hotel(0), { result_index: 1, name: 42, stars: "five", rooms: "x", image: "" }] }).json);
     expect(parsed).toMatchObject({ total: 88, page: 1, perPage: 20, currency: "USD", pricingVerified: false, bookingEnabled: false });
-    expect(parsed.hotels[0]).toEqual({ result_index: 0, hid: null, name: "Test Hotel 1", address: "1 Test Street", stars: 4, image: null, latitude: null, longitude: null, rooms: [{ room_name: "Junior Suite", meal_name: "breakfast", has_breakfast: true, bedding_type: null, selling_price: null, booking_enabled: false }], pricing_status: "unverified", booking_enabled: false });
+    expect(parsed.hotels[0]).toEqual({ result_index: 0, hid: null, is_favorite: null, name: "Test Hotel 1", address: "1 Test Street", stars: 4, image: null, latitude: null, longitude: null, rooms: [{ room_name: "Junior Suite", meal_name: "breakfast", has_breakfast: true, bedding_type: null, selling_price: null, booking_enabled: false }], pricing_status: "unverified", booking_enabled: false });
     // A malformed record keeps its place; each bad field becomes null rather than a guess.
-    expect(parsed.hotels[1]).toEqual({ result_index: 1, hid: null, name: null, address: null, stars: null, image: null, latitude: null, longitude: null, rooms: [], pricing_status: null, booking_enabled: null });
+    expect(parsed.hotels[1]).toEqual({ result_index: 1, hid: null, is_favorite: null, name: null, address: null, stars: null, image: null, latitude: null, longitude: null, rooms: [], pricing_status: null, booking_enabled: null });
     expect(parsed).not.toHaveProperty("supplierCurrency");
     // A positive integer hid is read; anything else becomes null and is never derived from result_index.
     const withHid = parseB2BHotelSearch(preview({ total: 3, hotels: [hotel(0, { hid: 8675779 }), hotel(1, { hid: "8675779" }), hotel(2, { hid: 0 })] }).json);

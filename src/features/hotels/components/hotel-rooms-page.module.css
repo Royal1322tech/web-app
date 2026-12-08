@@ -114,17 +114,31 @@
 /* Booking draft: guest details after a confirmed price check. */
 .draftForm { display: grid; gap: var(--space-4); padding-block-start: var(--space-4); border-block-start: 1px solid var(--border); }
 .draftForm h3, .draftDone h3 { margin: 0; font-size: var(--font-size-lg); }
-.draftRoom { display: grid; gap: var(--space-3); margin: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--rounded-lg); }
-.draftRoom legend { padding-inline: 6px; font-weight: var(--weight-bold); }
-.guestRow { display: grid; grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr) minmax(120px, 0.8fr) auto; align-items: end; gap: var(--space-2) var(--space-3); }
-.contactRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); }
+.draftRoom { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: #fbfcfe; }
+.draftRoom legend { padding-inline: 6px; color: var(--navy); font-weight: var(--weight-bold); }
+/* One compact card per guest: a header (type, number, lead choice) and the name fields on one row. */
+.guestRow { display: grid; gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid #e1e8ef; border-radius: 12px; background: var(--surface); transition: border-color .15s ease, box-shadow .15s ease; }
+.guestRow[data-lead] { border-color: color-mix(in srgb, var(--primary) 55%, #e1e8ef); box-shadow: inset 3px 0 0 var(--primary); }
+:global([dir="rtl"]) .guestRow[data-lead] { box-shadow: inset -3px 0 0 var(--primary); }
+.guestHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-width: 0; }
+.guestFields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(140px, .8fr); align-items: start; gap: 10px 12px; }
+.guestBadge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: #eef3f8; color: #34485f; font-size: 11.5px; font-weight: var(--weight-bold); letter-spacing: .02em; }
+.guestBadge[data-type="child"] { background: #fdf3e3; color: #8a4b0f; }
+.contactRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px 12px; }
+.reviewWide { grid-column: 1 / -1; }
+.reviewText { white-space: pre-line; }
 .draftDoneGroup { display: grid; gap: var(--space-4); }
-.guestLabel { margin: 0; padding-block-end: 12px; color: var(--muted); font-size: var(--font-size-sm); font-weight: var(--weight-semibold); }
+.guestLabel { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; margin: 0; color: var(--navy); font-size: var(--font-size-sm); font-weight: var(--weight-semibold); }
 .guestField { display: grid; gap: 4px; min-width: 0; font-size: var(--font-size-sm); font-weight: var(--weight-semibold); }
 .guestField :global(.input) { min-height: 44px; }
 .guestField :global(.field-error) { margin: 0; font-weight: var(--weight-regular, 400); }
-.leadChoice { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: var(--font-size-sm); cursor: pointer; }
-.leadChoice input { width: 18px; height: 18px; accent-color: var(--primary); }
+/* Lead guest: a pill-shaped radio; the chosen one is filled and its card is outlined. */
+.leadChoice, .guestRow .leadChoice { position: relative; display: inline-flex; flex-wrap: nowrap; white-space: nowrap; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid #d5dfe9; border-radius: 999px; background: var(--surface); color: #34485f; font-size: 13px; font-weight: var(--weight-semibold); cursor: pointer; }
+.leadChoice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.leadChoice svg { width: 16px; height: 16px; }
+.leadChoice:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 9%, white); color: var(--primary); }
+.leadChoice:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent); outline-offset: 2px; }
+.leadChoice:hover { border-color: color-mix(in srgb, var(--primary) 55%, #d5dfe9); }
 .draftError { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--rounded-md); background: #fff4f5; color: var(--error); font-weight: var(--weight-semibold); }
 .draftDone { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--success) 30%, var(--border)); border-radius: var(--rounded-lg); background: #f2faf6; }
 .draftDone[hidden] { display: none; }
@@ -135,14 +149,16 @@
 .draftDone .draftReference { color: #34485f; font-size: var(--font-size-sm); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
 .draftDone > :global(.button) { flex: none; min-height: 44px; }
 @media (max-width: 599px) { .draftDone > :global(.button) { flex: 1 1 100%; justify-content: center; } }
-@media (max-width: 1023px) and (min-width: 721px) {
-  .guestRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .guestLabel { grid-column: 1 / -1; padding-block-end: 0; }
+@media (max-width: 1023px) and (min-width: 600px) {
+  .guestFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guestFields > :last-child { grid-column: 1 / -1; }
 }
-@media (max-width: 720px) {
-  .guestRow, .contactRow { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
-  .guestLabel { padding-block-end: 0; }
+@media (max-width: 599px) {
+  .guestFields, .contactRow { grid-template-columns: minmax(0, 1fr); }
+  .draftRoom { padding: 12px; }
+  .guestRow { padding: 12px; }
 }
+@media (prefers-reduced-motion: reduce) { .guestRow { transition: none; } }
 .actions :global(.button) { min-height: 44px; }
 
 :is(.rate, .panel, .notice, .back, .ack) :focus-visible, .back:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent); outline-offset: 2px; }
@@ -280,6 +296,17 @@
 
 .bookingSidebar { position: sticky; inset-block-start: 20px; display: grid; gap: var(--space-3); min-width: 0; padding: clamp(16px, 2vw, 22px); border: 1px solid var(--border); border-block-start: 3px solid var(--gold, #b7731e); border-radius: var(--rounded-lg); background: var(--surface); box-shadow: var(--elevation-1); }
 .bookingSidebar .stepEyebrow { margin: 0; }
+.sidebarBody { display: grid; gap: var(--space-3); min-width: 0; }
+.sidebarBody[hidden] { display: none; }
+.sidebarToggle { display: grid; grid-template-columns: minmax(0, 1fr) auto 20px; align-items: center; gap: 10px; width: 100%; min-height: 52px; margin: 0; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.sidebarToggleText { display: grid; gap: 2px; min-width: 0; }
+.sidebarToggleText strong { color: var(--rv-navy); font-size: 14px; }
+.sidebarToggleText small { overflow: hidden; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.sidebarTogglePrice { color: var(--navy); font-size: 16px; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sidebarToggleIcon { width: 18px; height: 18px; color: var(--muted); transition: rotate .15s ease; }
+.sidebarToggle[aria-expanded="true"] .sidebarToggleIcon { rotate: 180deg; }
+.sidebarToggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .sidebarToggleIcon { transition: none; } }
 .bookingSidebar .summaryMeta { margin: -8px 0 0; }
 .sidebarRoom { margin: 0; color: var(--rv-navy); font-size: 17px; font-weight: var(--weight-bold); overflow-wrap: anywhere; }
 .sidebarFacts { display: grid; margin: 0; }
@@ -314,6 +341,9 @@
 }
 /* Phones: steps wrap into a compact grid; actions stack full width. */
 @media (max-width: 767px) {
+  /* The compact stay summary sits above the step content. */
+  .bookingSidebar { order: -1; gap: 0; padding: 8px 14px; border-block-start-width: 3px; }
+  .bookingSidebar:not([data-collapsed]) { gap: var(--space-3); padding-block-end: 14px; }
   .bookingSteps { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
   .bookingSteps li { font-size: 12.5px; }
   /* The connecting line only reads correctly on one row. */

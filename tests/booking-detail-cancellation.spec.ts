@@ -34,6 +34,8 @@ async function mock(page: Page, scenario: Scenario) {
     const path = new URL(request.url()).pathname;
     const reply = (json: unknown, status = 200) => route.fulfill({ status, headers: cors, json });
     if (path === "/api/v1/b2b/me") return reply(profile);
+    // Signed in, the header polls the unread notification count.
+    if (path === "/api/v1/b2b/notifications/unread-count") return reply({ unread_count: 0 });
     if (path === "/api/v1/foundation-check") return reply({ locale: "en", direction: "ltr" });
     if (path === `/api/v1/b2b/bookings/${BOOKING}`) { calls.booking += 1; return reply({ data: scenario.booking?.() ?? bookingRecord() }); }
     if (path.endsWith("/tickets")) return reply({ current_page: 1, data: [], last_page: 1, per_page: 20, total: 0 });
@@ -368,7 +370,7 @@ test.describe("special requests on Booking Details (docs/b2b-special-requests.md
       await expect(section(page).locator("[data-special-requests-text]")).toHaveText("Quiet room\nlate arrival around 22:00.");
       await expect(section(page).locator("[data-special-requests-disclaimer]")).toHaveText("Special requests are subject to availability and hotel confirmation.");
       await expect(section(page)).not.toContainText(/OPS-ONLY|review|hotel confirmed|fulfilled|confirmed by the hotel/i);
-      if (status === "delivery_unknown") await expect(section(page).locator("[data-follow-up]")).toContainText("Waiting for your reply");
+      if (status === "delivery_unknown") await expect(section(page).locator("[data-follow-up]")).toContainText("Waiting for customer");
       else await expect(section(page).locator("[data-follow-up]")).toHaveCount(0);
       if (status === "supplier_accepted") await expect(section(page).locator("[data-not-hotel-confirmation]")).toHaveText("The supplier received your request. This isn't a confirmation from the hotel.");
     }
@@ -379,6 +381,26 @@ test.describe("special requests on Booking Details (docs/b2b-special-requests.md
     await expect(section(page).locator("img, b")).toHaveCount(0);
   });
 
+  for (const locale of ["en", "ar"] as const) test(`${locale}: every public follow-up label; unknown values are neutral; ticket IDs and hotel_confirmed never shown`, async ({ page }) => {
+    const followUps: Record<string, [string, string]> = { open: ["Open", "مفتوح"], in_progress: ["In progress", "قيد المعالجة"], waiting_for_customer: ["Waiting for customer", "بانتظار العميل"], resolved: ["Resolved", "تم الحل"], closed: ["Closed", "مغلق"], escalated_internally: ["Status unavailable", "الحالة غير متاحة"] };
+    let value: Record<string, unknown> = request();
+    await mock(page, { locale, booking: () => ({ ...bookingRecord(), special_requests: value }) });
+    for (const [status, labels] of Object.entries(followUps)) {
+      value = request({ delivery_status: "unsupported", follow_up: { ticket_id: "OPS-TICKET-7f3a", status }, hotel_confirmed: true });
+      await open(page);
+      await expect(section(page).locator("[data-follow-up-label]")).toHaveText(labels[locale === "en" ? 0 : 1]);
+      await expect(section(page)).not.toContainText("OPS-TICKET-7f3a");
+    }
+    // An unknown delivery status is neutral; supplier acceptance with hotel_confirmed: true is still not a hotel confirmation.
+    value = request({ delivery_status: "hotel_done", hotel_confirmed: true });
+    await open(page);
+    await expect(section(page).locator("[data-delivery-label]")).toHaveText(locale === "en" ? "Status unavailable" : "الحالة غير متاحة");
+    value = request({ delivery_status: "supplier_accepted", supplier_accepted_at: "2030-11-20T10:00:00Z", hotel_confirmed: true });
+    await open(page);
+    await expect(section(page)).not.toContainText(/hotel confirmed|confirmed by the hotel|أكد الفندق/i);
+    await expect(section(page).locator("[data-not-hotel-confirmation]")).toBeVisible();
+  });
+
   test("Arabic at 320px and 1280px: Arabic labels, RTL and no sideways scroll", async ({ page }) => {
     await mock(page, { locale: "ar", booking: () => ({ ...bookingRecord(), special_requests: request({ delivery_status: "unsupported", follow_up: { ticket_id: "t-1", status: "in_progress" } }) }) });
     for (const size of [{ width: 320, height: 640 }, { width: 1280, height: 800 }]) {
@@ -386,7 +408,7 @@ test.describe("special requests on Booking Details (docs/b2b-special-requests.md
       await open(page);
       await expect(section(page).locator("[data-delivery-label]")).toHaveText("يحتاج متابعة رويال");
       await expect(section(page).locator("[data-special-requests-disclaimer]")).toHaveText("الطلبات الخاصة حسب التوافر وتخضع لتأكيد الفندق.");
-      await expect(section(page).locator("[data-follow-up]")).toContainText("قيد المتابعة");
+      await expect(section(page).locator("[data-follow-up]")).toContainText("قيد المعالجة");
       expect(await noOverflow(page)).toBe(true);
     }
   });

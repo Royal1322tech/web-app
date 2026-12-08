@@ -34,6 +34,8 @@ async function mock(page: Page, options: { locale?: "en" | "ar"; confirm?: () =>
     const path = new URL(request.url()).pathname;
     const reply = (json: unknown, status = 200) => route.fulfill({ status, headers: cors, json });
     if (path === "/api/v1/b2b/me") return reply(profile);
+    // Signed in, the header polls the unread notification count.
+    if (path === "/api/v1/b2b/notifications/unread-count") return reply({ unread_count: 0 });
     if (path === "/api/v1/foundation-check") return reply({ locale: "en", direction: "ltr" });
     if (path.endsWith("/rooms")) { calls.rooms.push(request); return reply({ hotel_hid: 8675779, rooms_token: "a".repeat(48), expires_in_seconds: 900, total: 1, rooms: [{ rate_index: 0, room_name: "Test Room", bedding_type: "double", meal_name: "breakfast", has_breakfast: true, price, selectable: true, booking_enabled: false }] }); }
     if (path.endsWith("/rooms/select")) { calls.select.push(request); return reply({ selection_token: "b".repeat(48), expires_in_seconds: 600, room_name: "Test Room", price, next_step: "prebook" }); }
@@ -61,8 +63,8 @@ async function fillGuest(page: Page) {
   await page.locator("[data-customer-picker]").getByRole("radio", { name: "Nour Adel" }).check();
   await page.locator("[data-draft-contact] input[type=tel]").fill("+201000000001");
   const row = page.locator("[data-guest]").first();
-  await row.locator("input").nth(0).fill("Laila");
-  await row.locator("input").nth(1).fill("Hassan");
+  await row.locator("input:not([type=radio])").nth(0).fill("Laila");
+  await row.locator("input:not([type=radio])").nth(1).fill("Hassan");
 }
 const state = (status: string, confirmation_state: string | null, confirmed_at: string | null = null) => ({ booking_id: BOOKING, status, confirmation_state, confirmed_at });
 
@@ -100,7 +102,7 @@ test.describe("five booking steps (mocked API)", () => {
 
     // Back to an earlier step: the details are still there.
     await progress(page).getByRole("button", { name: /Guest details/ }).click();
-    await expect(page.locator("[data-guest]").first().locator("input").nth(0)).toHaveValue("Laila");
+    await expect(page.locator("[data-guest]").first().locator("input:not([type=radio])").nth(0)).toHaveValue("Laila");
     await expect(page.locator("[data-customer-picker]").getByRole("radio", { name: "Nour Adel" })).toBeChecked();
     await toPolicy(page);
     await toPayment(page);
@@ -178,11 +180,15 @@ test.describe("five booking steps (mocked API)", () => {
             expect(Math.round((await action.boundingBox())!.height), `${name} ${width}px`).toBeGreaterThanOrEqual(44);
           }
           if (width < 768) for (const field of await page.locator("[data-booking-stage] :is(input:not([type=checkbox]):not([type=radio]), select):visible").all()) await expect(field).toHaveCSS("font-size", "16px");
-          // The summary sits beside the steps on wide screens and under them below 1024px.
+          // The summary sits beside the steps on wide screens and under them on tablets; on phones it is a
+          // compact expandable panel above them (collapsed, with the room and Customer Price).
           const main = (await page.locator("[data-booking-stage] > div > div").first().boundingBox())!;
           const aside = (await page.locator("[data-booking-stage] aside").boundingBox())!;
           if (width >= 1024) expect(aside.y, `${name} ${width}px`).toBeLessThan(main.y + main.height);
-          else expect(aside.y, `${name} ${width}px`).toBeGreaterThanOrEqual(main.y + main.height - 1);
+          else if (width < 768) {
+            expect(aside.y + aside.height, `${name} ${width}px`).toBeLessThanOrEqual(main.y + 1);
+            await expect(page.locator("[data-booking-stage] aside [data-summary-toggle]")).toHaveAttribute("aria-expanded", "false");
+          } else expect(aside.y, `${name} ${width}px`).toBeGreaterThanOrEqual(main.y + main.height - 1);
         }
       };
       await check("summary");
@@ -284,7 +290,7 @@ test.describe("Points in the account navigation", () => {
   }
 });
 
-for (const locale of ["en", "ar"] as const) test(`${locale}: customer type radios align beside labels and retain keyboard selection`, async ({ page }, testInfo) => {
+for (const locale of ["en", "ar"] as const) test(`${locale}: customer type is a segmented control with 44px segments and keeps keyboard selection`, async ({ page }, testInfo) => {
   const { calls } = await mock(page, { locale });
   await page.goto(roomsUrl);
   await button(page, "Select room", "اختيار الغرفة").click();
@@ -292,13 +298,19 @@ for (const locale of ["en", "ar"] as const) test(`${locale}: customer type radio
   const picker = page.locator("[data-customer-picker]");
   for (const width of [1440, 820, 390]) {
     await page.setViewportSize({ width, height: 1000 });
-    for (const label of await picker.locator('[role="radiogroup"] label').all()) {
-      const radio = label.locator("input"); const text = label.locator("span");
-      const r = (await radio.boundingBox())!; const s = (await text.boundingBox())!;
-      expect(Math.abs(r.y + r.height / 2 - s.y - s.height / 2)).toBeLessThanOrEqual(2);
-      expect(locale === "en" ? r.x + r.width <= s.x : s.x + s.width <= r.x).toBe(true);
-      expect(r.width).toBe(18); expect(r.height).toBe(18);
+    const segments = await picker.locator('[role="radiogroup"] label').all();
+    expect(segments).toHaveLength(2);
+    const boxes = await Promise.all(segments.map(async (label) => (await label.boundingBox())!));
+    for (const [index, label] of segments.entries()) {
+      // The radio covers its whole segment (the hit target) and the text is centred in it.
+      const r = (await label.locator("input").boundingBox())!; const t = (await label.locator("span").boundingBox())!;
+      expect(Math.round(boxes[index].height)).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(r.width - boxes[index].width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(r.y + r.height / 2 - t.y - t.height / 2)).toBeLessThanOrEqual(2);
     }
+    // Side by side, Existing first in reading order (mirrored in Arabic).
+    expect(Math.abs(boxes[0].y - boxes[1].y)).toBeLessThanOrEqual(1);
+    expect(locale === "en" ? boxes[0].x < boxes[1].x : boxes[0].x > boxes[1].x).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
     await picker.screenshot({ path: testInfo.outputPath(`customer-${locale}-${width}.png`) });
   }

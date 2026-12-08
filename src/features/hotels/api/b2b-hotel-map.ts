@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiRequest } from "@/lib/api/client";
+import { hotelFlags } from "@/features/favourites/hotel-flags";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
 
 /*
@@ -52,6 +53,7 @@ const mapHotelSchema = z.object({
   longitude: z.number().min(-180).max(180),
   image: z.string().trim().startsWith("https://").nullable().optional().catch(null).transform((value) => value ?? null),
   address: z.string().trim().min(1).nullable().optional().catch(null).transform((value) => value ?? null),
+  is_favorite: z.boolean().nullable().optional().catch(null).transform((value) => value ?? null),
 });
 export type MapHotel = z.infer<typeof mapHotelSchema>;
 
@@ -109,5 +111,7 @@ export function toMapRequest(target: MapTarget, criteria: HotelSearchCriteria, l
 }
 
 export function fetchAreaMap(body: ReturnType<typeof toMapRequest>, options: CallOptions): Promise<AreaMapResult> {
-  return apiRequest("api/v1/b2b/hotels/map", { method: "POST", body, timeoutMs: 60000, ...options, parse: (value) => mapSchema.parse(value) });
+  const requestedAt = hotelFlags.clock();
+  return apiRequest("api/v1/b2b/hotels/map", { method: "POST", body, timeoutMs: 60000, ...options, parse: (value) => mapSchema.parse(value) })
+    .then((result) => { hotelFlags.publish(result.data.hotels.map((hotel) => [hotel.hid, hotel.is_favorite]), requestedAt); return result; });
 }

@@ -72,6 +72,7 @@ async function mock(page: Page, { map = defaultMap, mapStatus = 200, places = de
     const path = url.pathname;
     if (path === "/api/v1/b2b/me") return route.fulfill({ status: 200, headers: cors, json: profile });
     if (path === "/api/v1/foundation-check") return route.fulfill({ status: 200, headers: cors, json: { locale, direction: locale === "ar" ? "rtl" : "ltr" } });
+    if (path === "/api/v1/b2b/notifications/unread-count") return route.fulfill({ status: 200, headers: cors, json: { unread_count: 0 } });
     if (path === "/api/v1/b2b/destinations") return route.fulfill({ status: 200, headers: cors, json: { success: true, code: "OK", data: [] } });
     if (path === "/api/v1/b2b/hotels/search") { searches.push(request); return route.fulfill({ status: 200, headers: cors, json: searchReply }); }
     if (request.method() === "GET" && path === "/api/v1/b2b/hotel-areas") {
@@ -463,4 +464,19 @@ test.describe("View on map (results page)", () => {
     await expect(cards(page).first().getByRole("link", { name: /عرض الغرف/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "استخدم موقعي الحالي" })).toHaveCount(0);
   });
+});
+
+test("map cards show the saved state from is_favorite in the map reply, with no per-card favourite requests", async ({ page }) => {
+  const api = await mock(page, { map: (body) => {
+    const reply = defaultMap(body) as { data: { hotels: Record<string, unknown>[] } };
+    return { ...reply, data: { ...reply.data, hotels: reply.data.hotels.map((hotel) => ({ ...hotel, is_favorite: hotel.hid === NEAR.hid })) } };
+  } });
+  await openMapFromResults(page);
+  await chooseDowntown(page);
+  await expect(page.locator(`[data-map-card="${NEAR.hid}"] [data-favourite="hotel:${NEAR.hid}"]`)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(`[data-map-card="${FAR.hid}"] [data-favourite="hotel:${FAR.hid}"]`)).toHaveAttribute("aria-pressed", "false");
+  const box = await page.locator(`[data-map-card="${NEAR.hid}"] [data-favourite]`).boundingBox();
+  expect(Math.round(box!.height)).toBeGreaterThanOrEqual(44);
+  expect(api.all.filter((request) => request.url().includes("/favorites/"))).toHaveLength(0);
+  expect(api.unexpected).toEqual([]);
 });

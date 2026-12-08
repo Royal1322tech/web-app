@@ -55,8 +55,8 @@ async function toPolicy(page: Page) {
   await page.locator("[data-customer-picker]").getByRole("radio", { name: "Nour Adel" }).check();
   await page.locator("[data-draft-contact] input[type=tel]").fill("+201000000001");
   const row = page.locator("[data-guest]").first();
-  await row.locator("input").nth(0).fill("Laila");
-  await row.locator("input").nth(1).fill("Hassan");
+  await row.locator("input:not([type=radio])").nth(0).fill("Laila");
+  await row.locator("input:not([type=radio])").nth(1).fill("Hassan");
   await page.getByRole("button", { name: "Continue to cancellation policy" }).click();
 }
 
@@ -96,8 +96,8 @@ test.describe("booking step 3", () => {
     await page.locator("[data-customer-picker]").getByRole("radio", { name: "Nour Adel" }).check();
     await page.locator("[data-draft-contact] input[type=tel]").fill("+201000000001");
     const row = page.locator("[data-guest]").first();
-    await row.locator("input").nth(0).fill("Laila");
-    await row.locator("input").nth(1).fill("Hassan");
+    await row.locator("input:not([type=radio])").nth(0).fill("Laila");
+    await row.locator("input:not([type=radio])").nth(1).fill("Hassan");
     await page.getByRole("button", { name: "Continue to cancellation policy" }).click();
     await expect(card(page).locator("[data-policy-deadline]")).toContainText("Dec 6, 2030");
     await clean();

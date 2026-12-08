@@ -1,6 +1,7 @@
 import { stayDateIssue, toLocalDay } from "@/lib/stay-dates";
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
+import { hotelFlags } from "@/features/favourites/hotel-flags";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
 import type { GeoPoint } from "../lib/geo";
 import { isDestinationId } from "./b2b-destinations";
@@ -137,6 +138,8 @@ const hotelSchema = z.object({
    * never derived from result_index or a list position.
    */
   hid: z.number().int().positive().nullable().optional().catch(null).transform((value) => value ?? null),
+  /** Whether the signed-in user saved this hotel (null when the backend doesn't say). */
+  is_favorite: z.boolean().nullable().optional().catch(null).transform((value) => value ?? null),
   name: text,
   address: text,
   stars: z.number().min(0).max(5).nullable().catch(null),
@@ -206,7 +209,9 @@ export function searchB2BHotels(
   options: { token: string; signal?: AbortSignal; locale?: "en" | "ar"; page?: B2BPageRequest },
 ): Promise<B2BHotelSearchResult> {
   const { page, ...rest } = options;
-  return apiRequest("api/v1/b2b/hotels/search", { method: "POST", body: page ? { ...request, ...page } : request, timeoutMs: 60000, ...rest, parse: parseB2BHotelSearch });
+  const requestedAt = hotelFlags.clock();
+  return apiRequest("api/v1/b2b/hotels/search", { method: "POST", body: page ? { ...request, ...page } : request, timeoutMs: 60000, ...rest, parse: parseB2BHotelSearch })
+    .then((result) => { hotelFlags.publish(result.hotels.map((hotel) => [hotel.hid, hotel.is_favorite]), requestedAt); return result; });
 }
 
 export type B2BSearchFailure =
