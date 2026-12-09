@@ -86,7 +86,7 @@ test.describe("loyalty points (mocked API)", () => {
     await expect(list.first()).toContainText("Booking RV-1001");
     await expect(list.first()).toContainText("+120");
     await expect(list.nth(1)).toContainText("-20");
-    await expect(page.getByText("Points can't be redeemed yet.")).toBeVisible();
+    await expect(page.getByText("Points can't be redeemed yet.")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /redeem/i })).toHaveCount(0);
     await expect(page.getByText(/Pending sample entry|Sample/)).toHaveCount(0); // no example records
     expect(calls).toContain("GET /api/v1/b2b/loyalty");

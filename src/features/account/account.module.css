@@ -13,6 +13,8 @@
 .readOnly { background: #eef1f4; color: #5b6470; }
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .card { display: grid; gap: 16px; min-width: 0; margin: 0 !important; }
+.resetPassword { justify-self: start; min-height: 44px; }
+@media (max-width: 560px) { .resetPassword { justify-self: stretch; } }
 .cardHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .cardTitle { display: inline-flex; align-items: center; gap: 10px; margin: 0 !important; color: var(--navy, #02143c); font-size: 18px !important; }
 .cardTitle svg { width: 20px; height: 20px; color: #b7731e; }

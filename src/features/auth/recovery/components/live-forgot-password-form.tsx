@@ -1,21 +1,36 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useRef, useState, type FormEvent } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { useLocale } from "@/features/localization/locale-provider";
+import { useB2BSession } from "../../b2b-session";
 import { classifyRecoveryError, requestPasswordReset } from "../b2b-recovery-api";
 import { formatCountdown, useCooldown } from "../use-cooldown";
+import { PROFILE_RESET_STATE } from "../recovery-params";
 import { RecoveryShell } from "./recovery-shell";
 import styles from "../recovery.module.css";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Errors = { email?: string; companyId?: string };
 
-/** Forgot Password with real sign-in: email and company ID, and the backend's generic answer. */
+/**
+ * Forgot Password with real sign-in: email and company ID, and the backend's generic answer.
+ * From the Profile page (router state `from: "profile"` with an active session) the email and company
+ * ID come from the verified session, read-only, and sending needs a second, explicit confirmation.
+ * The session is untouched here; it ends only when the reset itself succeeds.
+ */
 export function LiveForgotPasswordForm() {
   const { t } = useLocale();
+  const location = useLocation();
+  const session = useB2BSession();
+  const fromProfile = (location.state as { from?: unknown } | null)?.from === PROFILE_RESET_STATE.from;
+  const account = fromProfile && session.status === "active"
+    ? { email: session.identity.user.email, companyId: session.identity.company.id.toLowerCase() }
+    : null;
+  const [confirming, setConfirming] = useState(false);
+  const confirmRef = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -40,6 +55,12 @@ export function LiveForgotPasswordForm() {
     setNotice(null);
     if (next.email) return emailRef.current?.focus();
     if (next.companyId) return companyRef.current?.focus();
+    if (account && !confirming) {
+      setConfirming(true);
+      requestAnimationFrame(() => confirmRef.current?.focus());
+      return;
+    }
+    setConfirming(false);
     pending.current = true;
     setBusy(true);
     try {
@@ -70,7 +91,7 @@ export function LiveForgotPasswordForm() {
   }
 
   return (
-    <RecoveryShell live title="Forgot Your Password?" backHref="/login" backLabel="Back to sign in">
+    <RecoveryShell live title={account ? "Reset password" : "Forgot Your Password?"} backHref={account ? "/profile" : "/login"} backLabel={account ? "Back to profile" : "Back to sign in"}>
       {sent ? (
         <div className={styles.form} data-recovery-state="sent">
           <p role="status" className={`${styles.statePanel} ${styles.statePanelSuccess}`}>
@@ -78,21 +99,40 @@ export function LiveForgotPasswordForm() {
             <span>{t("If the account is eligible, a password reset link will be sent.", "إذا كان الحساب مؤهلًا، فسيتم إرسال رابط إعادة تعيين كلمة المرور.")}</span>
           </p>
           <p className="fine-print">{t("Check your inbox and spam folder. We can't confirm from here that an email was sent. If nothing arrives, check the email and company ID, then request a new link.", "تحقق من بريدك الوارد والرسائل غير المرغوب فيها. لا يمكننا التأكد من هنا من إرسال البريد. إذا لم يصلك شيء، تحقق من البريد ومعرّف الشركة ثم اطلب رابطًا جديدًا.")}</p>
-          <Link to="/login" className={buttonClass("primary")}>{t("Back to sign in", "العودة إلى تسجيل الدخول")}</Link>
-          <button type="button" className={buttonClass("outline")} onClick={() => setSent(false)}>{t("Use different details", "استخدام بيانات أخرى")}</button>
+          {account ? (
+            <>
+              <p className="fine-print">{t("You stay signed in until you set a new password from the link.", "تبقى مسجّلًا للدخول حتى تعيّن كلمة مرور جديدة من الرابط.")}</p>
+              <Link to="/profile" className={buttonClass("primary")}>{t("Back to profile", "العودة إلى الملف الشخصي")}</Link>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className={buttonClass("primary")}>{t("Back to sign in", "العودة إلى تسجيل الدخول")}</Link>
+              <button type="button" className={buttonClass("outline")} onClick={() => setSent(false)}>{t("Use different details", "استخدام بيانات أخرى")}</button>
+            </>
+          )}
         </div>
       ) : (
-        <form noValidate className={styles.form} onSubmit={submit} aria-busy={busy} data-recovery-form="forgot">
-          <p className="fine-print">{t("Enter the email and company ID you sign in with. If the account is eligible, we'll send a link to reset your password.", "أدخل البريد الإلكتروني ومعرّف الشركة اللذين تسجّل بهما. إذا كان الحساب مؤهلًا، فسنرسل رابطًا لإعادة تعيين كلمة المرور.")}</p>
+        <form noValidate className={styles.form} onSubmit={submit} aria-busy={busy} data-recovery-form="forgot" data-recovery-source={account ? "profile" : undefined}>
+          <p className="fine-print">{account
+            ? t("We'll email a link to reset your password to your sign-in email. You stay signed in until you set a new password.", "سنرسل رابطًا لإعادة تعيين كلمة المرور إلى بريد تسجيل دخولك. تبقى مسجّلًا للدخول حتى تعيّن كلمة مرور جديدة.")
+            : t("Enter the email and company ID you sign in with. If the account is eligible, we'll send a link to reset your password.", "أدخل البريد الإلكتروني ومعرّف الشركة اللذين تسجّل بهما. إذا كان الحساب مؤهلًا، فسنرسل رابطًا لإعادة تعيين كلمة المرور.")}</p>
           <FormField id="recovery-email" label={t("Email", "البريد الإلكتروني")} error={errors.email}>
-            <Input id="recovery-email" name="email" type="email" ref={emailRef} required autoComplete="email" dir="ltr" disabled={busy} aria-invalid={!!errors.email} aria-describedby={errors.email ? "recovery-email-error" : undefined} />
+            <Input id="recovery-email" name="email" type="email" ref={emailRef} required autoComplete="email" dir="ltr" disabled={busy} {...(account ? { value: account.email, readOnly: true } : {})} aria-invalid={!!errors.email} aria-describedby={errors.email ? "recovery-email-error" : undefined} />
           </FormField>
           <FormField id="recovery-company" label={t("Company ID", "معرّف الشركة")} error={errors.companyId}>
-            <Input id="recovery-company" name="companyId" ref={companyRef} required autoComplete="off" spellCheck={false} dir="ltr" disabled={busy} placeholder="e.g. 8f14e45f-ceea-467a-9575-3c4b1f0b5c1a" aria-invalid={!!errors.companyId} aria-describedby={["recovery-company-help", errors.companyId ? "recovery-company-error" : ""].filter(Boolean).join(" ")} />
+            <Input id="recovery-company" name="companyId" ref={companyRef} required autoComplete="off" spellCheck={false} dir="ltr" disabled={busy} {...(account ? { value: account.companyId, readOnly: true } : { placeholder: "e.g. 8f14e45f-ceea-467a-9575-3c4b1f0b5c1a" })} aria-invalid={!!errors.companyId} aria-describedby={["recovery-company-help", errors.companyId ? "recovery-company-error" : ""].filter(Boolean).join(" ")} />
             <p id="recovery-company-help" className="fine-print">{t("The 36-character company ID from your registration confirmation email.", "معرّف الشركة المكوّن من 36 حرفًا في بريد تأكيد تسجيلك.")}</p>
           </FormField>
-          <Button type="submit" disabled={busy || cooldown.active}>{busy ? t("Sending…", "جارٍ الإرسال…") : t("Send reset link", "إرسال رابط إعادة التعيين")}</Button>
-          <Link to="/login" className={buttonClass("outline")}>{t("Cancel", "إلغاء")}</Link>
+          {account && confirming ? (
+            <div className={`${styles.statePanel} ${styles.confirm}`} role="group" aria-labelledby="recovery-confirm-text" data-recovery-confirm>
+              <p id="recovery-confirm-text">{t("Send a password reset link to", "إرسال رابط إعادة تعيين كلمة المرور إلى")} <bdi dir="ltr">{account.email}</bdi>{t("?", "؟")}</p>
+              <button type="submit" ref={confirmRef} className={buttonClass("primary")} disabled={busy || cooldown.active}>{busy ? t("Sending…", "جارٍ الإرسال…") : t("Yes, send the link", "نعم، أرسل الرابط")}</button>
+              <button type="button" className={buttonClass("outline")} disabled={busy} onClick={() => setConfirming(false)}>{t("Not now", "ليس الآن")}</button>
+            </div>
+          ) : (
+            <Button type="submit" disabled={busy || cooldown.active}>{busy ? t("Sending…", "جارٍ الإرسال…") : t("Send reset link", "إرسال رابط إعادة التعيين")}</Button>
+          )}
+          <Link to={account ? "/profile" : "/login"} className={buttonClass("outline")}>{t("Cancel", "إلغاء")}</Link>
           <div role="status" aria-live="polite">
             {notice && <p className={styles.notice} role="alert" data-recovery-notice={notice.tone}>{notice.text}</p>}
             {cooldown.active && <p className="fine-print" data-recovery-cooldown>{t("You can try again in", "يمكنك المحاولة مرة أخرى بعد")} <bdi dir="ltr">{formatCountdown(cooldown.seconds)}</bdi></p>}

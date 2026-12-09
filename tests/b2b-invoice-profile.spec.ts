@@ -241,7 +241,9 @@ test.describe("loyalty points (mocked API)", () => {
     await expect(page.locator("[data-points=available]")).toContainText("125");
     await expect(page.locator("[data-points=pending]")).toContainText("20");
     await expect(page.locator("[data-points-rules]")).toContainText("5 points for every USD 100");
-    await expect(page.locator("[data-points-rules]")).toContainText("Points can't be redeemed yet.");
+    // The "can't be redeemed yet" badge was removed (owner request, 2026-12-09); redemption stays off.
+    await expect(page.locator("[data-points-rules]")).not.toContainText("Points can't be redeemed yet.");
+    await expect(page.locator("[data-points-rules] svg")).toHaveCount(0);
     const rows = page.locator(".points-list li");
     await expect(rows.nth(0).locator("[data-points-status=available]")).toBeVisible();
     await expect(rows.nth(1).locator("[data-points-status=reversed]")).toHaveText("Reversed");

@@ -61,10 +61,7 @@ export function LoyaltyPointsPage() {
               <section className="workspace-card" data-points="pending"><h2><Icon name="info" aria-hidden="true" />{t("Pending points", "النقاط المعلقة")}</h2>{balance(loyalty.pending)}</section>
             </div>
             <section className={`workspace-card ${styles.rules}`} aria-labelledby="points-rules" data-points-rules>
-              <div>
-                <h2 id="points-rules">{t("How points work", "كيف تعمل النقاط")}</h2>
-                {!loyalty.redemptionEnabled && <span className={styles.redemption}><Icon name="lock" aria-hidden="true" />{t("Points can't be redeemed yet.", "لا يمكن استبدال النقاط حاليًا.")}</span>}
-              </div>
+              <h2 id="points-rules">{t("How points work", "كيف تعمل النقاط")}</h2>
               <ul>
                 <li>{t("5 points for every USD 100 of a booking's approved total.", "5 نقاط لكل 100 دولار أمريكي من الإجمالي المعتمد للحجز.")}</li>
                 <li>{t("New eligible points are available as soon as the booking is confirmed.", "تصبح النقاط الجديدة المستحقة متاحة فور تأكيد الحجز.")}</li>

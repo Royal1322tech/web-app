@@ -1,6 +1,8 @@
 import { useId } from "react";
 import { Link } from "react-router-dom";
+import { buttonClass } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { PROFILE_RESET_STATE } from "@/features/auth/recovery/recovery-params";
 import { useB2BSession } from "@/features/auth/b2b-session";
 import type { B2BIdentity } from "@/features/auth/b2b-auth-api";
 import { Workspace } from "@/features/demo/shared";
@@ -85,7 +87,8 @@ function Profile({ identity }: { identity: B2BIdentity }) {
               {fact(t("Email", "البريد الإلكتروني"), user.email, true)}
               {fact(t("Role", "الدور"), roleLabel(membership.role, t))}
             </dl>
-            <p className={styles.muted}>{t("Your email is your sign-in and can't be changed online.", "بريدك الإلكتروني هو بيانات دخولك ولا يمكن تغييره عبر الإنترنت.")} <Link to="/contact">{t("Password help", "المساعدة في كلمة المرور")}</Link></p>
+            <p className={styles.muted}>{t("Your email is your sign-in and can't be changed online.", "بريدك الإلكتروني هو بيانات دخولك ولا يمكن تغييره عبر الإنترنت.")}</p>
+            <Link to="/forgot-password" state={PROFILE_RESET_STATE} className={`${buttonClass("outline")} ${styles.resetPassword}`} data-profile-reset-password>{t("Reset password", "إعادة تعيين كلمة المرور")}</Link>
           </section>
         </div>
 

@@ -137,6 +137,8 @@
 .policy li[data-met="true"] { color: var(--success, #17603a); font-weight: 600; }
 .policy li[data-unmet="true"] { color: var(--error, #a21c2c); }
 .statePanel { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 14px 16px; border: 1px solid var(--border, #dce6eb); border-radius: 12px; background: var(--subtle, #f4f7fb); color: var(--navy, #02143c); font-size: 15px; font-weight: 600; line-height: 1.55; }
+.confirm { display: grid; gap: 10px; }
+.confirm p { margin: 0; overflow-wrap: anywhere; }
 .statePanel svg { flex: none; width: 20px; height: 20px; margin-top: 2px; }
 .statePanelSuccess { border-color: color-mix(in srgb, var(--success, #17603a) 30%, var(--border, #dce6eb)); background: var(--success-bg, #edf8f2); }
 .statePanelSuccess svg { color: var(--success, #17603a); }

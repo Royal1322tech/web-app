@@ -7,6 +7,7 @@ const arabic: Record<string, string> = {
   "Continue to reset": "المتابعة لإعادة التعيين",
   "Return to sign in": "العودة لتسجيل الدخول",
   "Forgot Your Password?": "نسيت كلمة المرور؟",
+  "Reset password": "إعادة تعيين كلمة المرور",
   "Enter the 4-digit verification code": "أدخل رمز التحقق المكوّن من ٤ أرقام",
   "Enter Your New Password": "أدخل كلمة المرور الجديدة",
   "User Name": "اسم المستخدم",
@@ -18,6 +19,7 @@ const arabic: Record<string, string> = {
   "Online account recovery isn't available yet. Please contact your account support channel.":
     "استرداد الحساب عبر الإنترنت غير متاح حاليًا. يرجى التواصل مع قناة دعم حسابك.",
   "Back to sign in": "العودة إلى تسجيل الدخول",
+  "Back to profile": "العودة إلى الملف الشخصي",
   "Back to password recovery": "العودة إلى استرداد كلمة المرور",
   "Back to verification": "العودة إلى التحقق",
   Password: "كلمة المرور",

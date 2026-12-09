@@ -32,3 +32,6 @@ export function takeRecoveryParams(): RecoveryParams | null {
 }
 
 export function clearRecoveryParams() { memory = null; }
+
+/** Router state for /forgot-password opened from the Profile page ("Reset password"); no account data. */
+export const PROFILE_RESET_STATE = { from: "profile" } as const;
