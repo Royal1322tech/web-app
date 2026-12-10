@@ -24,15 +24,15 @@ async function fillVehicle(page: Page) {
   await page.locator("#car-year").selectOption({ index: 2 });
   await page.locator("#car-colour").selectOption("black");
   await page.locator("#car-plate").fill("EGY 4829");
-  await page.locator("#car-seats").fill("7");
-  await page.locator("#car-bags").fill("6");
+  await page.locator("#car-seats").selectOption("7");
+  await page.locator("#car-bags").selectOption("6");
   await step(page, 2).getByText("Wi-Fi", { exact: true }).click();
-  await step(page, 2).getByText("Airport transfer", { exact: true }).click();
-  await step(page, 2).getByText("Hourly rental", { exact: true }).click();
+  await step(page, 2).getByText("Airport Transfer", { exact: true }).click();
+  await step(page, 2).getByText("Hourly Rental", { exact: true }).click();
   await page.locator("#car-photos").setInputFiles(photo);
 }
 async function fillDriver(page: Page) {
-  await step(page, 3).getByText("I am the driver (use my personal details)").click();
+  await step(page, 3).getByText("I am the driver (same as personal details)").click();
   await expect(page.locator("#driver-name")).toHaveValue("Ahmed Mohamed");
   await expect(page.locator("#driver-name")).toBeDisabled();
   await page.locator("#driver-birth").fill("1990-03-15");
@@ -59,7 +59,7 @@ test("every vehicle category has its own local image, and the landing page offer
   await expect(page.locator("section[aria-labelledby=cwd-cats]")).toContainText("Images are representative");
   await page.getByRole("link", { name: "List your car" }).click();
   await expect(page).toHaveURL(/\/car-rental\/list-your-car$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("List your car");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("List Your Car");
 });
 
 test("the six steps validate, keep their values, and end ready to send, never 'submitted'", async ({ page }) => {
@@ -74,7 +74,8 @@ test("the six steps validate, keep their values, and end ready to send, never 's
   await fillPersonal(page);
   await next(page);
 
-  await expect(step(page, 2).getByRole("heading", { name: "Vehicle details" })).toBeFocused();
+  await expect(page.locator("#list-car-step")).toHaveText("Vehicle Details");
+  await expect(page.locator("#list-car-step")).toBeFocused();
   await next(page);
   await expect(step(page, 2).getByText("Choose at least one service.")).toBeVisible();
   await expect(step(page, 2).getByText("Add at least one photo of the vehicle.")).toBeVisible();
@@ -91,8 +92,13 @@ test("the six steps validate, keep their values, and end ready to send, never 's
   await fillDriver(page);
   await next(page);
 
+  // The driver's documents are already listed here; removing one blocks the step until it is added again.
+  await expect(step(page, 4)).toContainText("licence-front.pdf");
+  await step(page, 4).getByRole("button", { name: "Remove Driving License (Front)" }).click();
   await next(page);
   await expect(step(page, 4).getByText("Add the vehicle registration.")).toBeVisible();
+  await expect(step(page, 4).getByText("Add the front of the driving licence.")).toBeVisible();
+  await page.locator("#docs-licence-front").setInputFiles(pdf("licence-front.pdf"));
   await page.locator("#registration").setInputFiles(pdf("registration.pdf"));
   await page.locator("#insurance").setInputFiles(pdf("insurance.pdf"));
   await next(page);
@@ -103,7 +109,7 @@ test("the six steps validate, keep their values, and end ready to send, never 's
   await expect(step(page, 5).getByText("Enter a price above zero.")).toHaveCount(2);
   await page.locator("#price-airport").fill("45");
   await page.locator("#price-hourly").fill("20");
-  await step(page, 5).getByText("Set a schedule").click();
+  await step(page, 5).getByText("Custom Schedule").click();
   await next(page);
 
   const review = step(page, 6);
@@ -125,7 +131,7 @@ test("the six steps validate, keep their values, and end ready to send, never 's
   }
   await expect(review).toContainText("will be available soon.");
   await expect(review.getByRole("checkbox")).toHaveAccessibleName("I confirm that the information provided is accurate.");
-  await expect(review.getByRole("button", { name: "Finish application" })).toBeVisible();
+  await expect(review.getByRole("button", { name: "Finish Application" })).toBeVisible();
 
   await next(page);
   await expect(review.getByText("Confirm that the information is accurate.")).toBeVisible();

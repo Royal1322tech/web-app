@@ -105,25 +105,35 @@ function page(
 }
 
 /*
- * Car rental routes. Real builds keep the existing self-drive module. Only a build with
- * VITE_ENABLE_CAR_RENTAL_DEMO=true swaps in the simulated car-with-driver flow (src/features/car-rental/with-driver).
+ * Car rental routes. The self-drive module is always there. VITE_ENABLE_CAR_RENTAL_DEMO=true adds
+ * car with driver under /car-rental/with-driver and "List your car" (src/features/car-rental/with-driver);
+ * it never replaces a self-drive route.
  */
 const driver = (load: () => Promise<Record<string, unknown>>, name: string) => async () => ({ Component: (await load())[name] as React.ComponentType });
-const carRentalRoutes: RouteObject[] = carRentalDemoEnabled ? [
-  { path: "car-rental", lazy: driver(() => import("@/features/car-rental/with-driver/pages-search"), "CarWithDriverLanding") },
-  { path: "car-rental/search", lazy: driver(() => import("@/features/car-rental/with-driver/pages-search"), "CarWithDriverResults") },
-  { path: "car-rental/vehicles/:id", lazy: driver(() => import("@/features/car-rental/with-driver/pages-search"), "CarWithDriverDetails") },
-  { path: "car-rental/booking", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverBooking") },
-  { path: "car-rental/review", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverReview") },
-  { path: "car-rental/payment", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverPayment") },
-  { path: "car-rental/confirmation", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverConfirmation") },
-  { path: "car-rental/bookings", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverBookings") },
-  { path: "car-rental/bookings/:id", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverBookingDetails") },
-  { path: "car-rental/bookings/:id/voucher", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverVoucher") },
+const driverSearch = () => import("@/features/car-rental/with-driver/pages-search");
+const driverBooking = () => import("@/features/car-rental/with-driver/pages-booking");
+/** Addresses car with driver had before it moved under /car-rental/with-driver. */
+function MovedToWithDriver() {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={pathname.replace("/car-rental/", "/car-rental/with-driver/") + search + hash} replace />;
+}
+const withDriverRoutes: RouteObject[] = carRentalDemoEnabled ? [
+  { path: "car-rental/with-driver", element: <Navigate to="/car-rental?type=with-driver" replace /> },
+  { path: "car-rental/with-driver/search", lazy: driver(driverSearch, "CarWithDriverResults") },
+  { path: "car-rental/with-driver/vehicles/:id", lazy: driver(driverSearch, "CarWithDriverDetails") },
+  { path: "car-rental/with-driver/booking", lazy: driver(driverBooking, "CarWithDriverBooking") },
+  { path: "car-rental/with-driver/review", lazy: driver(driverBooking, "CarWithDriverReview") },
+  { path: "car-rental/with-driver/payment", lazy: driver(driverBooking, "CarWithDriverPayment") },
+  { path: "car-rental/with-driver/confirmation", lazy: driver(driverBooking, "CarWithDriverConfirmation") },
+  { path: "car-rental/with-driver/bookings", lazy: driver(driverBooking, "CarWithDriverBookings") },
+  { path: "car-rental/with-driver/bookings/:id", lazy: driver(driverBooking, "CarWithDriverBookingDetails") },
+  { path: "car-rental/with-driver/bookings/:id/voucher", lazy: driver(driverBooking, "CarWithDriverVoucher") },
   { path: "car-rental/list-your-car", lazy: driver(() => import("@/features/car-rental/with-driver/list-car/page"), "ListYourCar") },
-  { path: "car-rental/summary", element: <Navigate to="/car-rental" replace /> },
-  { path: "car-rental/driver", element: <Navigate to="/car-rental" replace /> },
-] : [
+  { path: "car-rental/booking", Component: MovedToWithDriver },
+  { path: "car-rental/confirmation", Component: MovedToWithDriver },
+  { path: "car-rental/bookings/:id/voucher", Component: MovedToWithDriver },
+] : [];
+const carRentalRoutes: RouteObject[] = [
   {
     path: "car-rental",
     lazy: page(() => import("@/pages/car-rental"), "Car Rental", "تأجير السيارات"),
@@ -181,6 +191,7 @@ const carRentalRoutes: RouteObject[] = carRentalDemoEnabled ? [
         .RentalBookingDetailsPage,
     }),
   },
+  ...withDriverRoutes,
 ];
 
 export const router = createBrowserRouter([

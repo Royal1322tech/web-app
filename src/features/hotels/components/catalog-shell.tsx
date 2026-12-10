@@ -13,6 +13,7 @@ export function CatalogShell({
   showPreview = false,
   publicHeader = false,
   trail = [],
+  hideBreadcrumb = false,
   children,
 }: {
   title: string;
@@ -23,6 +24,8 @@ export function CatalogShell({
   publicHeader?: boolean;
   /** Intermediate breadcrumb links between Home and the current page. */
   trail?: readonly { to: string; label: string }[];
+  /** For a page that places the breadcrumb itself, such as on its hero image. */
+  hideBreadcrumb?: boolean;
   children: ReactNode;
 }) {
   const { t } = useLocale();
@@ -34,12 +37,12 @@ export function CatalogShell({
       </a>
       {publicHeader ? <PublicLandingHeader /> : <SiteHeader standalone />}
       <main id="catalog-main">
-        <Breadcrumb
+        {!hideBreadcrumb && <Breadcrumb
           label={t("Breadcrumb", "مسار التنقل")}
           homeLabel={t("Home", "الرئيسية")}
           items={[...(detail ? [{ to: "/search", label: t("Search", "بحث") }] : []), ...trail]}
           current={title}
-        />
+        />}
         {showPreview && <p className={styles.preview}>
           {t(
             "Design preview — sample hotels, prices and bookings. No live availability or transactions.",

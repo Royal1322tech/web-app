@@ -20,12 +20,12 @@ export const colours: Option[] = [
 ];
 export const transmissions: Option[] = [{ id: "automatic", en: "Automatic", ar: "أوتوماتيك" }, { id: "manual", en: "Manual", ar: "يدوي" }];
 export const vehicleFeatures: Option[] = [
-  { id: "ac", en: "Air conditioning", ar: "تكييف" }, { id: "wifi", en: "Wi-Fi", ar: "واي فاي" }, { id: "leather", en: "Leather seats", ar: "مقاعد جلدية" },
-  { id: "tv", en: "TV screen", ar: "شاشة" }, { id: "refreshments", en: "Refreshments", ar: "مرطبات" },
+  { id: "ac", en: "A/C", ar: "تكييف" }, { id: "wifi", en: "Wi-Fi", ar: "واي فاي" }, { id: "leather", en: "Leather Seats", ar: "مقاعد جلدية" },
+  { id: "tv", en: "TV Screen", ar: "شاشة" }, { id: "refreshments", en: "Refreshments", ar: "مرطبات" },
 ];
 export const partnerServices: Option[] = [
-  { id: "airport", en: "Airport transfer", ar: "انتقال المطار" }, { id: "city", en: "City transfer", ar: "انتقال داخل المدينة" },
-  { id: "hourly", en: "Hourly rental", ar: "تأجير بالساعة" }, { id: "full_day", en: "Full day (8 hours)", ar: "يوم كامل (8 ساعات)" },
+  { id: "airport", en: "Airport Transfer", ar: "انتقال المطار" }, { id: "city", en: "City Transfer", ar: "انتقال داخل المدينة" },
+  { id: "hourly", en: "Hourly Rental", ar: "تأجير بالساعة" }, { id: "full_day", en: "Full Day (8 hours)", ar: "يوم كامل (8 ساعات)" },
 ];
 export const genders: Option[] = [{ id: "male", en: "Male", ar: "ذكر" }, { id: "female", en: "Female", ar: "أنثى" }];
 export const experienceLevels: Option[] = [
@@ -36,7 +36,7 @@ export const weekdays: Option[] = [
   { id: "mon", en: "Mon", ar: "الإثنين" }, { id: "tue", en: "Tue", ar: "الثلاثاء" }, { id: "wed", en: "Wed", ar: "الأربعاء" }, { id: "thu", en: "Thu", ar: "الخميس" },
   { id: "fri", en: "Fri", ar: "الجمعة" }, { id: "sat", en: "Sat", ar: "السبت" }, { id: "sun", en: "Sun", ar: "الأحد" },
 ];
-export const extraOptions: Option[] = [{ id: "child_seat", en: "Child seat on request", ar: "مقعد أطفال عند الطلب" }, { id: "water", en: "Bottled water", ar: "مياه معبأة" }];
+export const extraOptions: Option[] = [{ id: "child_seat", en: "Child Seat", ar: "مقعد أطفال" }, { id: "wifi", en: "Wi-Fi", ar: "واي فاي" }, { id: "water", en: "Bottled Water", ar: "مياه معبأة" }];
 export const vehicleYears = () => { const newest = Number(localToday().slice(0, 4)) + 1; return Array.from({ length: 17 }, (_, index) => String(newest - index)); };
 
 export const MAX_PHOTOS = 6;
@@ -117,6 +117,9 @@ export function validateStep(step: number, a: Application, t: T, withAgreements 
     need("licenceNumber", a.licenceNumber.trim().length >= 4, "Enter the licence number.", "أدخل رقم الرخصة.");
     need("licenceExpiry", isDate(a.licenceExpiry) && a.licenceExpiry >= localToday(), "Enter an expiry date that hasn't passed.", "أدخل تاريخ انتهاء لم يمضِ.");
     need("experience", !!a.experience, "Select the years of experience.", "اختر سنوات الخبرة.");
+  }
+  // Asked for with the driver, and shown again among the documents.
+  if (step === 3 || step === 4) {
     need("licenceFront", !!a.licenceFront, "Add the front of the driving licence.", "أضف وجه رخصة القيادة.");
     need("licenceBack", !!a.licenceBack, "Add the back of the driving licence.", "أضف ظهر رخصة القيادة.");
     need("nationalId", !!a.nationalId, "Add the national ID or residence permit.", "أضف الهوية الوطنية أو الإقامة.");

@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 const form = (page: Page) => page.locator("[data-car-search]");
 async function search(page: Page, service = /Hourly/, extra?: (page: Page) => Promise<void>) {
-  await visit(page, "/car-rental");
+  await visit(page, "/car-rental?type=with-driver");
   await form(page).getByRole("radio", { name: service }).click();
   await form(page).getByLabel(/Pick-up location|Hotel or address/).fill("Nile Ritz-Carlton");
   await form(page).getByLabel("Date").fill("2030-06-15");
@@ -20,7 +20,7 @@ async function search(page: Page, service = /Hourly/, extra?: (page: Page) => Pr
 }
 
 test("each service shows only its own fields and validates", async ({ page }) => {
-  await visit(page, "/car-rental");
+  await visit(page, "/car-rental?type=with-driver");
   // The price notice belongs to results and review, not the landing page.
   await expect(page.locator("[data-car-notice]")).toHaveCount(0);
   const f = form(page);
@@ -47,7 +47,7 @@ test("each service shows only its own fields and validates", async ({ page }) =>
 });
 
 test("service tabs work with the keyboard", async ({ page }) => {
-  await visit(page, "/car-rental");
+  await visit(page, "/car-rental?type=with-driver");
   const tabs = form(page).getByRole("radio");
   await tabs.first().focus();
   await page.keyboard.press("ArrowRight");
@@ -56,7 +56,7 @@ test("service tabs work with the keyboard", async ({ page }) => {
 
 test("search, filter, sort, choose a vehicle and gallery", async ({ page }) => {
   await search(page);
-  await expect(page).toHaveURL(/\/car-rental\/search$/);
+  await expect(page).toHaveURL(/\/car-rental\/with-driver\/search$/);
   await expect(page.locator("[data-search-summary]")).toContainText("Nile Ritz-Carlton");
   await expect(page.locator("[data-results-count]")).toContainText("6 vehicles");
   const prices = async () => (await page.locator("[data-vehicle-card] strong").allTextContents()).map((p) => Number(p.replace(/[^0-9.]/g, "")));
@@ -86,7 +86,7 @@ test("no invented ratings or reviews; vehicles without data show no inclusions",
   await search(page);
   await expect(page.locator("[data-car-notice]")).toBeVisible();
   await expect(page.locator("[data-vehicle-card=minibus] img")).toHaveAttribute("src", "/images/rental/categories/minibus.webp");
-  await page.goto("/car-rental/vehicles/minibus");
+  await page.goto("/car-rental/with-driver/vehicles/minibus");
   await expect(page.locator("[data-rating]")).toHaveCount(0);
   await expect(page.locator("[data-inclusions]")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Reviews" })).toHaveCount(0);
@@ -110,7 +110,7 @@ async function toBooking(page: Page) {
   await search(page);
   await page.locator("[data-vehicle-card=premium-suv]").getByRole("button", { name: "Select vehicle" }).click();
   await page.getByRole("button", { name: "Book now" }).click();
-  await expect(page).toHaveURL(/car-rental\/booking$/);
+  await expect(page).toHaveURL(/car-rental\/with-driver\/booking$/);
 }
 async function fillContact(page: Page) {
   await page.getByLabel("Full name").fill("Sample Traveller");
@@ -128,7 +128,7 @@ test("booking validation, review terms and state kept when going back", async ({
   await fillContact(page);
   await page.getByLabel("Company (optional)").fill("Sample Travel Co");
   await page.getByRole("button", { name: "Continue to review" }).click();
-  await expect(page).toHaveURL(/car-rental\/review$/);
+  await expect(page).toHaveURL(/car-rental\/with-driver\/review$/);
   await expect(page.locator("[data-review-contact]")).toContainText("Sample Traveller");
   await page.getByRole("button", { name: "Proceed to payment" }).click();
   await expect(page.getByText("Accept the terms to continue.")).toBeVisible();
@@ -164,16 +164,17 @@ test("payment is unavailable; saving a request is never shown as a confirmed boo
   expect(await page.evaluate(() => (window as { __printed?: number }).__printed)).toBe(1);
   await page.getByRole("link", { name: "Back to booking" }).click();
   await expect(page.getByRole("heading", { name: "Status timeline" })).toBeVisible();
-  await page.goto("/car-rental/bookings");
+  await page.goto("/car-rental/with-driver/bookings");
   await expect(page.locator("[data-booking-row]")).toHaveCount(1);
 });
 
 test("direct visits without a search go back to the start", async ({ page }) => {
-  await visit(page, "/car-rental");
-  await page.goto("/car-rental/booking");
-  await expect(page).toHaveURL(/\/car-rental$/);
+  await visit(page, "/car-rental?type=with-driver");
+  await page.goto("/car-rental/with-driver/booking");
+  await expect(page).toHaveURL(/\/car-rental\?type=with-driver$/);
+  // Links from before the flow moved under /with-driver still arrive.
   await page.goto("/car-rental/confirmation");
-  await expect(page).toHaveURL(/\/car-rental$/);
+  await expect(page).toHaveURL(/\/car-rental\?type=with-driver$/);
 });
 
 const lang = (locale: "en" | "ar") => (page: Page) => page.addInitScript((value) => localStorage.setItem("royal-vacation.locale", value), locale);
@@ -183,7 +184,7 @@ for (const locale of ["en", "ar"] as const) {
       test.setTimeout(120000);
       await lang(locale)(page);
       await page.setViewportSize({ width, height: 900 });
-      await visit(page, "/car-rental");
+      await visit(page, "/car-rental?type=with-driver");
       const f = form(page);
       await f.getByRole("radio").nth(0).click();
       await f.locator("input").first().fill("Nile Ritz-Carlton");
@@ -201,7 +202,7 @@ for (const locale of ["en", "ar"] as const) {
       await page.locator("[data-vehicle-card=premium-suv] button").click();
       await expect(page.locator("[data-gallery]")).toBeVisible();
       await check();
-      await page.goto("/car-rental/booking");
+      await page.goto("/car-rental/with-driver/booking");
       await page.locator("input[autocomplete=name]").fill("Sample Traveller");
       await page.locator("input[type=email]").fill("sample@example.test");
       await page.locator("input[type=tel]").fill("1001234567");
@@ -210,12 +211,12 @@ for (const locale of ["en", "ar"] as const) {
       await expect(page).toHaveURL(/review$/);
       await check();
       await page.locator("input[type=checkbox]").last().check();
-      await page.goto("/car-rental/payment");
+      await page.goto("/car-rental/with-driver/payment");
       await check();
       await page.locator("button.button--primary").last().click();
       await expect(page).toHaveURL(/confirmation$/);
       await check();
-      for (const path of ["/car-rental/bookings", null] as const) {
+      for (const path of ["/car-rental/with-driver/bookings", null] as const) {
         if (path) await page.goto(path);
         else { await page.locator("[data-booking-row] a").click(); await check(); await page.locator("a[href$='/voucher']").click(); }
         await check();
@@ -236,7 +237,7 @@ test("checkbox and label sit on one line in the filters and terms", async ({ pag
 test("Arabic is right-to-left", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("royal-vacation.locale", "ar"));
   await page.setViewportSize({ width: 390, height: 900 });
-  await visit(page, "/car-rental");
+  await visit(page, "/car-rental?type=with-driver");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(form(page).getByRole("button", { name: "البحث عن سيارات" })).toBeVisible();
   await form(page).getByRole("radio", { name: /انتقال المطار/ }).click();

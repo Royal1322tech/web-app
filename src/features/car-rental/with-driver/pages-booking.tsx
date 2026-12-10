@@ -28,7 +28,7 @@ function useDraft() {
   const quote = useQuote(vehicle, state.criteria);
   return { state, vehicle, quote };
 }
-const trail = (t: (en: string, ar: string) => string) => [{ to: "/car-rental", label: t("Car with driver", "سيارة مع سائق") }];
+const trail = (t: (en: string, ar: string) => string) => [{ to: "/car-rental?type=with-driver", label: t("Car with driver", "سيارة مع سائق") }];
 
 /* ---------- 4. Booking details ---------- */
 export function CarWithDriverBooking() {
@@ -38,7 +38,7 @@ export function CarWithDriverBooking() {
   const [errors, setErrors] = useState<Errors>({});
   const [submitted, setSubmitted] = useState(false);
   const id = useId();
-  if (!state.criteria || !vehicle) return <Navigate to={state.criteria ? "/car-rental/search" : "/car-rental"} replace />;
+  if (!state.criteria || !vehicle) return <Navigate to={state.criteria ? "/car-rental/with-driver/search" : "/car-rental?type=with-driver"} replace />;
   const { contact, passengers, luggage } = state;
   const check = (c = contact, p = passengers, l = luggage) => validateBooking(c, p, l, vehicle, t);
   const change = (patch: Partial<typeof contact>) => { const next = { ...contact, ...patch }; carDemo.setBooking({ contact: next }); if (submitted) setErrors(check(next)); };
@@ -50,7 +50,7 @@ export function CarWithDriverBooking() {
     const found = check();
     setErrors(found);
     const first = Object.keys(found)[0];
-    if (first) document.getElementById(`${id}-${first}`)?.focus(); else navigate("/car-rental/review");
+    if (first) document.getElementById(`${id}-${first}`)?.focus(); else navigate("/car-rental/with-driver/review");
   };
   return (
     <Shell title={t("Booking details", "تفاصيل الحجز")} trail={trail(t)}>
@@ -85,7 +85,7 @@ export function CarWithDriverBooking() {
           </section>
           {submitted && Object.keys(errors).length > 0 && <p className={styles.formErrors} role="alert">{t("Please correct the highlighted fields.", "يرجى تصحيح الحقول المحددة.")}</p>}
           <div className={styles.actionsSplit}>
-            <Link to={`/car-rental/vehicles/${vehicle.id}`} className="button button--outline">{t("Back", "رجوع")}</Link>
+            <Link to={`/car-rental/with-driver/vehicles/${vehicle.id}`} className="button button--outline">{t("Back", "رجوع")}</Link>
             <button type="submit" className="button button--primary">{t("Continue to review", "المتابعة إلى المراجعة")}</button>
           </div>
         </form>
@@ -102,8 +102,8 @@ export function CarWithDriverReview() {
   const { state, vehicle, quote } = useDraft();
   const [showError, setShowError] = useState(false);
   const termsId = useId();
-  if (!state.criteria || !vehicle) return <Navigate to={state.criteria ? "/car-rental/search" : "/car-rental"} replace />;
-  if (Object.keys(validateBooking(state.contact, state.passengers, state.luggage, vehicle, t)).length) return <Navigate to="/car-rental/booking" replace />;
+  if (!state.criteria || !vehicle) return <Navigate to={state.criteria ? "/car-rental/with-driver/search" : "/car-rental?type=with-driver"} replace />;
+  if (Object.keys(validateBooking(state.contact, state.passengers, state.luggage, vehicle, t)).length) return <Navigate to="/car-rental/with-driver/booking" replace />;
   const { contact } = state;
   return (
     <Shell title={t("Review & confirm", "المراجعة والتأكيد")} trail={trail(t)}>
@@ -122,7 +122,7 @@ export function CarWithDriverReview() {
               ...(contact.requests ? [[t("Special requests", "طلبات خاصة"), <bdi key="r">{contact.requests}</bdi>] as [string, React.ReactNode]] : []),
               [t("Passengers / luggage", "الركاب / الحقائب"), `${state.passengers} / ${state.luggage}`],
             ]} />
-            <Link to="/car-rental/booking" className="button button--outline">{t("Edit booking details", "تعديل بيانات الحجز")}</Link>
+            <Link to="/car-rental/with-driver/booking" className="button button--outline">{t("Edit booking details", "تعديل بيانات الحجز")}</Link>
           </section>
           <section className={styles.card}><h2>{t("Cancellation terms", "شروط الإلغاء")}</h2><PolicyBox /><ul className={styles.list}>{tripPolicy.map((item) => <li key={item.en}>{bi(item)}</li>)}</ul></section>
           <div className={styles.stack}>
@@ -130,8 +130,8 @@ export function CarWithDriverReview() {
             {showError && !state.termsAccepted && <span id={`${termsId}-error`} className={styles.fieldError} role="alert">{t("Accept the terms to continue.", "وافق على الشروط للمتابعة.")}</span>}
           </div>
           <div className={styles.actionsSplit}>
-            <Link to="/car-rental/booking" className="button button--outline">{t("Back", "رجوع")}</Link>
-            <button type="button" className="button button--primary" onClick={() => { if (!state.termsAccepted) { setShowError(true); document.getElementById(termsId)?.focus(); } else navigate("/car-rental/payment"); }}>{t("Proceed to payment", "المتابعة إلى الدفع")}</button>
+            <Link to="/car-rental/with-driver/booking" className="button button--outline">{t("Back", "رجوع")}</Link>
+            <button type="button" className="button button--primary" onClick={() => { if (!state.termsAccepted) { setShowError(true); document.getElementById(termsId)?.focus(); } else navigate("/car-rental/with-driver/payment"); }}>{t("Proceed to payment", "المتابعة إلى الدفع")}</button>
           </div>
         </div>
         <aside>{quote && <PriceSummary quote={quote} />}</aside>
@@ -146,14 +146,14 @@ export function CarWithDriverPayment() {
   const navigate = useNavigate();
   const { state, vehicle, quote } = useDraft();
   const [busy, setBusy] = useState(false);
-  if (!state.criteria || !vehicle) return <Navigate to={state.criteria ? "/car-rental/search" : "/car-rental"} replace />;
-  if (!state.termsAccepted) return <Navigate to="/car-rental/review" replace />;
+  if (!state.criteria || !vehicle) return <Navigate to={state.criteria ? "/car-rental/with-driver/search" : "/car-rental?type=with-driver"} replace />;
+  if (!state.termsAccepted) return <Navigate to="/car-rental/with-driver/review" replace />;
   const save = async () => {
     if (!quote || !state.criteria) return;
     setBusy(true);
     const booking = await getCarRentalService().saveRequest({ criteria: state.criteria, draft: { vehicleId: vehicle.id, contact: state.contact, passengers: state.passengers, luggage: state.luggage }, quote });
     carDemo.addBooking(booking);
-    navigate("/car-rental/confirmation");
+    navigate("/car-rental/with-driver/confirmation");
   };
   const methods = [[t("Company wallet", "محفظة الشركة"), t("Not available yet.", "غير متاح حاليًا.")], [t("Credit account", "حساب الائتمان"), t("Not available yet.", "غير متاح حاليًا.")], [t("Online payment", "الدفع الإلكتروني"), t("Not available yet. No card details are collected.", "غير متاح حاليًا. لا يتم جمع بيانات البطاقة.")]];
   return (
@@ -174,7 +174,7 @@ export function CarWithDriverPayment() {
             <p>{t("Save your request, then contact our team to complete the booking. Nothing is charged or reserved yet.", "احفظ طلبك ثم تواصل مع فريقنا لإتمام الحجز. لا يتم خصم أو حجز أي شيء حتى الآن.")}</p>
           </section>
           <div className={styles.actionsSplit}>
-            <Link to="/car-rental/review" className="button button--outline">{t("Back to review", "العودة إلى المراجعة")}</Link>
+            <Link to="/car-rental/with-driver/review" className="button button--outline">{t("Back to review", "العودة إلى المراجعة")}</Link>
             <button type="button" className="button button--primary" disabled={busy || !quote} aria-busy={busy} onClick={() => void save()}>{busy ? t("Saving…", "جارٍ الحفظ…") : t("Save booking request", "حفظ طلب الحجز")}</button>
           </div>
         </div>
@@ -222,7 +222,7 @@ const useCurrent = () => { const state = useCarDemo(); return state.bookings.fin
 export function CarWithDriverConfirmation() {
   const { t, locale } = useText();
   const booking = useCurrent();
-  if (!booking) return <Navigate to="/car-rental" replace />;
+  if (!booking) return <Navigate to="/car-rental?type=with-driver" replace />;
   return (
     <Shell title={t("Booking request", "طلب الحجز")} trail={trail(t)}>
       <Stepper current={5} />
@@ -237,8 +237,8 @@ export function CarWithDriverConfirmation() {
           <PriceSummary quote={booking.quote} />
           <div className={`${styles.card} ${styles.actions}`} style={{ display: "grid" }}>
             <Link to="/contact" className="button button--primary"><Icon name="headset" aria-hidden="true" />{t("Contact our team", "تواصل مع فريقنا")}</Link>
-            <Link to={`/car-rental/bookings/${booking.id}/voucher`} className="button button--outline"><Icon name="printer" aria-hidden="true" />{t("Print request summary", "طباعة ملخص الطلب")}</Link>
-            <Link to="/car-rental/bookings" className="button button--outline" onClick={() => carDemo.resetDraft()}>{t("View my car bookings", "عرض حجوزات السيارات")}</Link>
+            <Link to={`/car-rental/with-driver/bookings/${booking.id}/voucher`} className="button button--outline"><Icon name="printer" aria-hidden="true" />{t("Print request summary", "طباعة ملخص الطلب")}</Link>
+            <Link to="/car-rental/with-driver/bookings" className="button button--outline" onClick={() => carDemo.resetDraft()}>{t("View my car bookings", "عرض حجوزات السيارات")}</Link>
             <Link to="/" className="button button--outline" onClick={() => carDemo.resetDraft()}><Icon name="home" aria-hidden="true" />{t("Back to home", "العودة إلى الرئيسية")}</Link>
           </div>
         </aside>
@@ -253,14 +253,14 @@ export function CarWithDriverVoucher() {
   const { id = "" } = useParams();
   const state = useCarDemo();
   const booking = state.bookings.find((item) => item.id === id);
-  if (!booking) return <Navigate to="/car-rental/bookings" replace />;
+  if (!booking) return <Navigate to="/car-rental/with-driver/bookings" replace />;
   const vehicle = inventory.find((item) => item.id === booking.draft.vehicleId);
   const c = booking.draft.contact;
   return (
-    <Shell title={t("Booking request summary", "ملخص طلب الحجز")} trail={[...trail(t), { to: "/car-rental/bookings", label: t("My car bookings", "حجوزات السيارات") }]}>
+    <Shell title={t("Booking request summary", "ملخص طلب الحجز")} trail={[...trail(t), { to: "/car-rental/with-driver/bookings", label: t("My car bookings", "حجوزات السيارات") }]}>
       <div data-car-voucher className={styles.stack}>
         <div className={`${styles.actionsSplit} ${styles.noPrint}`}>
-          <BackLink to={`/car-rental/bookings/${booking.id}`}>{t("Back to booking", "العودة إلى الحجز")}</BackLink>
+          <BackLink to={`/car-rental/with-driver/bookings/${booking.id}`}>{t("Back to booking", "العودة إلى الحجز")}</BackLink>
           <div className={styles.actions}>
             <button type="button" className="button button--primary" onClick={() => window.print()}><Icon name="printer" aria-hidden="true" />{t("Print summary", "طباعة الملخص")}</button>
             <button type="button" className="button button--outline" onClick={() => window.print()}><Icon name="document" aria-hidden="true" />{t("Download PDF", "تنزيل PDF")}</button>
@@ -295,11 +295,11 @@ export function CarWithDriverBookings() {
   return (
     <Shell title={t("My car bookings", "حجوزات السيارات")} trail={trail(t)}>
       <div className={styles.head}><h1>{t("My car bookings", "حجوزات السيارات")}</h1><p>{t("Your saved requests. They aren't confirmed reservations yet.", "طلباتك المحفوظة. وهي ليست حجوزات مؤكدة بعد.")}</p></div>
-      {bookings.length === 0 ? <div className={styles.state} data-state="empty"><strong>{t("No car bookings yet", "لا توجد حجوزات سيارات بعد")}</strong><Link to="/car-rental" className="button button--primary">{t("Search vehicles", "البحث عن سيارات")}</Link></div> : (
+      {bookings.length === 0 ? <div className={styles.state} data-state="empty"><strong>{t("No car bookings yet", "لا توجد حجوزات سيارات بعد")}</strong><Link to="/car-rental?type=with-driver" className="button button--primary">{t("Search vehicles", "البحث عن سيارات")}</Link></div> : (
         <ul className={styles.results}>{bookings.map((booking) => { const vehicle = inventory.find((item) => item.id === booking.draft.vehicleId); return (
           <li key={booking.id} className={styles.bookingRow} data-booking-row>
             <div><h3>{vehicle ? bi(vehicle.name) : ""} · <bdi dir="ltr">{booking.reference}</bdi></h3><p className={styles.muted}>{t(serviceMeta[booking.criteria.service].en, serviceMeta[booking.criteria.service].ar)} · {dateLabel(booking.criteria.date, booking.criteria.time, "en")} · {money(booking.quote.totalCents)}</p><span className={styles.pill} data-tone="pending">{status()}</span></div>
-            <Link to={`/car-rental/bookings/${booking.id}`} className="button button--outline">{t("View details", "عرض التفاصيل")}</Link>
+            <Link to={`/car-rental/with-driver/bookings/${booking.id}`} className="button button--outline">{t("View details", "عرض التفاصيل")}</Link>
           </li>); })}</ul>
       )}
     </Shell>
@@ -312,11 +312,11 @@ export function CarWithDriverBookingDetails() {
   const { bookings } = useCarDemo();
   const status = useStatusText();
   const booking = bookings.find((item) => item.id === id);
-  if (!booking) return <Shell title={t("Booking not found", "الحجز غير موجود")} trail={trail(t)}><div className={styles.state} role="alert"><strong>{t("This booking wasn't found", "لم يتم العثور على هذا الحجز")}</strong><Link to="/car-rental/bookings" className="button button--outline">{t("My car bookings", "حجوزات السيارات")}</Link></div></Shell>;
+  if (!booking) return <Shell title={t("Booking not found", "الحجز غير موجود")} trail={trail(t)}><div className={styles.state} role="alert"><strong>{t("This booking wasn't found", "لم يتم العثور على هذا الحجز")}</strong><Link to="/car-rental/with-driver/bookings" className="button button--outline">{t("My car bookings", "حجوزات السيارات")}</Link></div></Shell>;
   const stepName = { created: t("Booking created", "تم إنشاء الحجز"), payment: t("Payment", "الدفع"), confirmed: t("Confirmation", "التأكيد"), completed: t("Trip completed", "اكتملت الرحلة") };
   const stateText = { done: t("Done", "تم"), upcoming: t("Not started", "لم يبدأ") };
   return (
-    <Shell title={t("Booking details", "تفاصيل الحجز")} trail={[...trail(t), { to: "/car-rental/bookings", label: t("My car bookings", "حجوزات السيارات") }]}>
+    <Shell title={t("Booking details", "تفاصيل الحجز")} trail={[...trail(t), { to: "/car-rental/with-driver/bookings", label: t("My car bookings", "حجوزات السيارات") }]}>
       <div className={styles.banner} data-tone="pending">
         <div><h2>{status()}</h2><p>{t("Created", "تاريخ الإنشاء")}: {dateLabel(booking.createdAt.slice(0, 10), booking.createdAt.slice(11, 16), locale)}</p></div>
         <CopyReference value={booking.reference} />
@@ -330,7 +330,7 @@ export function CarWithDriverBookingDetails() {
         <aside>
           <PriceSummary quote={booking.quote} />
           <div className={`${styles.card} ${styles.actions}`} style={{ display: "grid" }}>
-            <Link to={`/car-rental/bookings/${booking.id}/voucher`} className="button button--primary"><Icon name="printer" aria-hidden="true" />{t("Print request summary", "طباعة ملخص الطلب")}</Link>
+            <Link to={`/car-rental/with-driver/bookings/${booking.id}/voucher`} className="button button--primary"><Icon name="printer" aria-hidden="true" />{t("Print request summary", "طباعة ملخص الطلب")}</Link>
             <Link to="/contact" className="button button--primary"><Icon name="headset" aria-hidden="true" />{t("Contact our team", "تواصل مع فريقنا")}</Link>
           </div>
         </aside>

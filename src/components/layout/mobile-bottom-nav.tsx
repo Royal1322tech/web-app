@@ -9,7 +9,7 @@ import styles from "./mobile-bottom-nav.module.css";
  * and never on focused flows (booking steps, payment, vouchers, invoices, printing).
  */
 const focused = [
-  /^\/booking\//, /^\/hotels\/rooms\//, /^\/car-rental\/(booking|review|payment|confirmation)\/?$/,
+  /^\/booking\//, /^\/hotels\/rooms\//, /^\/car-rental\/(with-driver\/)?(booking|review|payment|confirmation)\/?$/,
   /\/voucher\/?$/, /\/invoice\/?$/, /\/tickets\/new\/?$/, /^\/register\//,
 ];
 const profileAreas = ["/profile", "/account", "/wallet", "/points", "/transactions", "/invoices", "/customers", "/price-requests", "/tickets", "/group-requests", "/favourites", "/notifications", "/agency"];
@@ -25,8 +25,8 @@ export function MobileBottomNav() {
   const items: [string, string, IconName, boolean][] = [
     ["/", t("Home", "الرئيسية"), "home", pathname === "/"],
     ["/search", t("Hotels", "الفنادق"), "bed", under(pathname, "/search") || under(pathname, "/hotels")],
-    ["/car-rental", t("Cars", "السيارات"), "car", under(pathname, "/car-rental") && !under(pathname, "/car-rental/bookings")],
-    ["/bookings", t("Bookings", "الحجوزات"), "calendar", under(pathname, "/bookings") || under(pathname, "/car-rental/bookings")],
+    ["/car-rental", t("Cars", "السيارات"), "car", under(pathname, "/car-rental") && !under(pathname, "/car-rental/bookings") && !under(pathname, "/car-rental/with-driver/bookings")],
+    ["/bookings", t("Bookings", "الحجوزات"), "calendar", under(pathname, "/bookings") || under(pathname, "/car-rental/bookings") || under(pathname, "/car-rental/with-driver/bookings")],
     ["/profile", t("Profile", "حسابي"), "userOutline", profileAreas.some((base) => under(pathname, base))],
   ];
   return (

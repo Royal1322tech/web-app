@@ -5,6 +5,7 @@ import { Workspace, useMoney } from "@/features/demo/shared";
 import { Icon } from "@/components/ui/icon";
 import { SystemState } from "@/components/ui/system-state";
 import { RentalHero, VehiclePhoto, VehicleFacts, vehicleName } from "./rental-presentation";
+import { carRentalDemoEnabled } from "./with-driver/config";
 import { demoVehicles, rentalDays, rentalTotal, type RentalSelection } from "./rental-model";
 
 export function RentalShell({
@@ -47,6 +48,7 @@ export function RentalShell({
         <Link to="/car-rental/bookings">
           {t("Rental records", "سجلات التأجير")}
         </Link>
+        {carRentalDemoEnabled && <Link to="/car-rental/with-driver/bookings">{t("Driver requests", "طلبات السائق")}</Link>}
       </nav>
       {children}
       </div>

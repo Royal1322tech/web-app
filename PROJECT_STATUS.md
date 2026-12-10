@@ -1,3 +1,21 @@
+# Car Rental restoration and "List your car" redesign — 2026-12-10 (approved for staging release)
+- Cause: since `b6c932f` the car-with-driver build flag replaced the original Car Rental routes, so staging lost the original landing page and the self-drive journey. Baseline used: `241db58`. The 2026-12-06 request said "redesign and extend" and did not clearly ask for Self-Drive to be removed.
+- Restored: original landing (hero, self-drive search, Self-Drive Rental and Airport Transfers cards) and all self-drive routes, in every build.
+- Car with driver is now an addition: a search tab and a third card on the landing, its five services, categories and "List your car" below. Its pages are under `/car-rental/with-driver/*`; old `booking`, `confirmation` and voucher links redirect there.
+- "List your car" (six steps, ready-to-send and Submitted screens) rebuilt to the supplied designs, with new local images (`docs/car-rental-image-credits.md`). Same submission behaviour; the driving licence and national ID can now also be added or replaced on the Documents step.
+- Tests: new `tests/car-rental-restored.spec.ts`; driver and partner specs updated for the new URLs and labels.
+
+## Temporary until backend integration (owner decision, 2026-12-10)
+- Self-drive keeps its simulated booking: the "Payment outcome" dropdown and `RENTAL-DEMO-` references. No payment is processed and no booking is sent.
+- The current vehicle and "List your car" images stay for now.
+
+## Pending image improvements
+- Wizard banner: a different (mirrored) coastline from the design.
+- Chauffeur: seen from behind, without cap or gloves.
+- Car interior: grey, the design shows beige.
+- V-Class (cropped from existing owner artwork): navy at dusk; the design shows black in daylight.
+- Van category card: a pale Toyota Alphard, not a black V-Class.
+
 # Car Rental UI: category images, List your car, wording — 2026-12-10
 - Category images: five new local WebP images (`public/images/rental/categories/`, 1200×800, ≤61 KB), CC0/public-domain photos on one shared backdrop (sources and edits in `docs/car-rental-image-credits.md`; licences re-checked on Commons). Manufacturer badges kept (owner decision). The page says images are representative.
 - New "List your car" (`/car-rental/list-your-car`, `with-driver/list-car/`, same build flag as car-with-driver), linked from the landing page. Six steps: personal, vehicle (with up to 6 photos), driver, documents, pricing and availability, review. Files are checked for type and 5 MB. They stay in memory only: never stored, never uploaded; refreshing clears the form.
@@ -11,6 +29,7 @@
 - Application status after submission (under review, approved). The success screen promises a notification of the result; confirm the channel (the design mentions email and SMS, which the text doesn't name yet).
 - Legal: publish Terms & Conditions and the Partner Agreement, then set their `url` in `submission.ts`. Acceptance becomes required once both URLs and `submitApplication` exist; send the acceptance with the application if the backend records it.
 - Car-with-driver booking, payment and confirmation: no API yet; prices are indicative.
+- Self-drive booking and payment: no API yet (simulated, see above).
 
 # Profile Reset password and Points cleanup — 2026-12-09
 - Profile, "Sign-in and access": the "Password help" link (to /contact) is now a "Reset password" button, a 44px outline button that is full width on phones. It opens the existing B2B Forgot Password page (`/forgot-password`, router state `PROFILE_RESET_STATE`, no account data in the URL) in profile mode.

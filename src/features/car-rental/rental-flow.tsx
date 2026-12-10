@@ -177,7 +177,7 @@ export function RentalPaymentPage() {
             <p>
               {t(
                 "Choose an outcome to review the payment step. No payment is processed.",
-                "دفع اختباري فقط. لا بيانات بطاقة ولا خصم من الرصيد ولا طلب دفع.",
+                "اختر نتيجة لمراجعة خطوة الدفع. لا تتم معالجة أي دفعة.",
               )}
             </p>
             {processing ? (
@@ -369,14 +369,11 @@ export function RentalBookingDetailsPage() {
             <ol className="timeline">
               {record.timeline.map((line, index) => (
                 <li key={index}>
-                  {t(
-                    line,
-                    line.startsWith("Cancellation")
-                      ? "تمت محاكاة الإلغاء دون تغيير لدى المورد"
-                      : line.startsWith("Modification")
-                        ? "تمت محاكاة التعديل دون تغيير لدى المورد"
-                        : `نتيجة تجريبية: ${record.status}`,
-                  )}
+                  {line.startsWith("Cancellation")
+                    ? t("Cancellation recorded. Nothing changed with the supplier.", "تم تسجيل الإلغاء دون تغيير لدى المورد.")
+                    : line.startsWith("Modification")
+                      ? t("Change recorded. Nothing changed with the supplier.", "تم تسجيل التعديل دون تغيير لدى المورد.")
+                      : t("Request recorded", "تم تسجيل الطلب")}
                 </li>
               ))}
             </ol>

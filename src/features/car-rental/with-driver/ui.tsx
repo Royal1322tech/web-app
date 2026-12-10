@@ -20,8 +20,8 @@ export function Notice() {
   return <p className={styles.demoNotice} role="note" data-car-notice><Icon name="info" aria-hidden="true" /><span>{t("Prices are indicative. Contact our team to complete a booking.", "الأسعار استرشادية. تواصل مع فريقنا لإتمام الحجز.")}</span></p>;
 }
 
-export function Shell({ title, children, trail }: { title: string; children: ReactNode; trail?: readonly { to: string; label: string }[] }) {
-  return <CatalogShell title={title} trail={trail}><div className={styles.page} data-car-rental-driver>{children}</div></CatalogShell>;
+export function Shell({ title, children, trail, hideBreadcrumb }: { title: string; children: ReactNode; trail?: readonly { to: string; label: string }[]; hideBreadcrumb?: boolean }) {
+  return <CatalogShell title={title} trail={trail} hideBreadcrumb={hideBreadcrumb}><div className={styles.page} data-car-rental-driver>{children}</div></CatalogShell>;
 }
 
 const stepNames: [string, string][] = [["Vehicle", "السيارة"], ["Trip details", "تفاصيل الرحلة"], ["Review", "المراجعة"], ["Payment", "الدفع"], ["Request saved", "حفظ الطلب"]];
@@ -169,4 +169,4 @@ export function useFocusOnMount<T extends HTMLElement>() {
   return ref;
 }
 
-export function BackToSearch() { const { t } = useLocale(); return <Link className="button button--outline" to="/car-rental/search">{t("Check other vehicles", "تحقق من سيارات أخرى")}</Link>; }
+export function BackToSearch() { const { t } = useLocale(); return <Link className="button button--outline" to="/car-rental/with-driver/search">{t("Check other vehicles", "تحقق من سيارات أخرى")}</Link>; }
