@@ -49,8 +49,8 @@ async function fillDriver(page: Page) {
 test("every vehicle category has its own local image, and the landing page offers 'List your car'", async ({ page }) => {
   await visit(page, "/car-rental");
   const images = page.locator("section[aria-labelledby=cwd-cats] img");
-  await expect(images).toHaveCount(5);
-  for (const [index, id] of ["economy", "luxury", "suv", "van", "minibus"].entries()) {
+  await expect(images).toHaveCount(6);
+  for (const [index, id] of ["economy", "luxury", "suv", "family", "van", "minibus"].entries()) {
     await expect(images.nth(index)).toHaveAttribute("src", `/images/rental/categories/${id}.webp`);
     await images.nth(index).scrollIntoViewIfNeeded();
     await loaded(images.nth(index));
@@ -141,15 +141,29 @@ test("the six steps validate, keep their values, and end ready to send, never 's
   await expect(ready.getByRole("heading", { name: "Your application is ready to send" })).toBeVisible();
   await expect(ready).toContainText("It hasn't been sent yet.");
   await expect(ready).not.toContainText(/application submitted|has been received|under review by/i);
-  await expect(ready.getByRole("link", { name: "Send on WhatsApp" })).toHaveAttribute("href", "https://wa.me/201070724143");
+  // Only the two ways on: no copy or WhatsApp buttons, and no small links under them.
+  await expect(ready.getByRole("link")).toHaveCount(1);
+  await expect(ready.getByRole("button")).toHaveCount(1);
+  await expect(ready).not.toContainText(/copy summary|whatsapp/i);
+  const home = ready.getByRole("link", { name: "Back to Home" });
+  const another = ready.getByRole("button", { name: "List Another Vehicle" });
+  await expect(home).toHaveAttribute("href", "/");
+  const [a, b] = [await home.boundingBox(), await another.boundingBox()];
+  expect(Math.abs((a?.width ?? 0) - (b?.width ?? 1e3))).toBeLessThanOrEqual(1);
+  expect(Math.abs((a?.height ?? 0) - (b?.height ?? 1e3))).toBeLessThanOrEqual(1);
   // The success screen needs a server confirmation, so it can't appear yet.
   await expect(page.locator("[data-list-car-submitted]")).toHaveCount(0);
   // Nothing was uploaded, submitted or kept in the browser.
   expect(writes).toEqual([]);
   const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
   expect(stored).not.toMatch(/ahmed@example\.com|A1234567|EGY 4829|licence-front/i);
-  await ready.getByRole("button", { name: "List another vehicle" }).click();
-  await expect(page.locator("#car-name")).toHaveValue("");
+  await another.click();
+  // A fresh application: step one, with nothing carried over, including later steps.
+  await expect(page.locator("[data-list-car-step]")).toHaveAttribute("data-list-car-step", "1");
+  for (const field of ["#car-name", "#car-email", "#car-phone"]) await expect(page.locator(field)).toHaveValue("");
+  await fillPersonal(page);
+  await next(page);
+  for (const field of ["#car-brand", "#car-model", "#car-plate"]) await expect(page.locator(field)).toHaveValue("");
 });
 
 for (const [name, size] of [["phone", { width: 360, height: 780 }], ["tablet", { width: 820, height: 1180 }]] as const) {

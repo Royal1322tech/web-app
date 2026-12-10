@@ -21,7 +21,7 @@ export function DriverSearch() {
   return <SearchForm key={ride ?? "saved"} initial={ride ? { ...saved, service: ride } : saved} onSearch={(next) => { carDemo.setCriteria(next); navigate("/car-rental/with-driver/search"); }} />;
 }
 
-const categories = ["economy", "luxury", "suv", "van", "minibus"] as const satisfies readonly VehicleCategory[];
+const categories = ["economy", "luxury", "suv", "family", "van", "minibus"] as const satisfies readonly VehicleCategory[];
 
 export function DriverSections() {
   const { t, bi } = useText();
@@ -50,7 +50,7 @@ export function DriverSections() {
         <ul className={styles.categories}>
           {categories.map((id) => (
             <li key={id} className={styles.category}>
-              <div className={styles.media}><ResponsiveImage src={`/images/rental/categories/${id}.webp`} alt="" width={1200} height={800} sizes="(max-width: 599px) 44vw, (max-width: 1199px) 30vw, 220px" /></div>
+              <div className={styles.media}><ResponsiveImage src={`/images/rental/categories/${id}.webp`} alt="" width={1200} height={800} sizes="(max-width: 599px) 44vw, (max-width: 1199px) 30vw, 200px" /></div>
               <strong>{bi(categoryName[id])}</strong>
             </li>
           ))}

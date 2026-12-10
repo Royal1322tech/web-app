@@ -88,6 +88,8 @@ const paths = {
   childSeat: "M12 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM8 10h8l1 8H7ZM5 11v10h14V11",
   clipboard: "M9 3h6v4H9ZM9 5H5v16h14V5h-4M8.5 12h7m-7 4h5",
   coins: "M12 9c4.4 0 8-1.3 8-3s-3.6-3-8-3-8 1.3-8 3 3.6 3 8 3ZM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
+  armchair: "M6 11V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5M3 12.5a1.8 1.8 0 0 1 3.6 0V15h10.8v-2.5a1.8 1.8 0 0 1 3.6 0V18H3ZM6 18v2.5m12-2.5v2.5",
+  usb: "M12 18V3m-2 2.5L12 3l2 2.5M12 15l-5-3V9.5m5 8 5-3V12M8.5 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0ZM15.5 9h3v3h-3ZM14 20a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
 } as const;
 
 export type IconName = keyof typeof paths;

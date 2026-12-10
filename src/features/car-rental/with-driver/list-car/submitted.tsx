@@ -6,6 +6,17 @@ import { useText } from "../ui";
 import type { Receipt } from "./submission";
 import styles from "./list-car.module.css";
 
+/** The two ways on from either final screen. */
+export function ResultActions({ onAnother }: { onAnother: () => void }) {
+  const { t } = useText();
+  return (
+    <div className={styles.resultActions}>
+      <Link className={`button ${styles.back}`} to="/"><Icon name="home" aria-hidden="true" />{t("Back to Home", "العودة للرئيسية")}</Link>
+      <button type="button" className={`button ${styles.next}`} onClick={onAnother}><Icon name="car" aria-hidden="true" />{t("List Another Vehicle", "إضافة سيارة أخرى")}</button>
+    </div>
+  );
+}
+
 /** Shown only with a receipt from the server (see submission.ts). */
 export function Submitted({ receipt, headingRef, onAnother }: { receipt: Receipt; headingRef: RefObject<HTMLHeadingElement | null>; onAnother: () => void }) {
   const { t, locale } = useText();
@@ -33,10 +44,7 @@ export function Submitted({ receipt, headingRef, onAnother }: { receipt: Receipt
             </li>
           ))}
         </ol>
-        <div className={styles.resultActions}>
-          <Link className={`button ${styles.back}`} to="/"><Icon name="home" aria-hidden="true" />{t("Back to Home", "العودة للرئيسية")}</Link>
-          <button type="button" className={`button ${styles.next}`} onClick={onAnother}><Icon name="car" aria-hidden="true" />{t("List Another Vehicle", "إضافة سيارة أخرى")}</button>
-        </div>
+        <ResultActions onAnother={onAnother} />
       </div>
     </section>
   );

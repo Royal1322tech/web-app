@@ -5,7 +5,7 @@ import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { vehicles as inventory, tripPolicy } from "./mock-data";
 import { getCarRentalService } from "./service";
 import { carDemo, useCarDemo } from "./store";
-import { BackToSearch, categoryName, Dl, Notice, Facts, featureMeta, PolicyBox, Shell, serviceMeta, styles, tripRows, useText, VehicleMedia } from "./ui";
+import { BackToSearch, categoryName, Dl, Facts, FeatureIcon, featureMeta, PolicyBox, Shell, serviceMeta, styles, tripRows, useText, VehicleMedia } from "./ui";
 import { type Quote, type Vehicle, type VehicleCategory, type VehicleFeature, type VehicleResult } from "./types";
 
 /* ---------- 1 is the Car Rental page (landing.tsx). 2. Results ---------- */
@@ -58,7 +58,6 @@ export function CarWithDriverResults() {
   const pickSummary = [summary[0][1], summary.find(([label]) => label === t("Date & time", "التاريخ والوقت"))?.[1], (criteria.passengers === 1 ? t("1 passenger", "راكب واحد") : t(`${criteria.passengers} passengers`, `${criteria.passengers} ركاب`)), t(`${criteria.luggage} bags`, `${criteria.luggage} حقائب`)];
   return (
     <Shell title={t("Available vehicles", "السيارات المتاحة")} trail={[{ to: "/car-rental?type=with-driver", label: t("Car with driver", "سيارة مع سائق") }]}>
-      <Notice />
       <div className={styles.head}><h1>{t("Available vehicles", "السيارات المتاحة")}</h1></div>
       <div className={styles.summaryBar} data-search-summary>
         <span><Icon name={serviceMeta[criteria.service].icon} aria-hidden="true" />{pickSummary[0]}</span>
@@ -87,7 +86,7 @@ export function CarWithDriverResults() {
             </fieldset>
           )}
           <fieldset className={styles.filterGroup}><legend>{t("Features", "المزايا")}</legend>
-            {feats.map((feature) => <label key={feature} className={styles.check}><input type="checkbox" checked={filters.features.includes(feature)} onChange={() => setFilters({ ...filters, features: toggle(filters.features, feature) })} />{t(featureMeta[feature].en, featureMeta[feature].ar)}</label>)}
+            {feats.map((feature) => <label key={feature} className={styles.check}><input type="checkbox" checked={filters.features.includes(feature)} onChange={() => setFilters({ ...filters, features: toggle(filters.features, feature) })} /><FeatureIcon feature={feature} />{t(featureMeta[feature].en, featureMeta[feature].ar)}</label>)}
           </fieldset>
           <button type="button" className="button button--outline" onClick={() => setFilters(noFilters)}>{t("Reset filters", "إعادة ضبط التصفية")}</button>
         </div>
@@ -113,7 +112,7 @@ export function CarWithDriverResults() {
                     <p>{bi(categoryName[vehicle.category])}</p>
                     <Facts vehicle={vehicle} />
                     {vehicle.rating && <span className={styles.rating}><Icon name="star" aria-hidden="true" />{vehicle.rating.score} <span className={styles.muted}>({vehicle.rating.count})</span></span>}
-                    <ul className={styles.chips}>{vehicle.features.map((feature) => <li key={feature}>{t(featureMeta[feature].en, featureMeta[feature].ar)}</li>)}</ul>
+                    <ul className={styles.chips}>{vehicle.features.map((feature) => <li key={feature}><FeatureIcon feature={feature} />{t(featureMeta[feature].en, featureMeta[feature].ar)}</li>)}</ul>
                   </div>
                   <div className={styles.priceBlock}>
                     <div className={styles.price}><small>{t("Customer price", "سعر العميل")}</small><strong>{money(quote.totalCents)}</strong></div>

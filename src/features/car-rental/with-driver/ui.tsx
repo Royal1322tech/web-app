@@ -47,9 +47,13 @@ export const serviceMeta: Record<SearchCriteria["service"], { icon: IconName; en
 };
 
 export const featureMeta: Record<VehicleFeature, { icon: IconName; en: string; ar: string }> = {
-  ac: { icon: "check", en: "Air conditioning", ar: "تكييف" }, wifi: { icon: "globe", en: "Wi-Fi", ar: "واي فاي" }, child_seat: { icon: "user", en: "Child seat on request", ar: "مقعد أطفال عند الطلب" },
-  large_luggage: { icon: "cart", en: "Large luggage space", ar: "مساحة حقائب كبيرة" }, leather: { icon: "star", en: "Leather seats", ar: "مقاعد جلدية" }, water: { icon: "pool", en: "Bottled water", ar: "مياه معبأة" }, usb: { icon: "plus", en: "USB charging", ar: "شحن USB" },
+  ac: { icon: "snowflake", en: "Air conditioning", ar: "تكييف" }, wifi: { icon: "wifi", en: "Wi-Fi", ar: "واي فاي" }, child_seat: { icon: "childSeat", en: "Child seat on request", ar: "مقعد أطفال عند الطلب" },
+  large_luggage: { icon: "luggage", en: "Large luggage space", ar: "مساحة حقائب كبيرة" }, leather: { icon: "armchair", en: "Leather seats", ar: "مقاعد جلدية" }, water: { icon: "bottle", en: "Bottled water", ar: "مياه معبأة" }, usb: { icon: "usb", en: "USB charging", ar: "شحن USB" },
 };
+/** The icon only decorates; the feature's name beside it is what's read out. */
+export function FeatureIcon({ feature }: { feature: VehicleFeature }) {
+  return <Icon name={featureMeta[feature].icon} className={styles.featureIcon} data-feature-icon={featureMeta[feature].icon} aria-hidden="true" />;
+}
 export const categoryName: Record<Vehicle["category"], Bilingual> = {
   economy: { en: "Economy", ar: "اقتصادية" }, luxury: { en: "Luxury", ar: "فاخرة" }, suv: { en: "SUV", ar: "دفع رباعي" }, family: { en: "Family", ar: "عائلية" }, van: { en: "Van", ar: "فان" }, minibus: { en: "Minibus", ar: "ميني باص" },
 };

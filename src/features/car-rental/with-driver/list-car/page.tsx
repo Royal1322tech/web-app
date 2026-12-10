@@ -10,10 +10,9 @@ import { cityOf, countryOf, type Errors } from "../validation";
 import { CheckChips, ChoiceCards, PhoneField, PhotoPicker, SelectField, TextField, UploadCard, UploadTile } from "./fields";
 import { colours, driverOf, emptyApplication, experienceLevels, extraOptions, genders, partnerCategories, partnerServices, transmissions, validateStep, vehicleFeatures, vehicleYears, weekdays, type Application, type Option } from "./model";
 import { agreements, submitApplication, type Agreement, type Receipt } from "./submission";
-import { Submitted } from "./submitted";
+import { ResultActions, Submitted } from "./submitted";
 import styles from "./list-car.module.css";
 
-const WHATSAPP = "https://wa.me/201070724143";
 const agreementsRequired = !!submitApplication && agreements.every((agreement) => agreement.url);
 const stepNames: [string, string][] = [["Personal Details", "البيانات الشخصية"], ["Vehicle Details", "بيانات السيارة"], ["Driver Information", "بيانات السائق"], ["Documents", "المستندات"], ["Pricing & Availability", "الأسعار والتوفر"], ["Review & Submit", "المراجعة والإرسال"]];
 
@@ -359,8 +358,7 @@ export function ListYourCar() {
           })}
         </ol>
         {outcome === "ready" ? (
-          <Ready headingRef={heading} summary={[t("Vehicle listing application", "طلب إضافة سيارة"), ...sections.flatMap((section) => ["", t(...stepNames[section.step - 1]), ...section.rows.map(([term, value]) => `${term}: ${plain(value)}`)])].join("\n")}
-            onAnother={restart} />
+          <Ready headingRef={heading} onAnother={restart} />
         ) : outcome ? (
           <Submitted receipt={outcome} headingRef={heading} onAnother={restart} />
         ) : (
@@ -406,24 +404,12 @@ function AgreementLink({ agreement }: { agreement: Agreement }) {
     : <span className={styles.agreementPending} role="link" aria-disabled="true">{name}</span>;
 }
 
-/** The text of a summary value (they are strings or a single <bdi> wrapper). */
-function plain(value: ReactNode): string {
-  if (typeof value === "string" || typeof value === "number") return String(value);
-  if (Array.isArray(value)) return value.map(plain).join("");
-  return value && typeof value === "object" && "props" in value ? plain((value.props as { children?: ReactNode }).children) : "";
-}
-
-/*
- * The application hasn't reached a server, so this never says "submitted": the applicant sends the
- * summary and documents to the team themselves. The summary is copied, never put in a URL.
- */
-function Ready({ headingRef, summary, onAnother }: { headingRef: React.RefObject<HTMLHeadingElement | null>; summary: string; onAnother: () => void }) {
+/* The application hasn't reached a server, so this screen never says "submitted". */
+function Ready({ headingRef, onAnother }: { headingRef: React.RefObject<HTMLHeadingElement | null>; onAnother: () => void }) {
   const { t } = useText();
-  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
-  const copy = () => { (navigator.clipboard?.writeText(summary) ?? Promise.reject()).then(() => setCopied("yes"), () => setCopied("no")); };
   const stages: [string, string, string, string][] = [
     ["Application prepared", "تم تجهيز الطلب", "Your details are complete.", "بياناتك مكتملة."],
-    ["Send it to our team", "أرسله إلى فريقنا", "Copy the summary, send it on WhatsApp and attach your photos and documents.", "انسخ الملخص وأرسله عبر واتساب وأرفق الصور والمستندات."],
+    ["Send it to our team", "أرسله إلى فريقنا", "Contact our team and share your details, photos and documents.", "تواصل مع فريقنا وشارك معه بياناتك والصور والمستندات."],
     ["Under review", "قيد المراجعة", "Our team checks your information and documents.", "يتحقق فريقنا من بياناتك ومستنداتك."],
     ["Approval & activation", "الموافقة والتفعيل", "We contact you about approval and next steps.", "نتواصل معك بشأن الموافقة والخطوات التالية."],
   ];
@@ -433,7 +419,7 @@ function Ready({ headingRef, summary, onAnother }: { headingRef: React.RefObject
       <div className={styles.resultBody}>
         <span className={styles.readyMark} aria-hidden="true"><Icon name="send" /></span>
         <h2 id="list-car-ready" ref={headingRef} tabIndex={-1}>{t("Your application is ready to send", "طلبك جاهز للإرسال")}</h2>
-        <p>{t("It hasn't been sent yet. Online submission isn't available, so please send it to our team.", "لم يُرسل بعد. الإرسال عبر الإنترنت غير متاح، لذا يرجى إرساله إلى فريقنا.")}</p>
+        <p>{t("It hasn't been sent yet. Online submission isn't available, so please contact our team.", "لم يُرسل بعد. الإرسال عبر الإنترنت غير متاح، لذا يرجى التواصل مع فريقنا.")}</p>
         <ol className={styles.timeline}>
           {stages.map(([en, ar, textEn, textAr], index) => (
             <li key={en} data-state={index === 0 ? "done" : index === 1 ? "current" : "upcoming"}>
@@ -442,15 +428,7 @@ function Ready({ headingRef, summary, onAnother }: { headingRef: React.RefObject
             </li>
           ))}
         </ol>
-        <div className={styles.resultActions}>
-          <button type="button" className={`button ${styles.back}`} onClick={copy}><Icon name="copy" aria-hidden="true" />{t("Copy summary", "نسخ الملخص")}</button>
-          <a className={`button ${styles.next}`} href={WHATSAPP} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" aria-hidden="true" />{t("Send on WhatsApp", "إرسال عبر واتساب")}</a>
-        </div>
-        <p role="status" className={styles.help}>{copied === "yes" ? t("Summary copied.", "تم نسخ الملخص.") : copied === "no" ? t("Couldn't copy. Please copy your details manually.", "تعذر النسخ. يرجى نسخ بياناتك يدويًا.") : ""}</p>
-        <div className={styles.resultActions}>
-          <Link className={styles.textButton} to="/car-rental">{t("Back to Car Rental", "العودة إلى تأجير السيارات")}</Link>
-          <button type="button" className={styles.textButton} onClick={onAnother}>{t("List another vehicle", "إضافة سيارة أخرى")}</button>
-        </div>
+        <ResultActions onAnother={onAnother} />
       </div>
     </section>
   );

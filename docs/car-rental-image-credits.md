@@ -1,18 +1,19 @@
 # Vehicle category images
 
-`public/images/rental/categories/*.webp` (1200×800, 47–61 KB). Representative imagery only; the customer page says the model may differ.
+`public/images/rental/categories/*.webp` (1200×800, 112–159 KB; smaller responsive variants are generated at build). Used on the category cards, search results, vehicle details and booking summaries.
 
-All sources are from Wikimedia Commons, released as CC0 or public domain (no attribution required; listed for provenance), downloaded 2026-12-10.
+**Source:** generated for Royal Vacation with OpenAI image generation, supplied by the owner on 2026-12-10. They are original AI-generated assets, not stock or manufacturer photographs. Per the owner, commercial use is permitted under the applicable OpenAI terms, subject to third-party rights. The supplied originals carried content-credential (C2PA) metadata, which the WebP conversion removes.
 
-| File | Source | Author | Licence |
-|---|---|---|---|
-| `economy.webp` | [2021 Hyundai Accent SE in Olympus Silver](https://commons.wikimedia.org/wiki/File:2021_Hyundai_Accent_SE_in_Olympus_Silver,_front_left,_08-30-2026.jpg) | Cutlass | CC0 |
-| `luxury.webp` | [Mercedes-Benz S 400 HYBRID (W222)](https://commons.wikimedia.org/wiki/File:Mercedes-Benz_S_400_HYBRID_(W222)_front.JPG) | Tokumeigakarinoaoshima | CC0 |
-| `suv.webp` | ['18 Ford Expedition](https://commons.wikimedia.org/wiki/File:%2718_Ford_Expedition.jpg) | Bull-Doser | Public domain |
-| `van.webp` | [Toyota Alphard SA (H30W)](https://commons.wikimedia.org/wiki/File:Toyota_ALPHARD_SA_(H30W)_front.JPG) | Tokumeigakarinoaoshima | CC0 |
-| `minibus.webp` | [Toyota Coaster GX XZB70](https://commons.wikimedia.org/wiki/File:Toyota_Coaster_GX_XZB70.jpg) | Ypy31 | CC0 |
+The pictures show recognisable models and manufacturer badges. They are representative only: no manufacturer endorses the service, and the exact model isn't guaranteed (the landing page says so, and vehicle names end "or similar").
 
-Edits: background removed (IS-Net segmentation) and replaced with one shared studio backdrop and shadow; the S-Class photo is mirrored so every vehicle faces the same way; the Alphard's warm light is neutralised; a rental company's lettering is removed from the Coaster. Manufacturer badges remain.
+| File | Shows | Edits |
+|---|---|---|
+| `economy.webp` | Silver Toyota Corolla | Resized |
+| `luxury.webp` | Black Mercedes-Benz S-Class | Cropped from 16:9 to 3:2, resized |
+| `suv.webp` | Black Toyota Land Cruiser | Resized |
+| `family.webp` | White Hyundai Staria | Resized |
+| `van.webp` | Black Mercedes-Benz V-Class | Resized |
+| `minibus.webp` | White Toyota Coaster | Cropped from 16:9 to 3:2, resized |
 
 # "List your car" images
 

@@ -267,7 +267,10 @@
 .timeline div { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .timeline small { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
 .timeline time { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-.resultActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.resultActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 3.4vw, 40px); width: 100%; max-width: 610px; margin-block-start: 20px; }
+.page .resultActions > :global(.button) { gap: 14px; width: 100%; min-width: 0; min-height: 48px; border-radius: 8px; font-size: 15px; font-weight: var(--weight-bold); }
+.page .resultActions .back { border-color: var(--navy); }
+.resultActions svg { flex: none; width: 22px; height: 22px; }
 
 @media (min-width: 1360px) {
   .banner { margin-inline: 0; border-radius: var(--rounded-xl); }
@@ -321,7 +324,7 @@
   .actions > * { flex: 1 1 100%; }
   .actions > :last-child { order: -1; }
   .page .back, .page .next { min-width: 0; }
-  .resultActions > :global(.button) { flex: 1 1 100%; }
+  .resultActions { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .result { padding: 18px 12px; }
   .timeline { padding-inline: 12px; }
   .timeline li { flex-wrap: wrap; }

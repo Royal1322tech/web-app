@@ -82,10 +82,37 @@ test("search, filter, sort, choose a vehicle and gallery", async ({ page }) => {
   await expect(page.locator("body")).not.toContainText(/agency price|agency purchase/i);
 });
 
+const featureIcons = [["Air conditioning", "snowflake"], ["Wi-Fi", "wifi"], ["Leather seats", "armchair"], ["Bottled water", "bottle"], ["USB charging", "usb"], ["Large luggage space", "luggage"], ["Child seat on request", "childSeat"]];
+
+test("features carry their icons in the filter and on the cards, and still filter", async ({ page }) => {
+  await search(page);
+  const filters = page.getByRole("group", { name: "Filters" });
+  for (const [name, icon] of featureIcons) {
+    await expect(filters.locator("label", { hasText: name }).locator(`svg[data-feature-icon=${icon}]`)).toBeVisible();
+    await expect(filters.getByRole("checkbox", { name, exact: true })).toBeVisible();
+  }
+  const luxury = page.locator("[data-vehicle-card=luxury-sedan]");
+  await expect(luxury.locator("li", { hasText: "Leather seats" }).locator("svg[data-feature-icon=armchair]")).toBeVisible();
+  await filters.getByRole("checkbox", { name: "Child seat on request" }).check();
+  await expect(page.locator("[data-vehicle-card]")).toHaveCount(1);
+  await expect(page.locator("[data-vehicle-card=family-car] img")).toHaveAttribute("src", "/images/rental/categories/family.webp");
+});
+
+test("the results page has no price banner in Arabic either", async ({ page }) => {
+  await search(page);
+  await expect(page.locator("[data-vehicle-card]").first()).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("royal-vacation.locale", "ar"));
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("[data-vehicle-card]").first()).toBeVisible();
+  await expect(page.locator("[data-car-notice]")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("الأسعار استرشادية. تواصل");
+});
+
 test("no invented ratings or reviews; vehicles without data show no inclusions", async ({ page }) => {
   await search(page);
-  await expect(page.locator("[data-car-notice]")).toBeVisible();
   await expect(page.locator("[data-vehicle-card=minibus] img")).toHaveAttribute("src", "/images/rental/categories/minibus.webp");
+  await expect(page.locator("[data-car-notice]")).toHaveCount(0);
   await page.goto("/car-rental/with-driver/vehicles/minibus");
   await expect(page.locator("[data-rating]")).toHaveCount(0);
   await expect(page.locator("[data-inclusions]")).toHaveCount(0);

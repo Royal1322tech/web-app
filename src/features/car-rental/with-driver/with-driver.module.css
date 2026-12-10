@@ -80,7 +80,7 @@
 .serviceCard svg { width: 28px; height: 28px; color: var(--primary); }
 .serviceCard strong { font-size: var(--font-size-base); font-weight: var(--weight-semibold); }
 .serviceCard small { color: var(--muted); font-size: var(--font-size-sm); line-height: 1.45; }
-.categories { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.categories { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .category { display: grid; gap: var(--space-2); justify-items: center; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--rounded-lg); background: var(--surface); box-shadow: var(--elevation-1); text-align: center; }
 .category strong { color: var(--navy); font-weight: var(--weight-semibold); }
 .category small { color: var(--muted); }
@@ -131,6 +131,7 @@
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .chips li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--rounded-pill); background: var(--subtle); color: var(--navy); font-size: var(--font-size-xs); font-weight: var(--weight-semibold); }
 .chips svg { width: 13px; height: 13px; }
+.page .featureIcon { flex: none; width: 16px; height: 16px; color: var(--royal); }
 .rating { display: inline-flex; align-items: center; gap: 4px; color: var(--navy); font-size: var(--font-size-sm); font-weight: var(--weight-semibold); }
 .rating svg { width: 14px; height: 14px; color: var(--gold); }
 .priceBlock { display: grid; gap: var(--space-2); justify-items: end; text-align: end; }

@@ -1,3 +1,14 @@
+# Car Rental UI refinements and new vehicle images — 2026-12-10 (approved for staging release)
+- "List your car" final screen: two equal buttons matching the owner's reference, "Back to Home" and "List Another Vehicle" (starts an empty application), replace Copy summary, WhatsApp and the small links. It still says the application hasn't been sent.
+- Car with driver results: feature icons in the filter and on the cards (new `armchair` and `usb` icons). The price banner is removed from this page; it stays on the review step.
+- Six vehicle categories (Family added to the landing page), each with its own OpenAI-generated image supplied by the owner (`docs/car-rental-image-credits.md`). These replace the studio-backdrop images.
+- Tests: car rental specs cover the new final screen, banner removal, six categories and feature icons.
+
+## Remaining backend dependencies
+- Partner applications endpoint (fields and files). Until then the form can't send an application; the screen asks the applicant to contact the team.
+- Booking and payment APIs for self-drive and car with driver (temporary payment controls and `RENTAL-DEMO-` references stay until then).
+- Published Terms & Conditions and Partner Agreement.
+
 # Car Rental restoration and "List your car" redesign — 2026-12-10 (approved for staging release)
 - Cause: since `b6c932f` the car-with-driver build flag replaced the original Car Rental routes, so staging lost the original landing page and the self-drive journey. Baseline used: `241db58`. The 2026-12-06 request said "redesign and extend" and did not clearly ask for Self-Drive to be removed.
 - Restored: original landing (hero, self-drive search, Self-Drive Rental and Airport Transfers cards) and all self-drive routes, in every build.
@@ -7,14 +18,13 @@
 
 ## Temporary until backend integration (owner decision, 2026-12-10)
 - Self-drive keeps its simulated booking: the "Payment outcome" dropdown and `RENTAL-DEMO-` references. No payment is processed and no booking is sent.
-- The current vehicle and "List your car" images stay for now.
+- The "List your car" images stay for now (vehicle category images replaced since, see above).
 
 ## Pending image improvements
 - Wizard banner: a different (mirrored) coastline from the design.
 - Chauffeur: seen from behind, without cap or gloves.
 - Car interior: grey, the design shows beige.
 - V-Class (cropped from existing owner artwork): navy at dusk; the design shows black in daylight.
-- Van category card: a pale Toyota Alphard, not a black V-Class.
 
 # Car Rental UI: category images, List your car, wording — 2026-12-10
 - Category images: five new local WebP images (`public/images/rental/categories/`, 1200×800, ≤61 KB), CC0/public-domain photos on one shared backdrop (sources and edits in `docs/car-rental-image-credits.md`; licences re-checked on Commons). Manufacturer badges kept (owner decision). The page says images are representative.
