@@ -82,7 +82,7 @@ for (const width of [375, 1440])
     });
     await page.getByRole("button", { name: "Cancel rental" }).click();
     await dialog
-      .getByRole("button", { name: "Confirm simulated cancellation" })
+      .getByRole("button", { name: "Confirm cancellation" })
       .click();
     await expect(page.locator(".status-badge")).toContainText("Cancelled");
     await expect(

@@ -1,3 +1,17 @@
+# Car Rental UI: category images, List your car, wording — 2026-12-10
+- Category images: five new local WebP images (`public/images/rental/categories/`, 1200×800, ≤61 KB), CC0/public-domain photos on one shared backdrop (sources and edits in `docs/car-rental-image-credits.md`; licences re-checked on Commons). Manufacturer badges kept (owner decision). The page says images are representative.
+- New "List your car" (`/car-rental/list-your-car`, `with-driver/list-car/`, same build flag as car-with-driver), linked from the landing page. Six steps: personal, vehicle (with up to 6 photos), driver, documents, pricing and availability, review. Files are checked for type and 5 MB. They stay in memory only: never stored, never uploaded; refreshing clears the form.
+- The application ends at "Your application is ready to send": Copy summary, or WhatsApp (+20 107 072 4143), with documents attached by the applicant.
+- "Application submitted!" screen (`list-car/submitted.tsx`) is built (EN/AR, responsive) but unreachable until `submitApplication` in `list-car/submission.ts` is set. No reference number is shown or generated.
+- Terms & Conditions and Partner Agreement are shown as inactive links ("will be available soon") and are not required. The accuracy confirmation is required.
+- Wording: demo/technical text removed from the car pages (including the self-drive module). The price notice shows only on results and review.
+
+## Backend integration still needed
+- Partner applications: an endpoint that accepts the fields and files in `list-car/model.ts` (authenticated, secure document storage), its validation rules, and a confirmation of receipt. Then implement `submitApplication` to resolve only on that confirmation (`Receipt.submittedAt` is optional) and reject otherwise; the wizard already handles sending, failure and retry. Map server field errors when their shape is known.
+- Application status after submission (under review, approved). The success screen promises a notification of the result; confirm the channel (the design mentions email and SMS, which the text doesn't name yet).
+- Legal: publish Terms & Conditions and the Partner Agreement, then set their `url` in `submission.ts`. Acceptance becomes required once both URLs and `submitApplication` exist; send the acceptance with the application if the backend records it.
+- Car-with-driver booking, payment and confirmation: no API yet; prices are indicative.
+
 # Profile Reset password and Points cleanup — 2026-12-09
 - Profile, "Sign-in and access": the "Password help" link (to /contact) is now a "Reset password" button, a 44px outline button that is full width on phones. It opens the existing B2B Forgot Password page (`/forgot-password`, router state `PROFILE_RESET_STATE`, no account data in the URL) in profile mode.
   - The email and company ID come from the verified `/b2b/me` session (company in lowercase) and are read-only.

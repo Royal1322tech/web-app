@@ -85,6 +85,13 @@
 .category strong { color: var(--navy); font-weight: var(--weight-semibold); }
 .category small { color: var(--muted); }
 
+/* Partner invitation on the landing page */
+.partner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: var(--rounded-lg); background: var(--subtle); }
+.partner > svg { flex: none; width: 32px; height: 32px; color: var(--primary); }
+.partner > div { flex: 1 1 260px; min-width: 0; }
+.partner h2 { margin: 0; color: var(--navy); font-size: var(--font-size-lg); font-weight: var(--weight-bold); }
+.partner p { margin: 2px 0 0; color: var(--muted); }
+
 /* Vehicle media */
 .media { position: relative; aspect-ratio: 3 / 2; border-radius: var(--rounded-md); background: var(--subtle); overflow: hidden; }
 .media img { width: 100%; height: 100%; object-fit: cover; }

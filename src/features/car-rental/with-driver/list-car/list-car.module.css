@@ -1,0 +1,140 @@
+/* "List your car". Cards, fields and the stepper come from with-driver.module.css; this adds the rest. */
+section.hero { min-height: 188px; }
+ol.steps { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+.wizard { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.aside { display: grid; gap: var(--space-4); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--rounded-lg); background: var(--subtle); }
+.aside img { width: 100%; height: auto; border-radius: var(--rounded-md); }
+.aside h2 { margin: 0; color: var(--navy); font-size: var(--font-size-lg); font-weight: var(--weight-bold); line-height: 1.35; }
+.aside ul { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.aside li { display: flex; align-items: flex-start; gap: var(--space-3); color: var(--navy); font-size: var(--font-size-md); line-height: 1.45; }
+.aside li svg { flex: none; width: 32px; height: 32px; padding: 7px; border-radius: 50%; background: var(--surface); color: var(--primary); }
+
+.form { gap: var(--space-5) !important; }
+.stepHead h2 { font-size: var(--font-size-xl, 22px) !important; scroll-margin-block-start: 96px; }
+.stepHead h2:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+.stepHead p { margin: 4px 0 0; color: var(--muted); }
+.subheading { margin: 0; color: var(--navy); font-size: var(--font-size-md); font-weight: var(--weight-bold); }
+.required { color: var(--error); }
+.help { margin: 0; color: var(--muted); font-size: var(--font-size-sm); }
+
+.group { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.group legend { margin-block-end: var(--space-2); padding: 0; color: var(--navy); font-size: var(--font-size-md); font-weight: var(--weight-semibold); }
+
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.form label.choice { display: flex; align-items: center; gap: var(--space-3); min-height: 72px; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--rounded-md); background: var(--surface); cursor: pointer; }
+.form label.choice:has(input:checked) { border-color: var(--primary); background: var(--subtle); box-shadow: inset 0 0 0 1px var(--primary); }
+.form label.choice:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.choice input { flex: none; width: 18px; height: 18px; accent-color: var(--primary); }
+.choice > svg { flex: none; width: 26px; height: 26px; color: var(--primary); }
+.choice span { display: grid; gap: 2px; min-width: 0; }
+.choice strong { color: var(--navy); font-size: var(--font-size-md); }
+.choice small { color: var(--muted); font-weight: var(--weight-regular); line-height: 1.4; }
+
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.form label.chip { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; margin: 0; padding: 8px 14px; border: 1px solid var(--border); border-radius: var(--rounded-md); background: var(--surface); color: var(--navy); font-size: var(--font-size-md); font-weight: var(--weight-regular); cursor: pointer; }
+.form label.chip:has(input:checked) { border-color: var(--primary); background: var(--subtle); font-weight: var(--weight-semibold); }
+.form label.chip:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.chip input { flex: none; width: 18px; height: 18px; accent-color: var(--primary); }
+
+.form label.inlineCheck { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; margin: 0; color: var(--navy); cursor: pointer; }
+.inlineCheck input { flex: none; width: 20px; height: 20px; accent-color: var(--primary); }
+
+.phone { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-2); direction: ltr; }
+
+.uploads { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); }
+.upload { display: grid; align-content: start; gap: var(--space-3); min-width: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--rounded-md); background: var(--surface); }
+.upload[data-filled="true"] { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); }
+.uploadHead { display: flex; align-items: flex-start; gap: var(--space-3); }
+.uploadHead > svg { flex: none; width: 24px; height: 24px; color: var(--primary); }
+.upload[data-filled="true"] .uploadHead > svg { color: var(--success); }
+.uploadHead div { display: grid; gap: 2px; min-width: 0; }
+.uploadHead strong { color: var(--navy); font-size: var(--font-size-md); line-height: 1.35; }
+.uploadHead small { color: var(--muted); }
+.form label.drop, .form label.addPhoto { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 52px; margin: 0; border: 1px dashed color-mix(in srgb, var(--primary) 45%, var(--border)); border-radius: var(--rounded-md); background: var(--subtle); color: var(--primary); font-size: var(--font-size-md); font-weight: var(--weight-semibold); cursor: pointer; }
+.drop:hover, .addPhoto:hover { border-color: var(--primary); }
+.drop:focus-within, .addPhoto:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* The native input stays focusable and clickable, just not visible. */
+.drop input, .addPhoto input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.drop svg, .addPhoto svg { width: 18px; height: 18px; }
+.fileName { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; font-size: var(--font-size-sm); }
+.fileName bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.photo { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--rounded-md); background: var(--subtle); }
+.photo img { width: 100%; height: 100%; object-fit: cover; }
+.photo button { position: absolute; inset-block-start: 0; inset-inline-end: 0; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; cursor: pointer; }
+.photo button svg { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--surface); color: var(--navy); box-shadow: var(--elevation-1); }
+.photo button:focus-visible { outline: 2px solid var(--primary); outline-offset: -4px; }
+.form label.addPhoto { flex-direction: column; aspect-ratio: 4 / 3; }
+
+.added { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; color: var(--navy); font-size: var(--font-size-md); }
+.added > svg { flex: none; width: 18px; height: 18px; color: var(--success); }
+.textButton { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: var(--font-size-md); font-weight: var(--weight-semibold); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.textButton svg { width: 16px; height: 16px; }
+.textButton:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.prices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.price { display: grid; gap: 6px; min-width: 0; }
+.price label { color: var(--navy); font-size: var(--font-size-md); }
+.price label small { color: var(--muted); }
+.money { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--font-size-sm); font-weight: var(--weight-semibold); }
+.money input { width: 100%; min-height: 44px; }
+.money input[aria-invalid="true"] { border-color: var(--error); }
+
+.review { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.reviewCard { display: grid; align-content: start; gap: var(--space-2); min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--rounded-md); overflow-wrap: anywhere; }
+.reviewHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.reviewHead h3 { font-size: var(--font-size-md) !important; }
+
+.form p.agreements { margin: calc(-1 * var(--space-4)) 0 0; padding-inline-start: calc(20px + var(--space-3)); color: var(--muted); font-size: var(--font-size-sm); line-height: 1.6; }
+.agreementLink { color: var(--primary); font-weight: var(--weight-semibold); text-decoration: underline; text-underline-offset: 3px; }
+.agreementPending { color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; cursor: default; }
+.sendFailed { display: grid; justify-items: start; gap: var(--space-1, 4px); }
+.sendFailed p { margin: 0; color: var(--error); }
+
+.actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); padding-block-start: var(--space-4); border-block-start: 1px solid var(--border); }
+
+.ready { justify-items: center; max-width: 720px; width: 100%; margin-inline: auto; text-align: center; }
+.readyMark { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--subtle); color: var(--primary); }
+.readyMark svg { width: 30px; height: 30px; }
+.ready h2 { font-size: clamp(22px, 2.6vw, 28px) !important; }
+.ready > p { margin: 0; color: var(--muted); max-width: 52ch; }
+.timeline { display: grid; gap: var(--space-4); width: 100%; margin: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--rounded-md); list-style: none; text-align: start; }
+.timeline li { display: flex; align-items: flex-start; gap: var(--space-3); }
+.timeline li > span { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--subtle); color: var(--muted); font-size: var(--font-size-sm); font-weight: var(--weight-semibold); }
+.timeline li > span svg { width: 14px; height: 14px; }
+.timeline li[data-state="done"] > span { background: var(--success); color: #fff; }
+.timeline li[data-state="current"] > span { background: var(--primary); color: var(--on-primary, #fff); }
+.timeline div { display: grid; gap: 2px; }
+.timeline strong { color: var(--navy); }
+.timeline small { color: var(--muted); line-height: 1.45; }
+.readyActions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); }
+
+.submitted { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: center; gap: var(--space-6) !important; }
+.submittedImage img { width: 100%; height: auto; border-radius: 28% 12% 24% 12%; }
+.submittedBody { display: grid; justify-items: center; gap: var(--space-3); width: 100%; max-width: 640px; margin-inline: auto; text-align: center; }
+.submittedBody h2 { font-size: clamp(24px, 3vw, 32px) !important; scroll-margin-block-start: 96px; }
+.submittedBody h2:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+.submittedBody > p { margin: 0; max-width: 52ch; color: var(--muted); }
+.submittedBody > p.lead { color: var(--navy); font-size: var(--font-size-lg); font-weight: var(--weight-semibold); }
+.successMark { display: grid; place-items: center; width: 72px; height: 72px; margin-block-end: var(--space-2); border-radius: 50%; background: var(--success); color: #fff; box-shadow: 0 0 0 8px color-mix(in srgb, var(--success) 18%, transparent); }
+.successMark svg { width: 36px; height: 36px; }
+
+@media (max-width: 1099px) {
+  .wizard { grid-template-columns: minmax(0, 1fr); }
+  .aside { display: none; }
+}
+@media (max-width: 899px) {
+  .submitted { grid-template-columns: minmax(0, 1fr); }
+  .submittedImage { display: none; }
+}
+@media (max-width: 899px) {
+  ol.steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 599px) {
+  .choices, .prices, .review, .uploads { grid-template-columns: minmax(0, 1fr); }
+  .actions > * { flex: 1 1 100%; justify-content: center; }
+  .actions > :last-child { order: -1; }
+  .readyActions > :global(.button) { flex: 1 1 100%; justify-content: center; }
+}

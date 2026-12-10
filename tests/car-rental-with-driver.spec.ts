@@ -21,7 +21,8 @@ async function search(page: Page, service = /Hourly/, extra?: (page: Page) => Pr
 
 test("each service shows only its own fields and validates", async ({ page }) => {
   await visit(page, "/car-rental");
-  await expect(page.locator("[data-car-notice]")).toBeVisible();
+  // The price notice belongs to results and review, not the landing page.
+  await expect(page.locator("[data-car-notice]")).toHaveCount(0);
   const f = form(page);
   await f.getByRole("button", { name: "Search vehicles" }).click();
   await expect(f.getByRole("alert").first()).toBeVisible();
@@ -81,9 +82,10 @@ test("search, filter, sort, choose a vehicle and gallery", async ({ page }) => {
   await expect(page.locator("body")).not.toContainText(/agency price|agency purchase/i);
 });
 
-test("no invented ratings or reviews; vehicles without data show no inclusions and a photo placeholder", async ({ page }) => {
+test("no invented ratings or reviews; vehicles without data show no inclusions", async ({ page }) => {
   await search(page);
-  await page.locator("[data-vehicle-card=minibus]").getByText("Photo not available").waitFor();
+  await expect(page.locator("[data-car-notice]")).toBeVisible();
+  await expect(page.locator("[data-vehicle-card=minibus] img")).toHaveAttribute("src", "/images/rental/categories/minibus.webp");
   await page.goto("/car-rental/vehicles/minibus");
   await expect(page.locator("[data-rating]")).toHaveCount(0);
   await expect(page.locator("[data-inclusions]")).toHaveCount(0);

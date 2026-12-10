@@ -120,6 +120,7 @@ const carRentalRoutes: RouteObject[] = carRentalDemoEnabled ? [
   { path: "car-rental/bookings", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverBookings") },
   { path: "car-rental/bookings/:id", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverBookingDetails") },
   { path: "car-rental/bookings/:id/voucher", lazy: driver(() => import("@/features/car-rental/with-driver/pages-booking"), "CarWithDriverVoucher") },
+  { path: "car-rental/list-your-car", lazy: driver(() => import("@/features/car-rental/with-driver/list-car/page"), "ListYourCar") },
   { path: "car-rental/summary", element: <Navigate to="/car-rental" replace /> },
   { path: "car-rental/driver", element: <Navigate to="/car-rental" replace /> },
 ] : [

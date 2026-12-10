@@ -17,7 +17,7 @@ export function useText() { const { t, locale } = useLocale(); return { t, local
 
 export function Notice() {
   const { t } = useLocale();
-  return <p className={styles.demoNotice} role="note" data-car-notice><Icon name="info" aria-hidden="true" /><span>{t("Prices are indicative. Online booking and payment for Car with driver aren't available yet, so nothing is reserved or charged here.", "الأسعار استرشادية. الحجز والدفع الإلكتروني لخدمة السيارة مع سائق غير متاحين حاليًا، لذا لا يتم حجز أو خصم أي مبلغ هنا.")}</span></p>;
+  return <p className={styles.demoNotice} role="note" data-car-notice><Icon name="info" aria-hidden="true" /><span>{t("Prices are indicative. Contact our team to complete a booking.", "الأسعار استرشادية. تواصل مع فريقنا لإتمام الحجز.")}</span></p>;
 }
 
 export function Shell({ title, children, trail }: { title: string; children: ReactNode; trail?: readonly { to: string; label: string }[] }) {

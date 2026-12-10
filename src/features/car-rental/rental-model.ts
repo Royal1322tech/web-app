@@ -28,14 +28,14 @@ export const rentalSchema = z
 export type RentalCriteria = z.infer<typeof rentalSchema>;
 export const driverSchema = z.object({
   requests: z.string().max(500).optional(),
-  name: z.string().trim().min(2, "Enter a fictional driver name."),
+  name: z.string().trim().min(2, "Enter the driver's name."),
   email: z.email("Enter a valid email address."),
   phone: z
     .string()
     .regex(/^\+?[\d\s()-]{7,20}$/, "Enter a valid phone number."),
   acknowledged: z
     .boolean()
-    .refine(Boolean, "Confirm that these are fictional details."),
+    .refine(Boolean, "Confirm the driver details."),
 });
 export type RentalDriver = z.infer<typeof driverSchema>;
 export interface DemoVehicle {

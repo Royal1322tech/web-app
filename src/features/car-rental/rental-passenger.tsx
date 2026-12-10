@@ -40,8 +40,8 @@ export function RentalDriverPage() {
         <section className="rental-form-section">
           <NumberedHeading number={4} icon="document" title={t("Additional Requests", "طلبات إضافية")} description={t("Requests are subject to confirmation; no extras are priced here.", "الطلبات تخضع للتأكيد؛ لا تُسعر إضافات هنا.")} />
           <label>{t("Special requests (optional)", "طلبات خاصة (اختياري)")}<textarea maxLength={500} rows={3} {...register("requests")} /><small>{t("Up to 500 characters", "حتى ٥٠٠ حرف")}</small></label>
-          <label className="rental-check"><input type="checkbox" {...register("acknowledged")} />{t("These are fictional driver details", "هذه بيانات سائق وهمية")}</label>
-          {errors.acknowledged && <p role="alert" className="field-error">{t(errors.acknowledged.message!, "أكد أن البيانات وهمية.")}</p>}
+          <label className="rental-check"><input type="checkbox" {...register("acknowledged")} />{t("I confirm these driver details are correct", "أؤكد صحة بيانات السائق")}</label>
+          {errors.acknowledged && <p role="alert" className="field-error">{t(errors.acknowledged.message!, "أكد صحة بيانات السائق.")}</p>}
         </section>
         <div className="rental-form-actions"><Link className="button button--outline" to="/car-rental/summary"><Icon name="back" />{t("Back to Vehicle Details", "العودة لتفاصيل السيارة")}</Link><button className="rental-primary-button">{t("Continue to review booking", "المتابعة لمراجعة الحجز")}<Icon name="arrowRight" /></button></div>
       </form>

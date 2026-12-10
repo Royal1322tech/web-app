@@ -54,7 +54,6 @@ export function CarWithDriverBooking() {
   };
   return (
     <Shell title={t("Booking details", "تفاصيل الحجز")} trail={trail(t)}>
-      <Notice />
       <Stepper current={2} />
       <div className={styles.layout}>
         <form className={styles.stack} onSubmit={submit} noValidate data-booking-form>
@@ -172,7 +171,7 @@ export function CarWithDriverPayment() {
           </fieldset>
           <section className={styles.card} data-payment-unavailable>
             <h2>{t("Online payment isn't available yet", "الدفع الإلكتروني غير متاح حاليًا")}</h2>
-            <p>{t("No payment is taken and nothing is reserved. You can save this booking request on this device and contact our team to complete it.", "لا يتم تحصيل أي مبلغ ولا حجز أي شيء. يمكنك حفظ طلب الحجز على هذا الجهاز والتواصل مع فريقنا لإتمامه.")}</p>
+            <p>{t("Save your request, then contact our team to complete the booking. Nothing is charged or reserved yet.", "احفظ طلبك ثم تواصل مع فريقنا لإتمام الحجز. لا يتم خصم أو حجز أي شيء حتى الآن.")}</p>
           </section>
           <div className={styles.actionsSplit}>
             <Link to="/car-rental/review" className="button button--outline">{t("Back to review", "العودة إلى المراجعة")}</Link>
@@ -229,7 +228,7 @@ export function CarWithDriverConfirmation() {
       <Stepper current={5} />
       <div className={styles.banner} data-tone="pending" data-booking-status={booking.status}>
         <Icon name="hourglass" aria-hidden="true" />
-        <div><h2>{t("Booking request saved", "تم حفظ طلب الحجز")}</h2><p>{t("This is not a confirmed reservation. No payment was taken and nothing was sent to a supplier. Contact our team to complete the booking.", "هذا ليس حجزًا مؤكدًا. لم يتم تحصيل أي مبلغ ولم يُرسل أي شيء إلى مورد. تواصل مع فريقنا لإتمام الحجز.")}</p><span className={styles.muted}>{dateLabel(booking.createdAt.slice(0, 10), booking.createdAt.slice(11, 16), locale)}</span></div>
+        <div><h2>{t("Booking request saved", "تم حفظ طلب الحجز")}</h2><p>{t("This is not a confirmed reservation yet, and nothing has been charged. Contact our team to complete your booking.", "هذا ليس حجزًا مؤكدًا بعد، ولم يتم خصم أي مبلغ. تواصل مع فريقنا لإتمام حجزك.")}</p><span className={styles.muted}>{dateLabel(booking.createdAt.slice(0, 10), booking.createdAt.slice(11, 16), locale)}</span></div>
         <CopyReference value={booking.reference} />
       </div>
       <div className={styles.layout}>
@@ -295,7 +294,7 @@ export function CarWithDriverBookings() {
   const status = useStatusText();
   return (
     <Shell title={t("My car bookings", "حجوزات السيارات")} trail={trail(t)}>
-      <div className={styles.head}><h1>{t("My car bookings", "حجوزات السيارات")}</h1><p>{t("Booking requests saved in this browser tab. They are not confirmed reservations.", "طلبات حجز محفوظة في تبويب المتصفح هذا. وهي ليست حجوزات مؤكدة.")}</p></div>
+      <div className={styles.head}><h1>{t("My car bookings", "حجوزات السيارات")}</h1><p>{t("Your saved requests. They aren't confirmed reservations yet.", "طلباتك المحفوظة. وهي ليست حجوزات مؤكدة بعد.")}</p></div>
       {bookings.length === 0 ? <div className={styles.state} data-state="empty"><strong>{t("No car bookings yet", "لا توجد حجوزات سيارات بعد")}</strong><Link to="/car-rental" className="button button--primary">{t("Search vehicles", "البحث عن سيارات")}</Link></div> : (
         <ul className={styles.results}>{bookings.map((booking) => { const vehicle = inventory.find((item) => item.id === booking.draft.vehicleId); return (
           <li key={booking.id} className={styles.bookingRow} data-booking-row>

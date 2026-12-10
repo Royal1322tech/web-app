@@ -356,8 +356,8 @@ export function RentalBookingDetailsPage() {
           </h2>
           <p>
             {t(
-              "No vehicle is reserved. This is a frontend outcome preview, not a supplier confirmation.",
-              "لم تُحجز سيارة. هذه معاينة نتيجة في الواجهة وليست تأكيد مورد.",
+              "No vehicle is reserved, and this is not a booking confirmation.",
+              "لم تُحجز أي سيارة، وهذا ليس تأكيد حجز.",
             )}
           </p>
           <section className="rental-form-section">
@@ -458,7 +458,7 @@ export function RentalBookingDetailsPage() {
                   dialog.current?.close();
                 }}
               >
-                {t("Confirm simulated cancellation", "تأكيد الإلغاء التجريبي")}
+                {t("Confirm cancellation", "تأكيد الإلغاء")}
               </button>
             )}
             <button

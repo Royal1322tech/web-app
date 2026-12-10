@@ -18,12 +18,9 @@ export function CarWithDriverLanding() {
   const [seed, setSeed] = useState(() => criteria ?? emptyCriteria());
   const [formKey, setFormKey] = useState(0);
   const pick = (service: SearchCriteria["service"]) => { setSeed((current) => ({ ...current, service })); setFormKey((key) => key + 1); document.getElementById("car-search")?.scrollIntoView({ block: "start" }); };
-  const categories: { id: VehicleCategory; image?: string }[] = [
-    { id: "economy", image: "/images/rental/compact.webp" }, { id: "luxury", image: "/images/rental/luxury-arrival.webp" }, { id: "suv", image: "/images/rental/suv.webp" }, { id: "van", image: "/images/rental/van.webp" }, { id: "minibus" },
-  ];
+  const categories = ["economy", "luxury", "suv", "van", "minibus"] as const satisfies readonly VehicleCategory[];
   return (
     <Shell title={t("Car with driver", "سيارة مع سائق")}>
-      <Notice />
       <section className={styles.hero} aria-labelledby="cwd-title">
         <ResponsiveImage src="/images/rental/hero-open-road.jpg" alt="" width={1600} height={900} sizes="100vw" eager />
         <div className={styles.heroCopy}>
@@ -49,13 +46,22 @@ export function CarWithDriverLanding() {
       <section aria-labelledby="cwd-cats" className={styles.stack}>
         <div className={styles.sectionHead}><h2 id="cwd-cats">{t("Vehicle categories", "فئات السيارات")}</h2></div>
         <ul className={styles.categories}>
-          {categories.map(({ id, image }) => (
+          {categories.map((id) => (
             <li key={id} className={styles.category}>
-              <div className={styles.media}>{image ? <ResponsiveImage src={image} alt="" width={640} height={427} sizes="(max-width: 599px) 44vw, 200px" /> : <div className={styles.noPhoto}><Icon name="car" aria-hidden="true" /><span>{t("Photo not available", "الصورة غير متوفرة")}</span></div>}</div>
+              <div className={styles.media}><ResponsiveImage src={`/images/rental/categories/${id}.webp`} alt="" width={1200} height={800} sizes="(max-width: 599px) 44vw, (max-width: 1199px) 30vw, 220px" /></div>
               <strong>{bi(categoryName[id])}</strong>
             </li>
           ))}
         </ul>
+        <p className={styles.muted}>{t("Images are representative. The vehicle model may differ.", "الصور للتوضيح فقط، وقد يختلف طراز السيارة.")}</p>
+      </section>
+      <section aria-labelledby="cwd-partner" className={styles.partner}>
+        <Icon name="car" aria-hidden="true" />
+        <div>
+          <h2 id="cwd-partner">{t("Have a car? Become a transport partner", "لديك سيارة؟ كن شريك نقل")}</h2>
+          <p>{t("List your vehicle and offer trips with a driver.", "أضف سيارتك وقدّم رحلات مع سائق.")}</p>
+        </div>
+        <Link className="button button--primary" to="/car-rental/list-your-car">{t("List your car", "أضف سيارتك")}</Link>
       </section>
     </Shell>
   );
@@ -209,7 +215,6 @@ export function CarWithDriverDetails() {
   const tabKeys = tabs.map(([key]) => key);
   return (
     <Shell title={bi(vehicle.name)} trail={[{ to: "/car-rental", label: t("Car with driver", "سيارة مع سائق") }, { to: "/car-rental/search", label: t("Available vehicles", "السيارات المتاحة") }]}>
-      <Notice />
       <div className={styles.detailGrid}>
         <div className={styles.gallery} data-gallery>
           <div className={styles.galleryMain}>
