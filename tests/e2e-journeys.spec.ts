@@ -76,6 +76,7 @@ async function mockApi(page: Page, search: (request: Request, attempt: number) =
     else if (key === "POST /b2b/auth/logout") reply = { json: { message: "Logged out successfully." } };
     else if (key === "GET /b2b/destinations") { const q = new URL(request.url()).searchParams.get("q")?.toLowerCase() ?? ""; reply = { json: { success: true, code: "OK", scope: "sandbox_known", data: cities.filter((city) => city.name.toLowerCase().startsWith(q)) } }; }
     else if (key === "POST /b2b/hotels/search") { searches.push(request); reply = await search(request, searches.length); }
+    else if (key === "GET /topRated") reply = { json: { message: "ok", ranking: "hotel_stars", total: 1, data: [{ id: 1, hid: 5001, name: "Top Test Hotel", stars: 5, address: "1 Top Street", city: "Dubai", image_url: null }] } };
     if (!reply) { unexpected.push(key); return route.fulfill({ status: 500, headers: cors, json: {} }); }
     if (reply.abort) return route.abort("connectionrefused");
     return route.fulfill({ status: reply.status ?? 200, headers: cors, json: reply.json ?? {} });
@@ -110,20 +111,19 @@ const searchesFor = (api: { searches: Request[] }, latitude: number) => api.sear
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test.describe("journey: sign in, browse hotels, sign out (mocked API)", () => {
-  test("sign in → home default search fails with staging's 503 → Retry → results → Stay At Best Hotels search → reload → sign out", async ({ page }) => {
+  test("sign in → home default search fails with staging's 503 → Retry → results → home collection search → reload → sign out", async ({ page }) => {
     const api = await mockApi(page, (request, attempt) => (attempt === 1 ? NOT_READY : results(request, 12)));
     await page.goto(APP + "/login");
     await signIn(page);
     await expect(page).toHaveURL(`${APP}/`);
 
-    // The home page sends one default search, shared by both sections, and both explain the 503.
+    // The home page's default search fills the carousel; the star-rated collection has its own request.
     const featured = page.locator("[data-live-home=featured]");
     const collection = page.locator("[data-live-home=collection]");
     await expect(featured).toHaveAttribute("data-search-state", "not_ready");
     await expect(featured.getByText("Search results aren't ready")).toBeVisible();
-    await expect(collection).toHaveAttribute("data-search-state", "not_ready");
-    await expect(collection.getByText("Hotels couldn't be loaded right now. Use the search above to try again.")).toBeVisible();
-    await expect(page.locator("[data-live-hotel]")).toHaveCount(0);
+    await expect(collection).toHaveAttribute("data-search-state", "results");
+    await expect(featured.locator("[data-live-hotel]")).toHaveCount(0);
     expect(api.searches).toHaveLength(1);
 
     // Retry sends exactly one new request and both sections recover from it.
@@ -133,7 +133,7 @@ test.describe("journey: sign in, browse hotels, sign out (mocked API)", () => {
     await expect(featured.getByText("Dubai Test Hotel 1").first()).toBeVisible();
     expect(api.searches).toHaveLength(2);
 
-    // Stay At Best Hotels: choose Paris and search; the results page shows Paris hotels only.
+    // The home collection: choose Paris and search; the results page shows Paris hotels only.
     await collection.locator("#hotel-city").selectOption("paris");
     const parisSearch = page.waitForRequest((request) => request.url().endsWith("/b2b/hotels/search") && request.postDataJSON()?.latitude === 48.8566);
     await collection.getByRole("button", { name: "Search" }).click();
@@ -168,7 +168,7 @@ test.describe("journey: sign in, browse hotels, sign out (mocked API)", () => {
     expect(api.unexpected).toEqual([]);
   });
 
-  test("Retry in A world of stays refreshes both home sections together with one request", async ({ page }) => {
+  test("Retry in A world of stays sends one request and leaves the collection alone", async ({ page }) => {
     await withSession(page);
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
@@ -181,23 +181,19 @@ test.describe("journey: sign in, browse hotels, sign out (mocked API)", () => {
     const featured = page.locator("[data-live-home=featured]");
     const collection = page.locator("[data-live-home=collection]");
     await expect(featured).toHaveAttribute("data-search-state", "not_ready");
-    await expect(collection).toHaveAttribute("data-search-state", "not_ready");
 
     await featured.getByRole("button", { name: "Retry" }).click();
-    // Both sections wait for the same new request.
+    // The carousel waits for its new request; the collection doesn't depend on it.
     await expect(featured).toHaveAttribute("data-search-state", "loading");
-    await expect(collection).toHaveAttribute("data-search-state", "loading");
-    await expect(collection.getByText("Hotels couldn't be loaded right now.")).toHaveCount(0);
+    await expect(collection).toHaveAttribute("data-search-state", "results");
     release();
     await expect(featured).toHaveAttribute("data-search-state", "results");
-    await expect(collection).toHaveAttribute("data-search-state", "results");
-    await expect(collection.locator("[data-live-hotel]").first()).toBeVisible();
-    await expect(collection.getByText("Dubai Test Hotel 11").first()).toBeVisible();
+    await expect(featured.getByText("Dubai Test Hotel 1").first()).toBeVisible();
     expect(api.searches).toHaveLength(2);
     expect(api.searches[1].postDataJSON()).toEqual(api.searches[0].postDataJSON());
   });
 
-  test("a Retry that fails again shows the error in both sections, with one request per Retry and no hotels", async ({ page }) => {
+  test("a Retry that fails again shows the error again, with one request per Retry and no search hotels", async ({ page }) => {
     await withSession(page);
     const api = await mockApi(page, (request, attempt) => (attempt < 3 ? NOT_READY : results(request, 12)));
     await page.goto(APP + "/");
@@ -208,13 +204,13 @@ test.describe("journey: sign in, browse hotels, sign out (mocked API)", () => {
     await featured.getByRole("button", { name: "Retry" }).click();
     await expect.poll(() => api.searches.length).toBe(2);
     await expect(featured).toHaveAttribute("data-search-state", "not_ready");
-    await expect(collection).toHaveAttribute("data-search-state", "not_ready");
-    await expect(page.locator("[data-live-hotel]")).toHaveCount(0);
+    await expect(featured.locator("[data-live-hotel]")).toHaveCount(0);
 
     await featured.getByRole("button", { name: "Retry" }).click();
     await expect(featured).toHaveAttribute("data-search-state", "results");
     await expect(collection).toHaveAttribute("data-search-state", "results");
     expect(api.searches).toHaveLength(3);
+    expect(api.count("GET /topRated")).toBe(1);
   });
 
   test("on a phone: sign in, search from the home form, and read results without sideways scrolling", async ({ page }) => {

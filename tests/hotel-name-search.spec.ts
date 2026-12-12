@@ -38,6 +38,7 @@ async function mock(page: Page, suggest: (request: Request) => unknown, locale: 
     if (path === "/api/v1/b2b/notifications/unread-count") return route.fulfill({ headers: cors, json: { unread_count: 0 } });
     if (path === "/api/v1/foundation-check") return route.fulfill({ status: 200, headers: cors, json: { locale, direction: locale === "ar" ? "rtl" : "ltr" } });
     if (path === "/api/v1/b2b/hotels/search") return route.fulfill({ status: 200, headers: cors, json: emptySearch }); // home page's own sections
+    if (path === "/api/v1/topRated") return route.fulfill({ status: 200, headers: cors, json: { data: [] } }); // home page's own sections
     if (path === "/api/v1/b2b/destinations") return route.fulfill({ status: 200, headers: cors, json: { success: true, code: "OK", data: [] } });
     if (request.method() === "GET" && path === "/api/v1/b2b/hotels/suggest") { suggests.push(request); return route.fulfill({ status: 200, headers: cors, json: suggest(request) }); }
     const match = /^\/api\/v1\/b2b\/hotels\/(\d+)\/rooms$/.exec(path);

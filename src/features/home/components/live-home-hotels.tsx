@@ -2,10 +2,13 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Icon } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
-import { searchDestinations } from "@/features/hotels/data/destinations";
+import { findDestination, searchDestinations } from "@/features/hotels/data/destinations";
 import { LiveHotelCard, LiveHotelCardSkeleton } from "@/features/hotels/components/live-hotel-card";
 import { searchFailureMessages } from "@/features/hotels/components/search-failure-messages";
-import { useDefaultHotelSearch } from "@/features/hotels/lib/default-hotel-search";
+import { DEFAULT_SEARCH_DESTINATION_ID, defaultSearchCriteria, useDefaultHotelSearch } from "@/features/hotels/lib/default-hotel-search";
+import { useTopRatedHotels } from "@/features/hotels/lib/top-rated-hotels";
+import { TopRatedHotelCard } from "@/features/hotels/components/top-rated-hotel-card";
+import { useTravelPreferences } from "@/features/preferences/travel-preferences";
 import { stayQuery } from "@/features/hotels/lib/stay-query";
 import { roomsActionFor } from "@/features/hotels/lib/rooms-route";
 import type { HotelSearchCriteria } from "../schemas/hotel-search.schema";
@@ -15,7 +18,6 @@ import styles from "../home.module.css";
 import live from "./live-home-hotels.module.css";
 
 const CAROUSEL_COUNT = 10;
-const STRIP_COUNT = 8;
 
 function useDates() {
   const { locale } = useLocale();
@@ -100,45 +102,55 @@ function SeeAll({ criteria, total }: { criteria: HotelSearchCriteria; total: num
 }
 
 /**
- * "Stay At Best Hotels" with live data: the original illustration, heading, description, toolbar and
- * left-sliding strip, filled with hotels from the same default search as the carousel above (no
- * second request). The toolbar runs a real search for the chosen destination.
+ * The home collection with live data: the original illustration, toolbar and left-sliding strip,
+ * filled with the top star-rated hotels of the chosen destination (GET /topRated). The toolbar's
+ * button still runs a real search for that destination.
  */
 export function LiveHotelCollection() {
   const { t } = useLocale();
   const navigate = useNavigate();
-  const { state, criteria, destination } = useDefaultHotelSearch();
-  const [choice, setChoice] = useState(destination.id);
+  const { nationality } = useTravelPreferences();
+  const [choice, setChoice] = useState(DEFAULT_SEARCH_DESTINATION_ID);
+  const [defaults] = useState(() => defaultSearchCriteria(nationality));
+  const criteria: HotelSearchCriteria = { ...defaults, nationality, destination: choice };
+  const { state, retry } = useTopRatedHotels(criteria);
+  const destination = findDestination(choice)!;
   const city = t(destination.name.en, destination.name.ar);
-  const hotels = state.status === "done" ? state.result.hotels : [];
-  // Hotels after the carousel's first ten; if there are none, the same hotels as above.
-  const more = hotels.slice(CAROUSEL_COUNT, CAROUSEL_COUNT + STRIP_COUNT);
-  const strip = more.length ? more : hotels.slice(0, STRIP_COUNT);
+  const stay = stayQuery(criteria);
+  const hotels = state.status === "done" ? state.hotels : [];
 
   const items: CollectionItem[] = state.status === "done"
-    ? strip.map((hotel, index) => ({ key: `strip-${hotel.result_index ?? "x"}-${index}`, render: () => <LiveHotelCard hotel={hotel} result={state.result} variant="compact" rooms={roomsActionFor(hotel, stayQuery(criteria), state.result)} /> }))
+    ? hotels.map((hotel, index) => ({ key: `top-${hotel.hid ?? "x"}-${index}`, render: () => <TopRatedHotelCard hotel={hotel} stay={stay} /> }))
     : state.status === "loading"
       ? Array.from({ length: 4 }, (_, index) => ({ key: `skeleton-${index}`, render: () => <LiveHotelCardSkeleton variant="compact" /> }))
       : [];
 
-  // No line under the toolbar while hotels load or show; only a problem is explained there.
-  const note = state.status === "error" || (state.status === "done" && strip.length === 0) ? (
-    <p className={styles.sampleNote} role="status">
-      {state.status === "error"
-        ? t("Hotels couldn't be loaded right now. Use the search above to try again.", "تعذر تحميل الفنادق حاليًا. استخدم البحث أعلاه للمحاولة مرة أخرى.")
-        : t("No hotels found for these dates. Choose a destination to search.", "لم يتم العثور على فنادق لهذه التواريخ. اختر وجهة للبحث.")}
-    </p>
-  ) : null;
+  // No line under the toolbar while hotels load or show; only a problem or an empty list is explained.
+  let note = null;
+  if (state.status === "error") {
+    const message = searchFailureMessages[state.failure];
+    note = (
+      <div className={live.statusBox} role="alert">
+        <strong>{t(...message.title)}</strong>
+        <p>{t(...message.description)}</p>
+        {message.retry && <button type="button" className="button button--outline" onClick={retry}>{t("Retry", "إعادة المحاولة")}</button>}
+      </div>
+    );
+  } else if (state.status === "done" && hotels.length === 0) {
+    note = <p className={styles.sampleNote} role="status">{t(`No hotels found in ${city}. Choose another destination.`, `لم يتم العثور على فنادق في ${city}. اختر وجهة أخرى.`)}</p>;
+  }
 
   return (
-    <div data-live-home="collection" data-search-state={state.status === "done" ? (strip.length ? "results" : "empty") : state.status === "error" ? state.failure : "loading"}>
+    <div data-live-home="collection" data-search-state={state.status === "done" ? (hotels.length ? "results" : "empty") : state.status === "error" ? state.failure : "loading"}>
       <HotelCollectionShell
-        label={t(`More hotels in ${city}`, `المزيد من الفنادق في ${city}`)}
+        title={t("Top star-rated hotels", "فنادق الأعلى تصنيفًا بالنجوم")}
+        description={t("The hotels with the most stars around your chosen destination. Open one to see its rooms and rates.", "الفنادق الأعلى في عدد النجوم حول الوجهة التي تختارها. افتح أي فندق لعرض غرفه وأسعاره.")}
+        label={t(`Top star-rated hotels in ${city}`, `فنادق الأعلى تصنيفًا بالنجوم في ${city}`)}
         animate={state.status === "done"}
         note={note}
         items={items}
         toolbar={
-          <form onSubmit={(event) => { event.preventDefault(); navigate(`/search?${stayQuery({ ...criteria, destination: choice })}`); }}>
+          <form onSubmit={(event) => { event.preventDefault(); navigate(`/search?${stay}`); }}>
             <label htmlFor="hotel-city">
               <span className="sr-only">{t("Destination", "الوجهة")}</span>
               <select id="hotel-city" value={choice} onChange={(event) => setChoice(event.target.value)}>

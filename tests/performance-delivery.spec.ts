@@ -70,6 +70,7 @@ async function apiMocks(page: import("@playwright/test").Page, signedIn: boolean
     if (path === "/api/v1/b2b/me") return route.fulfill({ headers: cors, json: profile });
     if (path === "/api/v1/b2b/auth/login") return route.fulfill({ headers: cors, json: { token_type: "Bearer", access_token: "12|new", expires_in: 3600, company_id: COMPANY, user: { id: 7, name: "Laila Hassan", email: "laila@example.com" } } });
     if (path.endsWith("/hotels/search")) return route.fulfill({ headers: cors, json: searchReply });
+    if (path === "/api/v1/topRated") return route.fulfill({ headers: cors, json: { message: "ok", ranking: "hotel_stars", total: 3, data: [1, 2, 3].map((i) => ({ id: i, hid: 2000 + i, name: `Top Hotel ${i}`, stars: 5, address: `${i} Top Street`, city: "Dubai", image_url: null })) } });
     if (path === "/api/v1/foundation-check") return route.fulfill({ headers: cors, json: { locale: "en", direction: "ltr" } });
     return route.fulfill({ status: 404, headers: cors, json: {} });
   });

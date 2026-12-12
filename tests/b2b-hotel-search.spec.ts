@@ -44,8 +44,14 @@ const destinationsReply = (request: Request): Reply => {
   return { json: { success: true, code: "OK", scope: "sandbox_known", data: rows.map((row) => (ar && row.id === "dubai" ? { ...row, name: "دبي", country: "الإمارات العربية المتحدة" } : row)) } };
 };
 
-async function signedIn(page: Page, search: (request: Request, attempt: number) => Reply, locale: "en" | "ar" = "en", destinations: (request: Request, attempt: number) => Reply = destinationsReply) {
+/** GET /topRated: fictional ranked hotels, in the documented reply shape. */
+const topHotel = (index: number, overrides: HotelFixture = {}): HotelFixture => ({ id: index + 1, hid: 5000 + index, name: `Top Hotel ${index + 1}`, stars: 5, address: `${index + 1} Top Street`, city: "Dubai", image_url: null, ...overrides });
+const topRated = (hotels: HotelFixture[] = Array.from({ length: 10 }, (_, i) => topHotel(i))): Reply => ({ json: { message: "ok", ranking: "hotel_stars", total: hotels.length, data: hotels } });
+type TopReply = (request: Request, attempt: number) => Reply | Promise<Reply>;
+
+async function signedIn(page: Page, search: (request: Request, attempt: number) => Reply, locale: "en" | "ar" = "en", destinations: (request: Request, attempt: number) => Reply = destinationsReply, top: TopReply = () => topRated()) {
   const searches: Request[] = [];
+  const tops: Request[] = [];
   const lookups: Request[] = [];
   const unexpected: string[] = [];
   await page.addInitScript(({ token, companyId, locale }) => {
@@ -66,6 +72,13 @@ async function signedIn(page: Page, search: (request: Request, attempt: number) 
       if (reply.abort) return route.abort("connectionrefused");
       return route.fulfill({ status: reply.status ?? 200, headers: cors, json: reply.json ?? {} });
     }
+    if (request.method() === "GET" && path === "/api/v1/topRated") {
+      tops.push(request);
+      const reply = await top(request, tops.length);
+      if (reply.abort) return route.abort("connectionrefused");
+      // The page aborts a request it no longer wants; answering it then fails, which is fine.
+      return route.fulfill({ status: reply.status ?? 200, headers: cors, json: reply.json ?? {} }).catch(() => {});
+    }
     if (request.method() === "POST" && path === "/api/v1/b2b/hotels/search") {
       searches.push(request);
       const reply = search(request, searches.length);
@@ -75,7 +88,7 @@ async function signedIn(page: Page, search: (request: Request, attempt: number) 
     unexpected.push(`${request.method()} ${path}`);
     return route.fulfill({ status: 500, headers: cors, json: {} });
   });
-  return { searches, lookups, unexpected };
+  return { searches, tops, lookups, unexpected };
 }
 
 const supplierUnavailable: Reply = { status: 503, json: { success: false, code: "HOTEL_SUPPLIER_UNAVAILABLE", message: "Hotel search is currently unavailable.", data: { hotels: [], total: 0 } } };
@@ -711,7 +724,7 @@ test.describe("B2B hotel search: pagination (mocked API)", () => {
 });
 
 test.describe("B2B hotel search: home page (mocked API)", () => {
-  test("signed in: one default search fills both hotel sections with real results", async ({ page }) => {
+  test("signed in: the default search fills the carousel and the top star-rated hotels come from /topRated", async ({ page }) => {
     const api = await signedIn(page, () => preview({ total: 88 }));
     await page.goto(APP + "/");
     const featured = page.locator("[data-live-home=featured]");
@@ -723,33 +736,39 @@ test.describe("B2B hotel search: home page (mocked API)", () => {
 
     const collection = page.locator("[data-live-home=collection]");
     await collection.scrollIntoViewIfNeeded();
-    // The original section: illustration, heading, description, toolbar and sliding strip.
+    await expect(collection).toHaveAttribute("data-search-state", "results");
     await expect(collection.locator(".hotel-miniature")).toHaveCount(1);
-    await expect(collection.getByRole("heading", { name: "Stay At Best Hotels", level: 2 })).toBeVisible();
-    await expect(collection.getByText("Discover handpicked hotels tailored to your needs and budget")).toBeVisible();
-    // Real hotels 11–18 from the same reply; the copies that keep the strip seamless are hidden from assistive technology.
-    const visibleNames = await collection.locator(".hotel-miniature ~ * [data-live-hotel]:not([aria-hidden] [data-live-hotel]) h3").allInnerTexts();
-    expect(visibleNames.slice(0, 8)).toEqual(Array.from({ length: 8 }, (_, i) => `Test Hotel ${i + 11}`));
+    await expect(collection.getByRole("heading", { name: "Top star-rated hotels", level: 2 })).toBeVisible();
+    // The ten hotels in the server's order; the copies that keep the strip seamless are hidden from assistive technology.
+    const visibleNames = await collection.locator("[data-live-hotel]:not([aria-hidden] [data-live-hotel]) h3").allInnerTexts();
+    expect(visibleNames).toEqual(Array.from({ length: 10 }, (_, i) => `Top Hotel ${i + 1}`));
     await expect(collection.locator("[data-collection-marquee]")).toHaveAttribute("data-running", "true");
-    // No information line under the toolbar; the cards keep their own price and booking notices.
-    await expect(collection.getByText(/Available in|prices not yet verified/)).toHaveCount(0);
-    await expect(collection.locator(".hotel-miniature ~ p, [role=status]").filter({ hasText: /Available/ })).toHaveCount(0);
-    await expect(collection.locator("[data-live-hotel]").first().getByText("Price on request")).toBeAttached();
+    // The list has no prices or rooms, so the cards show none; a missing photo is stated.
+    await expect(collection.getByText(/Price on request|Room details|Available in/)).toHaveCount(0);
+    await expect(collection.locator("[data-image-missing]").first()).toBeAttached();
     await expect(collection.locator("#hotel-city option")).toHaveCount(7);
     await expect(page.getByText(/Golden Rose Hotel|Illustrative/)).toHaveCount(0);
 
-    // One request, shared by both sections: future dates, 3 nights, Dubai's coordinates.
+    // One public request: no token, future dates, 3 nights, Dubai's coordinates.
     expect(api.searches).toHaveLength(1);
+    expect(api.tops).toHaveLength(1);
+    expect(api.tops[0].headers().authorization).toBeUndefined();
+    const query = Object.fromEntries(new URL(api.tops[0].url()).searchParams);
     const body = api.searches[0].postDataJSON();
-    expect(body).toMatchObject({ latitude: 25.2048, longitude: 55.2708, radius: 10000, residency: "eg", language: "en", currency: "USD", guests: [{ adults: 2, children: [] }] });
+    expect(query).toEqual({ checkin: body.checkin, checkout: body.checkout, latitude: "25.2048", longitude: "55.2708", radius: "10000", residency: "eg", language: "en", currency: "USD" });
     const days = (value: string) => Math.round((Date.parse(value) - Date.parse(new Date().toISOString().slice(0, 10))) / 86_400_000);
     expect(days(body.checkin)).toBeGreaterThanOrEqual(29);
     expect(days(body.checkout) - days(body.checkin)).toBe(3);
-    expect(body).not.toHaveProperty("page");
+
+    // "View rooms" opens the existing rooms route by hid with the same stay.
+    const link = collection.getByRole("link", { name: "View rooms" }).first();
+    const href = new URL((await link.getAttribute("href"))!, APP);
+    expect(href.pathname).toBe("/hotels/rooms/5000");
+    expect(Object.fromEntries(href.searchParams)).toMatchObject({ destination: "dubai", nationality: "EG", checkIn: body.checkin, checkOut: body.checkout, rooms: JSON.stringify([{ adults: 2, childAges: [] }]) });
   });
 
-  test("Stay At Best Hotels slides to the left, pauses for touch, and its search opens real results", async ({ page }) => {
-    await signedIn(page, (request) => preview({ total: 88, page: request.postDataJSON().page ?? 1 }));
+  test("Top star-rated hotels slide, pause for touch, follow the chosen destination, and Search opens real results", async ({ page }) => {
+    const api = await signedIn(page, (request) => preview({ total: 88, page: request.postDataJSON().page ?? 1 }));
     await page.goto(APP + "/");
     const collection = page.locator("[data-live-home=collection]");
     const strip = collection.locator("[data-collection-marquee]");
@@ -770,6 +789,9 @@ test.describe("B2B hotel search: home page (mocked API)", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
     await page.locator("#hotel-city").selectOption("paris");
+    await expect.poll(() => api.tops.length).toBe(2);
+    expect(new URL(api.tops[1].url()).searchParams.get("latitude")).toBe("48.8566");
+    await expect(collection).toHaveAttribute("data-search-state", "results");
     // React Router 7 changes the URL before the new page has rendered, so the home page (with its own
     // Dubai cards and request) can still be on screen. Wait for the search that the click causes.
     const parisSearch = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/b2b/hotels/search");
@@ -779,7 +801,7 @@ test.describe("B2B hotel search: home page (mocked API)", () => {
     await expect(page.locator("#api-hotel-results [data-live-hotel]").first()).toBeVisible();
   });
 
-  test("Stay At Best Hotels holds still with reduced motion and still shows every hotel", async ({ page }) => {
+  test("Top star-rated hotels hold still with reduced motion and still show every hotel", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signedIn(page, () => preview({ total: 18 }));
     await page.goto(APP + "/");
@@ -787,18 +809,57 @@ test.describe("B2B hotel search: home page (mocked API)", () => {
     await collection.scrollIntoViewIfNeeded();
     await expect(collection.locator("[data-collection-marquee]")).toHaveAttribute("data-reduced", "true");
     const visible = collection.locator("[data-live-hotel]:visible");
-    await expect(visible).toHaveCount(8);
+    await expect(visible).toHaveCount(10);
     expect(await collection.locator("[data-collection-marquee] > div").evaluate((track) => getComputedStyle(track).animationName)).toBe("none");
   });
 
-  test("a short result reuses the same hotels in the strip and sends no second request", async ({ page }) => {
-    const api = await signedIn(page, () => preview({ total: 4 }));
+  test("Top star-rated hotels: a failure offers Retry, an empty list says so, and bad items are dropped", async ({ page }) => {
+    const api = await signedIn(page, () => preview({ total: 4 }), "en", destinationsReply, (request, attempt) => {
+      if (attempt === 1) return { status: 503, json: {} };
+      if (new URL(request.url()).searchParams.get("latitude") === "48.8566") return topRated([]);
+      return topRated([topHotel(0, { hid: null }), { id: 9, hid: 9, name: "" }, topHotel(2, { image_url: "https://img.royal.test/{size}/broken.jpg" })]);
+    });
+    await page.route("https://img.royal.test/**", (route) => route.abort());
     await page.goto(APP + "/");
     const collection = page.locator("[data-live-home=collection]");
     await collection.scrollIntoViewIfNeeded();
+    await expect(collection).toHaveAttribute("data-search-state", "unavailable");
+    await expect(collection.getByRole("alert")).toContainText("Hotel search is unavailable");
+    await expect(collection.locator("[data-collection-marquee]")).toHaveCount(0);
+
+    await collection.getByRole("button", { name: "Retry" }).click();
     await expect(collection).toHaveAttribute("data-search-state", "results");
-    await expect(collection.getByRole("heading", { name: "Test Hotel 1", exact: true }).first()).toBeAttached();
-    expect(api.searches).toHaveLength(1);
+    const real = collection.locator("[data-live-hotel]:not([aria-hidden] [data-live-hotel])");
+    // The six cards of one pass repeat the two readable hotels; the unreadable item is not shown.
+    await expect(real.locator("h3")).toHaveText(["Top Hotel 1", "Top Hotel 3"]);
+    await expect(real.nth(0).getByText("Room rates aren't available for this hotel yet.")).toBeAttached();
+    await expect(real.nth(0).getByRole("link", { name: "View rooms" })).toHaveCount(0);
+    await expect(real.nth(1).locator("[data-image-missing]")).toBeAttached();
+
+    await page.locator("#hotel-city").selectOption("paris");
+    await expect(collection).toHaveAttribute("data-search-state", "empty");
+    await expect(collection.getByRole("status")).toHaveText("No hotels found in Paris. Choose another destination.");
+    await expect(collection.locator("[data-live-hotel]")).toHaveCount(0);
+    expect(api.tops).toHaveLength(3);
+  });
+
+  test("Top star-rated hotels: a late reply for the previous destination is ignored", async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const api = await signedIn(page, () => preview({ total: 4 }), "en", destinationsReply, async (request) => {
+      if (new URL(request.url()).searchParams.get("latitude") === "48.8566") return topRated([topHotel(0, { name: "Paris Top" })]);
+      await held;
+      return topRated([topHotel(0, { name: "Dubai Top" })]);
+    });
+    await page.goto(APP + "/");
+    const collection = page.locator("[data-live-home=collection]");
+    await expect.poll(() => api.tops.length).toBe(1);
+    await page.locator("#hotel-city").selectOption("paris");
+    await expect(collection.getByRole("heading", { name: "Paris Top" }).first()).toBeAttached();
+    release();
+    await page.waitForTimeout(500);
+    await expect(collection.getByRole("heading", { name: "Dubai Top" })).toHaveCount(0);
+    await expect(collection.getByRole("heading", { name: "Paris Top" }).first()).toBeAttached();
   });
 
   test("signed in: a failed default search explains itself, retries, and shows no sample hotels", async ({ page }) => {
@@ -818,7 +879,7 @@ test.describe("B2B hotel search: home page (mocked API)", () => {
     await page.goto(APP + "/");
     await expect(page.locator("[data-live-home=featured]")).toHaveAttribute("data-search-state", "results");
     await expect(page.getByText(/المتاح في دبي/).first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "أقم في أفضل الفنادق" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "فنادق الأعلى تصنيفًا بالنجوم" })).toBeVisible();
     await expect(page.locator("[data-live-home=collection]").getByText(/المتاح في/)).toHaveCount(0);
     expect(api.searches[0].postDataJSON().language).toBe("ar");
   });

@@ -1,3 +1,11 @@
+# Top star-rated hotels and Reverb notifications — 2026-12-12 (approved for staging release)
+- Home collection: "Top star-rated hotels" / "فنادق الأعلى تصنيفًا بالنجوم" from the public `GET /api/v1/topRated` (`docs/b2b-hotel-search.md`, "Home page"). No prices or rooms on the cards; "View rooms" opens the rooms page by `hid` with the default stay.
+- Reverb notification hints enabled for staging in `.env.production` (public app key; off in every test build). Polling stays as the fallback.
+- Temporary workaround: `/topRated` requires `guests[i][children]`, which a query string can't send empty, so `guests` is sent only when every room has a child. Backend should make `children` optional.
+- Bank-transfer mock stays disabled.
+- Local checks: TypeScript, ESLint and production build pass. Full browser suite: 1240 passed, 25 skipped, 3 failed because one spec's mock didn't answer `/topRated`; mock added and that spec rerun (8 passed).
+- Not yet verified live (owner's manual staging check): authenticated realtime delivery and a real `/topRated` reply.
+
 # Car Rental UI refinements and new vehicle images — 2026-12-10 (approved for staging release)
 - "List your car" final screen: two equal buttons matching the owner's reference, "Back to Home" and "List Another Vehicle" (starts an empty application), replace Copy summary, WhatsApp and the small links. It still says the application hasn't been sent.
 - Car with driver results: feature icons in the filter and on the cards (new `armchair` and `usb` icons). The price banner is removed from this page; it stays on the review step.
@@ -68,10 +76,10 @@
   - Ordering ticks (`hotel-flags.ts`) stop an older reply from undoing a newer change, and the state clears on account switch.
   - New hearts appear on map cards and the rooms-page hotel title. The Favourites page Hotels tab is the paged server list and always opens a fresh rooms search.
   - Rooms stay in this browser, per account. Hotel entries saved locally before are kept in storage untouched but are not shown or uploaded.
-- Reverb (off by default): `VITE_REVERB_ENABLED=true` plus `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST` and `VITE_REVERB_PORT` (and `VITE_REVERB_SCHEME`, default https).
+- Reverb (enabled for staging in `.env.production` since 2026-12-12; off elsewhere): `VITE_REVERB_ENABLED=true` plus `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST` and `VITE_REVERB_PORT` (and `VITE_REVERB_SCHEME`, default https).
   - With these set, the app lazy-loads `laravel-echo` and `pusher-js` (new dependencies, separate chunks) and subscribes to private `b2b.company.{companyId}.user.{userId}` for `.notification.changed` with `{refresh_notifications: true}`, authorized at `{API}/api/v1/broadcasting/auth` with the Bearer header.
   - Polling pauses while connected and catches up on reconnect, and the connection closes on sign-out.
-  - `VITE_NOTIFICATIONS_POLL_SECONDS` takes 15–600 (default 60). Documented in `.env.example`; not set in any build.
+  - `VITE_NOTIFICATIONS_POLL_SECONDS` takes 15–600 (default 60). Documented in `.env.example`; not set in any build. Live authenticated delivery on staging is not yet verified.
 - Tests:
   - New: `notifications-api.spec.ts` and `favourites-api.spec.ts`.
   - Updated: `b2b-booking-draft` (presets, limits, paste, persistence across language, 422, Guest Details layout and widths), `booking-detail-cancellation`, `favourites-profile-nav` (server hotels), and `results-map-view` (map hearts; mock answers unread-count).

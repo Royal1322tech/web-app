@@ -1,4 +1,7 @@
 import { defineConfig } from "@playwright/test";
+// .env.production turns Reverb on for staging; test builds keep it off so none reaches the real socket.
+const noReverb = { VITE_REVERB_ENABLED: "" };
+
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
@@ -19,7 +22,7 @@ export default defineConfig({
           timeout: 120000,
           // Browser checks exercise the developer-only interface state previews.
           // The demo build stays in demo mode even though .env.production enables real sign-in.
-          env: { VITE_ENABLE_STATE_PREVIEW: "true", VITE_AUTH_MODE: "demo", VITE_AUTH_COMPANY_ID_ENTRY: "", VITE_HOTEL_SEARCH_MODE: "", VITE_ENABLE_CAR_RENTAL_DEMO: "" },
+          env: { ...noReverb, VITE_ENABLE_STATE_PREVIEW: "true", VITE_AUTH_MODE: "demo", VITE_AUTH_COMPANY_ID_ENTRY: "", VITE_HOTEL_SEARCH_MODE: "", VITE_ENABLE_CAR_RENTAL_DEMO: "" },
         },
         // Real-sign-in builds for tests/auth-integration.spec.ts. The API base is a reserved test
         // domain that never resolves, and every request to it is answered by the test's mocks.
@@ -40,7 +43,7 @@ export default defineConfig({
           url: `http://127.0.0.1:${port}`,
           reuseExistingServer: false,
           timeout: 120000,
-          env: { VITE_AUTH_MODE: "api", VITE_AUTH_COMPANY_ID_ENTRY: companyIdEntry, VITE_HOTEL_SEARCH_MODE: hotelSearch, VITE_HOTEL_SEARCH_FILTERS: searchFilters, VITE_ENABLE_PLACES_SEARCH: places, VITE_ENABLE_ALTERNATIVE_DATES: altDates, VITE_ENABLE_DRIVING_ROUTES: routes, VITE_API_BASE_URL: "https://api.royal.test", VITE_ENABLE_CAR_RENTAL_DEMO: "" },
+          env: { ...noReverb, VITE_AUTH_MODE: "api", VITE_AUTH_COMPANY_ID_ENTRY: companyIdEntry, VITE_HOTEL_SEARCH_MODE: hotelSearch, VITE_HOTEL_SEARCH_FILTERS: searchFilters, VITE_ENABLE_PLACES_SEARCH: places, VITE_ENABLE_ALTERNATIVE_DATES: altDates, VITE_ENABLE_DRIVING_ROUTES: routes, VITE_API_BASE_URL: "https://api.royal.test", VITE_ENABLE_CAR_RENTAL_DEMO: "" },
         })),
         // tests/car-rental-with-driver.spec.ts: the simulated car-with-driver flow (VITE_ENABLE_CAR_RENTAL_DEMO=true, never in a real build).
         {
@@ -48,7 +51,7 @@ export default defineConfig({
           url: "http://127.0.0.1:4179",
           reuseExistingServer: false,
           timeout: 120000,
-          env: { VITE_AUTH_MODE: "demo", VITE_AUTH_COMPANY_ID_ENTRY: "", VITE_HOTEL_SEARCH_MODE: "", VITE_ENABLE_CAR_RENTAL_DEMO: "true" },
+          env: { ...noReverb, VITE_AUTH_MODE: "demo", VITE_AUTH_COMPANY_ID_ENTRY: "", VITE_HOTEL_SEARCH_MODE: "", VITE_ENABLE_CAR_RENTAL_DEMO: "true" },
         },
         // tests/notifications-reverb.spec.ts: Reverb on, against a reserved test host whose WebSocket the
         // tests answer (page.routeWebSocket). Never a real key or the staging host.

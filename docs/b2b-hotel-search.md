@@ -130,13 +130,14 @@ Sample hotels are never shown in this mode, including after a failure.
 
 ## Home page
 
-In builds with this mode, the two home hotel sections use one default search, shared by both sections and sent once per visit:
-- **Default search:** Dubai, check-in 30 days from today for 3 nights, 2 adults, the user's nationality, language and supported currency. It is kept apart from the user's own searches.
-- **"A world of stays":** the first 10 hotels in the existing carousel. The caption states the destination, dates and guests, and links to "See all N hotels".
-- **"Explore more stays":** this replaces "Stay At Best Hotels", because the default search is not a ranking. It shows the next 8 hotels, plus links that run a search for each destination.
-- **Errors:** a failed default search shows its message with Retry, and no sample hotels.
+In builds with this mode, the two home hotel sections are filled like this:
+- **Default stay:** check-in 30 days from today for 3 nights, 2 adults, the user's nationality, language and supported currency. It is kept apart from the user's own searches.
+- **"A world of stays":** one default search for Dubai; the first 10 hotels in the existing carousel. The caption states the destination, dates and guests, and links to "See all N hotels".
+- **"Top star-rated hotels":** this replaces "Stay At Best Hotels". It calls the public `GET /api/v1/topRated` (no token) with the chosen destination's coordinates (Dubai by default, never the device location): `checkin`, `checkout`, `latitude`, `longitude`, `radius=10000`, `language`, `currency`, `residency`. The reply (`data[]` of `id, hid, name, stars, address, city, image_url`) has no prices or rooms, so the cards show none. "View rooms" opens `/hotels/rooms/{hid}` with the same stay. "Search" runs a normal search for the destination.
+- **`guests` on `/topRated`:** bracket form (`guests[0][adults]`, `guests[0][children][0]`). The server requires `children` in every room given, and a query string can't carry an empty list, so `guests` is sent only when every room has a child (checked on staging, 2026-12-12).
+- **Errors:** each section shows its own message with Retry, and no sample hotels.
 
-**Signed-out visitors** see the public welcome screen with sign-in and registration choices. There is no public hotel endpoint (the API collection lists only auth, registration, B2C search and B2B search), so no hotel request is sent and no company token is ever embedded.
+**Signed-out visitors** see the public welcome screen with sign-in and registration choices. The home hotel sections aren't shown to them, so no hotel request is sent and no company token is ever embedded.
 
 **Access:** the search and home pages sit behind the session gate.
 

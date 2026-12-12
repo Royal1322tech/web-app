@@ -16,10 +16,13 @@ export interface CollectionItem {
 }
 
 /**
- * "Stay At Best Hotels": the illustration, heading, description, a toolbar, a status note and the
+ * The home hotel collection: the illustration, heading, description, a toolbar, a status note and the
  * strip of cards that slides to the left. Touch, hover and focus pause it; reduced motion stops it.
  */
-export function HotelCollectionShell({ toolbar, note, items, animate = true, stripKey, label }: {
+export function HotelCollectionShell({ toolbar, note, items, animate = true, stripKey, label, title, description }: {
+  /** Heading and line under it; "Stay At Best Hotels" when not given. */
+  title?: string;
+  description?: string;
   toolbar: ReactNode;
   note: ReactNode;
   items: readonly CollectionItem[];
@@ -48,16 +51,16 @@ export function HotelCollectionShell({ toolbar, note, items, animate = true, str
     <section ref={root} className={styles.section} aria-labelledby="collection-title">
       <HotelIllustration />
       <div className={styles.sectionHeading}>
-        <h2 id="collection-title">{t("Stay At Best Hotels")}</h2>
+        <h2 id="collection-title">{title ?? t("Stay At Best Hotels")}</h2>
         <p>
-          {t(
+          {description ?? t(
             "Discover handpicked hotels tailored to your needs and budget, making it easy to find the perfect stay for every trip.",
           )}
         </p>
       </div>
       <div className={styles.collectionToolbar}>{toolbar}</div>
       {note}
-      <div key={stripKey} className={marquee.viewport} data-collection-marquee data-running={animate && canAnimate && !touching} data-reduced={reduced || !animate}
+      {items.length > 0 && <div key={stripKey} className={marquee.viewport} data-collection-marquee data-running={animate && canAnimate && !touching} data-reduced={reduced || !animate}
         onScroll={event => {
           const viewport = event.currentTarget;
           const offset = viewport.scrollLeft;
@@ -83,7 +86,7 @@ export function HotelCollectionShell({ toolbar, note, items, animate = true, str
             })}
           </div>)}
         </div>
-      </div>
+      </div>}
     </section>
   );
 }
