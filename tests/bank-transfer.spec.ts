@@ -1,0 +1,243 @@
+import { expect, test, type Page, type Request } from "@playwright/test";
+import { amountToCents, parseBankSnapshot } from "../src/features/finance/bank-transfer";
+
+/*
+ * The TEST bank transfer against MOCKED /b2b/wallet-topups replies, on the API build (port 4176 calls
+ * api.royal.test only). The feature is disabled on staging, so none of this is accepted live yet.
+ */
+const APP = "http://127.0.0.1:4176";
+const COMPANY = "8f14e45f-ceea-467a-9575-3c4b1f0b5c1a";
+const TOKEN = "12|mocked-sanctum-token";
+const BOOKING = "b6f0c1d2-0000-4000-8000-000000000001";
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Accept, Authorization, Content-Type, X-Locale, Idempotency-Key", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+const profile = { message: "ok", data: { user: { id: 7, name: "Laila Hassan", email: "laila@example.com" }, company: { id: COMPANY, name: "Nile Gate Tours", legal_name: "Nile Gate Tours LLC", display_name: "Nile Gate Tours", status: "approved", account_currency: "USD", preferred_locale: "en", country_code: "EG", city: "Alexandria", address: "1 Corniche Road", business_type: "travel_agency", registration_no: "CR-1", tax_no: null, employee_count: 12 }, membership: { role_code: "company_admin", status: "active" } } };
+const price = { verified: true, selling_price: "450.00", agency_purchase_price: "414.18", currency: "USD", price_on_request: false };
+const customers = { current_page: 1, data: [{ id: "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d", first_name: "Nour", last_name: "Adel", email: "nour@example.test", phone: null, created_at: "2030-11-01T10:00:00+00:00", updated_at: "2030-11-01T10:00:00+00:00" }], last_page: 1, per_page: 20, total: 1 };
+const draft = { customer_id: customers.data[0].id, order_id: "o-1", order_no: "ORD-TEST0000000001", booking_id: BOOKING, booking_no: "HTL-TEST0000000001", status: "draft", currency: "USD", customer_total: "450.00", agency_purchase_price: "414.18", next_step: "confirm", payment_collected: false, supplier_booking_created: false };
+const roomsUrl = `${APP}/hotels/rooms/8675779?${new URLSearchParams({ destination: "dubai", nationality: "EG", checkIn: "2030-12-10", checkOut: "2030-12-12", rooms: JSON.stringify([{ adults: 1, childAges: [] }]) })}`;
+const account = { id: 1, bank_name: "Test Bank", account_name: "Royal Test Account", account_number: "000123456789", iban: "EG000000000000000000000000001" };
+const request = (status: string, extra: Record<string, unknown> = {}) => ({ id: 41, reference: "BT-TEST-0041", amount_cents: 41418, currency: "USD", bank_snapshot: JSON.stringify(account), status, expires_at: new Date(Date.now() + 600_000).toISOString(), has_receipt: status !== "instructions", ...extra });
+const PNG = { name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
+
+type Reply = { status?: number; json?: unknown; abort?: boolean };
+type Handler = (request: Request, call: number) => Reply;
+interface Options { locale?: "en" | "ar"; accounts?: Handler; instructions?: Handler; submit?: Handler; show?: Handler; status?: Handler }
+
+async function mock(page: Page, options: Options = {}) {
+  const calls = { accounts: [] as Request[], instructions: [] as Request[], submit: [] as Request[], show: [] as Request[], status: [] as Request[], confirm: [] as Request[], draft: [] as Request[] };
+  await page.addInitScript(({ token, companyId, locale }) => {
+    if (!sessionStorage.getItem("royal-travel.b2b-session.v1")) sessionStorage.setItem("royal-travel.b2b-session.v1", JSON.stringify({ token, expiresAt: Date.now() + 3_600_000, companyId }));
+    localStorage.setItem("royal-vacation.locale", locale);
+  }, { token: TOKEN, companyId: COMPANY, locale: options.locale ?? "en" });
+  await page.route("https://api.royal.test/**", async (route) => {
+    const incoming = route.request();
+    if (incoming.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const path = new URL(incoming.url()).pathname;
+    const reply = (value: Reply) => (value.abort ? route.abort("connectionrefused") : route.fulfill({ status: value.status ?? 200, headers: cors, json: value.json ?? {} }));
+    const handle = (name: keyof typeof calls, handler: Handler | undefined) => { calls[name].push(incoming); return reply(handler ? handler(incoming, calls[name].length) : { status: 500 }); };
+    if (path === "/api/v1/b2b/me") return reply({ json: profile });
+    if (path === "/api/v1/b2b/notifications/unread-count") return reply({ json: { unread_count: 0 } });
+    if (path === "/api/v1/foundation-check") return reply({ json: { locale: "en", direction: "ltr" } });
+    if (path.endsWith("/rooms")) return reply({ json: { hotel_hid: 8675779, rooms_token: "a".repeat(48), expires_in_seconds: 900, total: 1, rooms: [{ rate_index: 0, room_name: "Test Room", bedding_type: "double", meal_name: "breakfast", has_breakfast: true, price, selectable: true, booking_enabled: false }] } });
+    if (path.endsWith("/rooms/select")) return reply({ json: { selection_token: "b".repeat(48), expires_in_seconds: 600, room_name: "Test Room", price, next_step: "prebook" } });
+    if (path.endsWith("/rooms/prebook")) return reply({ json: { status: "rechecked", review_token: "c".repeat(48), expires_in_seconds: 600, price_changed: false, review_required: true, room_name: "Test Room", price, booking_enabled: false } });
+    if (path === "/api/v1/b2b/customers") return reply({ json: customers });
+    if (path === "/api/v1/b2b/bookings/draft") { calls.draft.push(incoming); return reply({ status: 201, json: draft }); }
+    if (path === `/api/v1/b2b/bookings/${BOOKING}`) return reply({ json: { data: { ...draft, confirmation_state: null, confirmed_at: null, can_resume_draft: true, guests: [] } } });
+    if (path.endsWith("/confirm")) return handle("confirm", undefined);
+    if (path === `/api/v1/b2b/bookings/${BOOKING}/status`) return handle("status", options.status);
+    if (path === "/api/v1/b2b/wallet-topups/bank-accounts") return handle("accounts", options.accounts ?? (() => ({ json: [account] })));
+    if (path === "/api/v1/b2b/wallet-topups/instructions") return handle("instructions", options.instructions ?? (() => ({ status: 201, json: request("instructions") })));
+    if (path === "/api/v1/b2b/wallet-topups/41/submit") return handle("submit", options.submit ?? (() => ({ json: request("pending") })));
+    if (path === "/api/v1/b2b/wallet-topups/41") return handle("show", options.show ?? (() => ({ json: request("pending") })));
+    return reply({ status: 404 });
+  });
+  return calls;
+}
+
+const button = (page: Page, en: string, ar: string) => page.getByRole("button", { name: new RegExp(`^(${en}|${ar})$`) });
+async function toPayment(page: Page) {
+  await page.goto(roomsUrl);
+  await button(page, "Select room", "اختيار الغرفة").click();
+  await button(page, "Continue to guest details", "المتابعة إلى بيانات الضيوف").click();
+  await page.locator("[data-customer-picker]").getByRole("radio", { name: "Nour Adel" }).check();
+  await page.locator("[data-draft-contact] input[type=tel]").fill("+201000000001");
+  const row = page.locator("[data-guest]").first();
+  await row.locator("input:not([type=radio])").nth(0).fill("Laila");
+  await row.locator("input:not([type=radio])").nth(1).fill("Hassan");
+  await button(page, "Continue to cancellation policy", "المتابعة إلى سياسة الإلغاء").click();
+  await page.locator("[data-policy-acknowledgement] input[type=checkbox]").check();
+  await button(page, "Continue to Payment Details", "المتابعة إلى بيانات الدفع").click();
+}
+const chooseBank = (page: Page) => page.locator("[data-payment-method=bank-test] input").check({ force: true });
+const create = (page: Page) => button(page, "Create draft and transfer request", "إنشاء المسودة وطلب التحويل").click();
+const panel = (page: Page) => page.locator("[data-bank-transfer]");
+async function sendReceipt(page: Page) {
+  await panel(page).locator("input[type=file]").setInputFiles(PNG);
+  await panel(page).locator("input[type=checkbox]").check();
+  await button(page, "Send receipt", "إرسال الإيصال").click();
+}
+
+test("helpers: cents are computed without floating point, and a bad bank snapshot is rejected", () => {
+  expect(amountToCents("414.18")).toBe(41418);
+  expect(amountToCents("0.29")).toBe(29);
+  expect(amountToCents("4.5")).toBe(450);
+  expect(amountToCents("1000")).toBe(100000);
+  for (const bad of ["", "0", "1.234", "-5", "abc", null]) expect(amountToCents(bad)).toBeNull();
+  expect(parseBankSnapshot(JSON.stringify(account))?.iban).toBe(account.iban);
+  for (const bad of ["{", "[]", "null", "{}", null]) expect(parseBankSnapshot(bad)).toBeNull();
+});
+
+test("wallet stays the default, and nothing is asked until the test transfer is chosen", async ({ page }) => {
+  const calls = await mock(page);
+  await toPayment(page);
+  await expect(page.locator("[data-payment-method=wallet] input")).toBeChecked();
+  await expect(button(page, "Create booking draft", "إنشاء مسودة حجز")).toBeEnabled();
+  expect(calls.accounts).toHaveLength(0);
+});
+
+test("disabled on the server: it says so, falls back to the wallet and asks only once", async ({ page }) => {
+  const calls = await mock(page, { accounts: () => ({ status: 403, json: { message: "SERVER WORDING" } }) });
+  await toPayment(page);
+  await chooseBank(page);
+  await expect(page.locator("[data-bank-unavailable]")).toHaveText("Test bank transfer is currently unavailable");
+  await expect(page.locator("[data-payment-method=bank-test] input")).toBeDisabled();
+  await expect(page.locator("[data-payment-method=wallet] input")).toBeChecked();
+  await expect(button(page, "Create booking draft", "إنشاء مسودة حجز")).toBeEnabled();
+  await button(page, "Back", "رجوع").click();
+  await button(page, "Continue to Payment Details", "المتابعة إلى بيانات الدفع").click();
+  await expect(page.locator("[data-bank-unavailable]")).toBeVisible();
+  await expect(page.getByText("SERVER WORDING")).toHaveCount(0);
+  expect(calls.accounts).toHaveLength(1);
+  expect(calls.instructions).toHaveLength(0);
+});
+
+test("request → bank details → receipt → Admin review → approval is followed, and nothing is confirmed by the client", async ({ page }) => {
+  await page.clock.install();
+  let approved = false;
+  const calls = await mock(page, {
+    show: () => ({ json: request(approved ? "approved" : "pending", approved ? { confirmation_state: "processing" } : {}) }),
+    status: () => ({ json: { booking_id: BOOKING, status: "draft", confirmation_state: "processing", confirmed_at: null } }),
+  });
+  await toPayment(page);
+  await chooseBank(page);
+  await expect(page.locator("[data-bank-accounts]")).toContainText("Test Bank");
+  await create(page);
+
+  await expect(panel(page)).toHaveAttribute("data-bank-transfer", "instructions");
+  expect(calls.draft).toHaveLength(1);
+  const body = calls.instructions[0].postDataJSON();
+  expect(body).toEqual({ bank_account_id: 1, booking_id: BOOKING, amount_cents: 41418, request_key: expect.stringMatching(/^bt_[0-9a-f]{32}$/) });
+  expect(calls.instructions[0].headers().authorization).toBe(`Bearer ${TOKEN}`);
+  for (const [key, value] of [["amount", "414.18"], ["reference", "BT-TEST-0041"], ["bank", "Test Bank"], ["account-name", "Royal Test Account"], ["account-number", account.account_number], ["iban", account.iban]]) {
+    await expect(panel(page).locator(`[data-transfer-detail=${key}]`)).toContainText(value);
+  }
+  await expect(panel(page).locator("[data-transfer-detail=expires]")).toBeVisible();
+  // No wallet confirmation while a transfer is under way.
+  await expect(page.locator("[data-confirm-view]")).toHaveCount(0);
+
+  const send = button(page, "Send receipt", "إرسال الإيصال");
+  await expect(send).toBeDisabled();
+  await panel(page).locator("input[type=file]").setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await expect(panel(page).getByRole("alert")).toContainText("JPEG, PNG or WebP");
+  await panel(page).locator("input[type=file]").setInputFiles(PNG);
+  await expect(send).toBeDisabled(); // the explanation must be accepted too
+  await panel(page).locator("input[type=checkbox]").check();
+  await send.click();
+  await expect(panel(page)).toHaveAttribute("data-bank-transfer", "pending");
+  const sent = calls.submit[0];
+  expect(sent.headers()["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
+  const multipart = sent.postDataBuffer()!.toString("latin1");
+  expect(multipart).toContain('name="accept_price"\r\n\r\n1');
+  expect(multipart).toContain('name="receipt"; filename="receipt.png"');
+  await expect(panel(page).locator("input[type=file]")).toHaveCount(0); // no replacement
+
+  approved = true;
+  await page.clock.runFor(16_000);
+  await expect(panel(page)).toHaveAttribute("data-bank-transfer", "approved");
+  await expect(panel(page).locator("[data-booking-status]")).toHaveText("Booking status: Not confirmed yet");
+  await expect(panel(page)).toContainText("Approval alone doesn't mean the booking is confirmed.");
+  expect(calls.confirm).toHaveLength(0);
+
+  // Polling is bounded, and leaving the screen ends it.
+  await page.clock.runFor(11 * 60_000);
+  const bounded = calls.show.length;
+  await page.clock.runFor(60_000);
+  expect(calls.show).toHaveLength(bounded);
+  // The booking page follows the same request, by id.
+  await page.getByRole("link", { name: "View booking" }).first().click();
+  await expect(panel(page)).toHaveAttribute("data-bank-transfer", "approved");
+  expect(calls.instructions).toHaveLength(1);
+  await page.getByRole("link", { name: "Back to my bookings" }).click();
+  const left = calls.show.length;
+  await page.clock.runFor(60_000);
+  expect(calls.show).toHaveLength(left);
+  expect(calls.confirm).toHaveLength(0);
+});
+
+test("an unanswered request is retried with the same key and payload", async ({ page }) => {
+  const calls = await mock(page, { instructions: (_, call) => (call === 1 ? { status: 503 } : { status: 201, json: request("instructions") }) });
+  await toPayment(page);
+  await chooseBank(page);
+  await create(page);
+  await expect(panel(page).locator("[data-transfer-failure=unavailable]")).toBeVisible();
+  await button(page, "Try again", "حاول مرة أخرى").click();
+  await expect(panel(page)).toHaveAttribute("data-bank-transfer", "instructions");
+  expect(calls.instructions[1].postDataJSON()).toEqual(calls.instructions[0].postDataJSON());
+  expect(calls.draft).toHaveLength(1);
+});
+
+test("a failed upload keeps the file and the acceptance; a lost reply is checked before sending again", async ({ page }) => {
+  const calls = await mock(page, {
+    submit: (_, call) => (call === 1 ? { status: 422, json: { errors: { receipt: ["SERVER WORDING"] } } } : { abort: true }),
+    show: (_, call) => ({ json: request(call === 1 ? "pending" : "pending") }),
+  });
+  await toPayment(page);
+  await chooseBank(page);
+  await create(page);
+  await sendReceipt(page);
+  await expect(panel(page).locator("[data-transfer-failure=validation]")).toContainText("Choose a JPEG, PNG or WebP image");
+  await expect(panel(page).locator("input[type=checkbox]")).toBeChecked();
+  await expect(page.getByText("SERVER WORDING")).toHaveCount(0);
+  await button(page, "Send receipt", "إرسال الإيصال").click();
+  // The second reply is lost, but the request shows the receipt arrived: it isn't sent a third time.
+  await expect(panel(page)).toHaveAttribute("data-bank-transfer", "pending");
+  expect(calls.submit).toHaveLength(2);
+});
+
+test("an expired offer asks for fresh pricing", async ({ page }) => {
+  await mock(page, { instructions: () => ({ status: 410 }) });
+  await toPayment(page);
+  await chooseBank(page);
+  await create(page);
+  await expect(panel(page).locator("[data-transfer-expired]")).toContainText("expired");
+  await expect(panel(page).getByRole("button", { name: "Refresh rates" })).toBeVisible();
+});
+
+test("a rejected transfer shows the reason and leaves the wallet confirmation available", async ({ page }) => {
+  await mock(page, { submit: () => ({ json: request("rejected", { rejection_reason: "Unreadable receipt" }) }) });
+  await toPayment(page);
+  await chooseBank(page);
+  await create(page);
+  await sendReceipt(page);
+  await expect(panel(page).locator("[data-rejection-reason]")).toContainText("Unreadable receipt");
+  await expect(page.locator("[data-confirm-view=draft]")).toBeVisible();
+});
+
+for (const width of [320, 768, 1440]) {
+  test(`Arabic ${width}px: the transfer is right to left and fits`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mock(page, { locale: "ar" });
+    await toPayment(page);
+    await chooseBank(page);
+    await create(page);
+    await expect(panel(page)).toContainText("تحويل بنكي — تجريبي");
+    await expect(panel(page)).toHaveAttribute("data-bank-transfer", "instructions");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    // The acceptance box sits beside its sentence, not on a line of its own.
+    const [box, sentence] = await Promise.all([panel(page).locator("input[type=checkbox]").boundingBox(), panel(page).locator("input[type=checkbox] + span").boundingBox()]);
+    expect(Math.abs(box!.y - sentence!.y)).toBeLessThan(10);
+    await page.screenshot({ path: `test-results/bank-transfer-ar-${width}.png`, fullPage: true });
+  });
+}

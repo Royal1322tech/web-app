@@ -7,6 +7,8 @@ import { ApiError } from "@/lib/api/client";
 import { useLocale } from "@/features/localization/locale-provider";
 import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
 import { BookingConfirmPanel } from "@/features/bookings/live/booking-confirm-panel";
+import { BankTransferPanel } from "@/features/finance/bank-transfer-panel";
+import { useBankAccounts } from "@/features/finance/use-bank-accounts";
 import { SpecialRequestsField } from "@/features/bookings/special-requests-field";
 import { combineSpecialRequests, emptySpecialRequests, type SpecialRequestsValue } from "@/features/bookings/special-request-presets";
 import type { ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
@@ -112,6 +114,16 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
   const [failure, setFailure] = useState<{ kind: DraftFailure; text: string; retryAfter?: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<DraftCreated | null>(null);
+  // The test bank transfer: chosen before the draft, with the account to pay into.
+  const [method, setMethod] = useState<"wallet" | "bank">("wallet");
+  const [accountId, setAccountId] = useState<number | null>(null);
+  const [transferAccount, setTransferAccount] = useState<number | null>(null);
+  const [transferHold, setTransferHold] = useState(true);
+  const bankAccounts = useBankAccounts(method === "bank" && stage === 4 && !created, locale === "ar" ? "ar" : "en");
+  const bankUnavailable = bankAccounts.state.status === "unavailable";
+  const bank = method === "bank" && !bankUnavailable;
+  const accounts = bankAccounts.state.status === "ready" ? bankAccounts.state.accounts : [];
+  const account = accounts.find((item) => item.id === accountId) ?? (accounts.length === 1 ? accounts[0] : undefined);
   const [customer, setCustomer] = useState<CustomerChoice>(restored?.customer ?? { mode: "existing", customer: null });
   useEffect(() => {
     remembered = created ? null : { scope, value: { contact, customer, names, lead, requests } };
@@ -156,7 +168,17 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
           </div>
           {viewBooking}
         </section>
-        {created.next_step === "confirm" && (
+        {transferAccount !== null && (
+          <BankTransferPanel
+            bookingId={created.booking_id}
+            amount={created.agency_purchase_price}
+            currency={created.currency}
+            bankAccountId={transferAccount}
+            onRefreshRates={onRefresh}
+            onHold={setTransferHold}
+          />
+        )}
+        {created.next_step === "confirm" && (transferAccount === null || !transferHold) && (
           <BookingConfirmPanel
             bookingId={created.booking_id}
             agencyPurchasePrice={created.agency_purchase_price}
@@ -261,7 +283,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
 
   /** Step 4: "Create booking draft", the only action here that sends anything (a draft; nothing is charged). */
   async function createDraft() {
-    if (pending.current || wait > 0) return;
+    if (pending.current || wait > 0 || (bank && !account)) return;
     const body = validate(backToGuests);
     if (!body) return;
     const { guests, draftCustomer, draftContact, specialRequests } = body;
@@ -274,6 +296,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
     pending.current = true;
     setBusy(true);
     try {
+      setTransferAccount(bank ? account!.id : null);
       setCreated(await createBookingDraft(reviewToken, guests, draftCustomer, draftContact, specialRequests, key, { token, locale: locale === "ar" ? "ar" : "en" }));
       onCreated();
     } catch (error) {
@@ -432,15 +455,15 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
           <div><dt>{t("Contact", "التواصل")}</dt><dd><bdi dir="ltr">{[contactValue.email, contactValue.phone].filter(Boolean).join(" · ") || t("Not entered yet", "لم يُدخل بعد")}</bdi></dd></div>
         </dl>
         <p className={styles.stepEyebrow}>{t("PAYMENT METHOD", "طريقة الدفع")}</p>
-        {/* The original method cards. Only Agency Credit (the company wallet, charged at confirmation) is
-            supported by the API; the others are shown as not available yet and can't be chosen. */}
+        {/* The original method cards. Agency Credit (the company wallet, charged at confirmation) and the
+            test bank transfer work with the API; the others are shown as not available yet. */}
         <fieldset className={styles.paymentMethods}>
           <legend>{t("Available methods", "الطرق المتاحة")}</legend>
           {paymentMethods.map((method) => {
             const supported = method.id === "agency_credit";
             return (
-              <label key={method.id} className={styles.paymentMethod} data-payment-method={supported ? "wallet" : method.id} data-supported={supported || undefined} aria-disabled={!supported || undefined}>
-                <input type="radio" name={`${formId}-payment-method`} value={method.id} checked={supported} disabled={!supported} readOnly />
+              <label key={method.id} className={styles.paymentMethod} data-payment-method={supported ? "wallet" : method.id} data-supported={(supported && !bank) || undefined} aria-disabled={!supported || undefined}>
+                <input type="radio" name={`${formId}-payment-method`} value={method.id} checked={supported && !bank} disabled={!supported || busy} onChange={() => setMethod("wallet")} />
                 <Icon name={method.icon} aria-hidden="true" />
                 <span>
                   <strong>{t(method.label.en, method.label.ar)}{supported && <> · {t("Company wallet", "محفظة الشركة")}</>}</strong>
@@ -449,26 +472,58 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
                     : t(method.description.en, method.description.ar)}</small>
                   {!supported && <em className={styles.paymentSoon}>{t("Not available yet", "غير متاحة بعد")}</em>}
                 </span>
-                {supported && <Icon name="check" aria-hidden="true" className={styles.paymentCheck} />}
+                {supported && !bank && <Icon name="check" aria-hidden="true" className={styles.paymentCheck} />}
               </label>
             );
           })}
+          <label className={styles.paymentMethod} data-payment-method="bank-test" data-supported={bank || undefined} aria-disabled={bankUnavailable || prices.currency !== "USD" || undefined}>
+            <input type="radio" name={`${formId}-payment-method`} value="bank-test" checked={bank} disabled={bankUnavailable || prices.currency !== "USD" || busy} onChange={() => setMethod("bank")} />
+            <Icon name="building" aria-hidden="true" />
+            <span>
+              <strong>{t("Bank Transfer — Test", "تحويل بنكي — تجريبي")}</strong>
+              <small>{t("Test only: no real money. Royal Admin reviews the receipt.", "للتجربة فقط: بدون أموال حقيقية. تراجع إدارة رويال الإيصال.")}</small>
+            </span>
+            {bank && <Icon name="check" aria-hidden="true" className={styles.paymentCheck} />}
+          </label>
         </fieldset>
-        <p className={styles.note} data-payment-unavailable>{t("InstaPay, Fawry and card payments aren't connected for online bookings yet. Agency Credit is the only method that can be used.", "إنستا باي وفوري والدفع بالبطاقة غير مربوطة بالحجز عبر الإنترنت بعد. رصيد الوكالة هو الطريقة الوحيدة المتاحة.")}</p>
+        {bankUnavailable && <p className={styles.note} role="status" data-bank-unavailable>{t("Test bank transfer is currently unavailable", "التحويل البنكي التجريبي غير متاح حاليًا")}</p>}
+        {bank && bankAccounts.state.status === "loading" && <p className={styles.note} role="status">{t("Loading bank accounts…", "جارٍ تحميل الحسابات البنكية…")}</p>}
+        {bank && bankAccounts.state.status === "error" && (
+          <div className={styles.stepActions} role="alert">
+            <p className={styles.draftError}>{t("The bank accounts couldn't be loaded.", "تعذر تحميل الحسابات البنكية.")}</p>
+            <button type="button" className="button button--outline" onClick={bankAccounts.retry}>{t("Try again", "حاول مرة أخرى")}</button>
+          </div>
+        )}
+        {bank && accounts.length > 0 && (
+          <fieldset className={styles.paymentMethods} data-bank-accounts>
+            <legend>{t("Pay into", "التحويل إلى")}</legend>
+            {accounts.map((item) => (
+              <label key={item.id} className={styles.paymentMethod} data-supported={account?.id === item.id || undefined}>
+                <input type="radio" name={`${formId}-bank-account`} value={item.id} checked={account?.id === item.id} disabled={busy} onChange={() => setAccountId(item.id)} />
+                <Icon name="building" aria-hidden="true" />
+                <span><strong><bdi>{item.bank_name}</bdi></strong><small><bdi>{item.account_name}</bdi></small></span>
+                {account?.id === item.id && <Icon name="check" aria-hidden="true" className={styles.paymentCheck} />}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <p className={styles.note} data-payment-unavailable>{t("InstaPay, Fawry and card payments aren't connected for online bookings yet.", "إنستا باي وفوري والدفع بالبطاقة غير مربوطة بالحجز عبر الإنترنت بعد.")}</p>
         <dl className={styles.paymentPrices}>
           <div data-price="customer-preview"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd>{money(prices.customer)}</dd></div>
         </dl>
         {prices.currency !== "USD" && <p className={styles.note} data-confirm-blocked="currency">{t("Confirmation is available for USD bookings only.", "التأكيد متاح لحجوزات الدولار الأمريكي فقط.")}</p>}
         <ol className={styles.paymentSteps}>
           <li>{t("Create the booking draft: nothing is charged and nothing is reserved.", "أنشئ مسودة الحجز: لا يتم أي خصم ولا يُحجز أي شيء.")}</li>
-          <li>{t("Confirm the booking. Your wallet is charged only then.", "أكّد الحجز. لا تُخصم محفظتك إلا عندها.")}</li>
+          <li>{bank
+            ? t("Send the test transfer receipt. After Admin approval the booking continues automatically.", "أرسل إيصال التحويل التجريبي. بعد موافقة الإدارة يستمر الحجز تلقائيًا.")
+            : t("Confirm the booking. Your wallet is charged only then.", "أكّد الحجز. لا تُخصم محفظتك إلا عندها.")}</li>
         </ol>
         {failureNote}
         <div className={styles.stepActions}>
           <button type="button" className="button button--outline" disabled={busy} onClick={() => onStage(3)}>{t("Back", "رجوع")}</button>
           {refreshInstead
             ? <button type="button" className="button button--primary" onClick={onRefresh}>{t("Refresh rates", "تحديث الأسعار")}</button>
-            : <button type="button" className="button button--primary" disabled={busy || wait > 0} onClick={() => void createDraft()}>{busy ? t("Creating draft…", "جارٍ إنشاء المسودة…") : t("Create booking draft", "إنشاء مسودة حجز")}</button>}
+            : <button type="button" className="button button--primary" disabled={busy || wait > 0 || (bank && !account)} onClick={() => void createDraft()}>{busy ? t("Creating draft…", "جارٍ إنشاء المسودة…") : bank ? t("Create draft and transfer request", "إنشاء المسودة وطلب التحويل") : t("Create booking draft", "إنشاء مسودة حجز")}</button>}
         </div>
       </section>
     )}

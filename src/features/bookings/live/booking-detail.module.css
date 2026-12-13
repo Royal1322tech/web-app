@@ -24,7 +24,7 @@
 .toolbar :global(.button) { min-height: 44px; }
 
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); grid-template-areas: "confirm info" "cancel info" "guests info" "tickets info" "timeline info"; gap: var(--space-4); align-items: start; }
-.areaConfirm { grid-area: confirm; min-width: 0; }
+.areaConfirm { display: grid; grid-area: confirm; gap: var(--space-4); min-width: 0; }
 .areaCancel { grid-area: cancel; min-width: 0; }
 .areaInfo { grid-area: info; min-width: 0; }
 .areaGuests { grid-area: guests; }

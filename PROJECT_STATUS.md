@@ -1,3 +1,9 @@
+# Test bank transfer and confirmation error — 2026-12-13 (approved for staging release)
+- "Bank Transfer — Test" on the payment step: `/api/v1/b2b/wallet-topups` (bank accounts, instructions, receipt, status). The client never confirms after approval. A request started in this browser is also followed on the booking page.
+- The amount sent and shown is the draft's `agency_purchase_price` (the wallet debit). This shows the agency price, which is otherwise hidden; released as is on the owner's instruction after this was raised.
+- Confirm: 503 `BOOKING_CONTACT_CONFIGURATION_UNAVAILABLE` has its own message; no status polling or resend.
+- Blockers for live acceptance: the mock feature is disabled on staging, queue processing isn't set up, and the backend must confirm which total `amount_cents` is checked against and how a disabled reply looks (403/404 are treated as disabled).
+
 # Top star-rated hotels and Reverb notifications — 2026-12-12 (approved for staging release)
 - Home collection: "Top star-rated hotels" / "فنادق الأعلى تصنيفًا بالنجوم" from the public `GET /api/v1/topRated` (`docs/b2b-hotel-search.md`, "Home page"). No prices or rooms on the cards; "View rooms" opens the rooms page by `hid` with the default stay.
 - Reverb notification hints enabled for staging in `.env.production` (public app key; off in every test build). Polling stays as the fallback.

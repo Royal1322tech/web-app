@@ -1,0 +1,359 @@
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
+import { announceFinanceChange, confirmationView, getBookingConfirmation, type BookingConfirmation } from "@/features/bookings/live/b2b-booking-confirm";
+import confirmStyles from "@/features/bookings/live/booking-confirm.module.css";
+import { useLocale } from "@/features/localization/locale-provider";
+import { ApiError } from "@/lib/api/client";
+import { formatMoney } from "@/lib/money";
+import {
+  RECEIPT_MAX_BYTES,
+  RECEIPT_TYPES,
+  amountToCents,
+  centsToAmount,
+  classifyTransferError,
+  createTransfer,
+  getTransfer,
+  isRetryableTransferFailure,
+  newRequestKey,
+  parseBankSnapshot,
+  readTransferRecord,
+  submitReceipt,
+  writeTransferRecord,
+  type Transfer,
+  type TransferFailure,
+  type TransferRecord,
+  type TransferStatus,
+} from "./bank-transfer";
+import { isBankTransferDisabled, markBankTransferDisabled } from "./bank-transfer-availability";
+import styles from "./bank-transfer.module.css";
+
+const POLL_EVERY_MS = 15_000;
+const POLL_FOR_MS = 10 * 60_000;
+type Text = [en: string, ar: string];
+/** Always read left to right, whatever the page's direction; names and dates follow their own text. */
+const latinRows = new Set(["amount", "reference", "account-number", "iban"]);
+
+const failureText: Record<TransferFailure | "blocked", Text> = {
+  signed_out: ["Your session has ended. Sign in again.", "انتهت جلستك. سجّل الدخول مرة أخرى."],
+  disabled: ["Test bank transfer is currently unavailable", "التحويل البنكي التجريبي غير متاح حاليًا"],
+  not_found: ["This transfer request isn't available.", "طلب التحويل هذا غير متاح."],
+  conflict: ["This conflicts with an existing transfer request. Don't create another one; contact support.", "يتعارض هذا مع طلب تحويل موجود. لا تنشئ طلبًا آخر، وتواصل مع الدعم."],
+  expired: ["This transfer offer has expired. Search again for a new price.", "انتهت صلاحية عرض التحويل. ابحث مرة أخرى للحصول على سعر جديد."],
+  validation: ["The transfer request wasn't accepted.", "لم يُقبل طلب التحويل."],
+  rate_limited: ["Too many requests. Wait before trying again.", "طلبات كثيرة. انتظر قبل المحاولة مرة أخرى."],
+  network: ["We couldn't reach the server. Nothing you entered is lost; try again.", "تعذر الوصول إلى الخادم. لم تفقد ما أدخلته؛ حاول مرة أخرى."],
+  unavailable: ["The bank transfer service isn't responding right now. Try again shortly.", "خدمة التحويل البنكي لا تستجيب حاليًا. حاول مرة أخرى بعد قليل."],
+  unexpected: ["Something went wrong with the bank transfer. Try again.", "حدث خطأ في التحويل البنكي. حاول مرة أخرى."],
+  blocked: ["This booking can't take a test bank transfer from this page.", "لا يمكن استخدام التحويل البنكي التجريبي لهذا الحجز من هذه الصفحة."],
+};
+
+/** Server wording is never shown: each rejected field gets our own line. */
+const fieldText: Record<string, Text> = {
+  receipt: ["Choose a JPEG, PNG or WebP image of up to 5 MB.", "اختر صورة JPEG أو PNG أو WebP بحجم لا يتجاوز 5 ميجابايت."],
+  amount_cents: ["The amount doesn't match the booking total.", "المبلغ لا يطابق إجمالي الحجز."],
+  bank_account_id: ["This bank account can't be used.", "لا يمكن استخدام هذا الحساب البنكي."],
+  booking_id: ["This booking can't be paid by bank transfer.", "لا يمكن دفع هذا الحجز بالتحويل البنكي."],
+  accept_price: ["Accept the test explanation before sending.", "وافق على توضيح التجربة قبل الإرسال."],
+};
+
+const statusText: Record<TransferStatus, { title: Text; text: Text }> = {
+  instructions: { title: ["Transfer details", "بيانات التحويل"], text: ["Upload the receipt for this request below.", "ارفع إيصال هذا الطلب بالأسفل."] },
+  pending: { title: ["Pending Admin review", "بانتظار مراجعة الإدارة"], text: ["The receipt was received. Nothing has been added to the wallet and the booking isn't confirmed.", "تم استلام الإيصال. لم يُضف أي رصيد للمحفظة ولم يتأكد الحجز."] },
+  approved: { title: ["Transfer approved", "تمت الموافقة على التحويل"], text: ["The test wallet was credited and the booking continues automatically. Approval alone doesn't mean the booking is confirmed.", "أُضيف الرصيد لمحفظة التجربة ويستمر الحجز تلقائيًا. الموافقة وحدها لا تعني تأكيد الحجز."] },
+  rejected: { title: ["Transfer rejected", "تم رفض التحويل"], text: ["Nothing was added to the wallet.", "لم يُضف أي رصيد للمحفظة."] },
+};
+
+const stateText: Record<string, Text> = {
+  prepared: ["Wallet amount held", "تم حجز المبلغ في المحفظة"],
+  form_ready: ["Preparing confirmation", "جارٍ تجهيز التأكيد"],
+  form_unknown: ["Manual review", "مراجعة يدوية"],
+  finish_unknown: ["Outcome not confirmed yet", "لم تتأكد النتيجة بعد"],
+  processing: ["Supplier processing", "المورد يعالج الحجز"],
+  confirmed: ["Booking confirmed", "تم تأكيد الحجز"],
+  abandoned: ["Booking not confirmed", "لم يتم تأكيد الحجز"],
+};
+
+interface Failure { kind: TransferFailure | "blocked"; fields?: string[]; retryAt?: number }
+
+const failureOf = (error: unknown): Failure => ({
+  kind: classifyTransferError(error),
+  fields: error instanceof ApiError ? Object.keys(error.fieldErrors).filter((field) => fieldText[field]) : [],
+  retryAt: error instanceof ApiError && error.status === 429 ? Date.now() + (error.retryAfterSeconds ?? 60) * 1000 : undefined,
+});
+
+/**
+ * The test bank transfer for one booking draft: request, bank details, receipt, then the Admin review
+ * and the booking's own status. It never confirms a booking.
+ */
+export function BankTransferPanel({ bookingId, amount, currency, bankAccountId, onRefreshRates, onHold }: {
+  bookingId: string;
+  /** The booking total to transfer, as the draft gave it; a stored request keeps its own. */
+  amount: string | null;
+  currency: string | null;
+  /** The chosen account, for a new request. */
+  bankAccountId: number | null;
+  onRefreshRates?: () => void;
+  /** True while a request exists (or may exist) and isn't rejected: don't also offer a wallet confirmation. */
+  onHold?: (hold: boolean) => void;
+}) {
+  const { t, locale } = useLocale();
+  const lang = locale === "ar" ? "ar" : "en";
+  const id = useId();
+  const session = useB2BSession();
+  const scope = session.status === "active" ? `${session.identity.company.id}:${session.identity.user.id}` : "";
+  const record = useRef<TransferRecord | null>(scope ? readTransferRecord(scope, bookingId) : null);
+  const [transfer, setTransfer] = useState<Transfer | null>(null);
+  const [booking, setBooking] = useState<BookingConfirmation | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(() => (isBankTransferDisabled() ? { kind: "disabled" } : null));
+  const [busy, setBusy] = useState<"request" | "submit" | "status" | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  const [pollUntil, setPollUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const pending = useRef(false);
+  const signal = useRef<AbortSignal | undefined>(undefined);
+  const shownStatus = useRef<TransferStatus | null>(null);
+
+  const remember = useCallback((next: TransferRecord | null) => {
+    record.current = next;
+    writeTransferRecord(scope, bookingId, next);
+  }, [scope, bookingId]);
+
+  const show = useCallback((next: Transfer) => {
+    setTransfer(next);
+    setFailure(null);
+    // A new status opens a new polling window; an approval changes the wallet.
+    if (shownStatus.current !== next.status) {
+      shownStatus.current = next.status;
+      setPollUntil(Date.now() + POLL_FOR_MS);
+      if (next.status === "approved") announceFinanceChange();
+    }
+  }, []);
+
+  /** Reads the request and, once approved, the booking's own status. */
+  const refresh = useCallback(async () => {
+    const token = b2bSession.token();
+    const transferId = record.current?.transferId;
+    if (!token || !transferId || pending.current || isBankTransferDisabled()) return;
+    pending.current = true;
+    setBusy("status");
+    try {
+      const next = await getTransfer(transferId, { token, locale: lang, signal: signal.current });
+      if (signal.current?.aborted) return;
+      show(next);
+      if (next.status === "approved") {
+        const state = await getBookingConfirmation(bookingId, { token, locale: lang, signal: signal.current });
+        if (!signal.current?.aborted) setBooking(state);
+      }
+    } catch (error) {
+      if (signal.current?.aborted) return;
+      const next = failureOf(error);
+      if (next.kind === "disabled") markBankTransferDisabled();
+      // Not found is final: stop asking.
+      if (next.kind === "not_found" || next.kind === "disabled") setPollUntil(0);
+      setFailure(next);
+    } finally {
+      pending.current = false;
+      if (!signal.current?.aborted) setBusy(null);
+    }
+  }, [bookingId, lang, show]);
+
+  /** Creates the request, or repeats an unanswered one with the same key and payload. */
+  const request = useCallback(async () => {
+    const token = b2bSession.token();
+    if (!token || pending.current || isBankTransferDisabled()) return;
+    let current = record.current;
+    if (!current) {
+      const amountCents = amountToCents(amount);
+      if (!amountCents || !bankAccountId || currency?.toUpperCase() !== "USD") { setFailure({ kind: "blocked" }); return; }
+      current = { bankAccountId, amountCents, requestKey: newRequestKey(), transferId: null };
+      remember(current);
+    }
+    pending.current = true;
+    setBusy("request");
+    setFailure(null);
+    try {
+      const next = await createTransfer(
+        { bank_account_id: current.bankAccountId, booking_id: bookingId, amount_cents: current.amountCents, request_key: current.requestKey },
+        { token, locale: lang, signal: signal.current },
+      );
+      if (signal.current?.aborted) return;
+      // Instructions for another amount must never be shown.
+      if (next.amount_cents !== current.amountCents) throw new ApiError("invalid_response");
+      remember({ ...current, transferId: next.id });
+      show(next);
+    } catch (error) {
+      if (signal.current?.aborted) return;
+      let next = failureOf(error);
+      if (next.kind === "disabled" || next.kind === "not_found") { markBankTransferDisabled(); next = { kind: "disabled" }; }
+      // A refusal can't succeed again as sent; a conflict or an unknown outcome keeps the key.
+      if (!isRetryableTransferFailure(next.kind as TransferFailure) && next.kind !== "conflict") remember(null);
+      setFailure(next);
+    } finally {
+      pending.current = false;
+      if (!signal.current?.aborted) setBusy(null);
+    }
+  }, [amount, bankAccountId, bookingId, currency, lang, remember, show]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    signal.current = controller.signal;
+    pending.current = false;
+    // Deferred so a mount that is immediately undone (React Strict Mode in development) sends nothing.
+    const timer = setTimeout(() => { void (record.current?.transferId ? refresh() : request()); }, 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+    // Once per booking: later reads come from polling, the screen resuming, or the user.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookingId]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const status = transfer?.status ?? null;
+  useEffect(() => { onHold?.(status ? status !== "rejected" : !failure || record.current !== null); }, [status, failure, onHold]);
+
+  const view = booking ? confirmationView(booking.status, booking.confirmation_state, booking.confirmed_at) : null;
+  const waitUntil = failure?.retryAt ?? 0;
+  const watching = status === "pending" || (status === "approved" && view !== "confirmed" && view !== "failed");
+  const polling = watching && now < pollUntil;
+  useEffect(() => {
+    if (!polling) return;
+    const timer = setInterval(() => { if (!document.hidden && Date.now() >= waitUntil) void refresh(); }, POLL_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [polling, refresh, waitUntil]);
+  // Coming back to the screen reads once and opens a new polling window.
+  useEffect(() => {
+    if (!status || status === "rejected") return;
+    const resume = () => {
+      if (document.hidden || Date.now() < waitUntil) return;
+      setPollUntil(Date.now() + POLL_FOR_MS);
+      void refresh();
+    };
+    document.addEventListener("visibilitychange", resume);
+    return () => document.removeEventListener("visibilitychange", resume);
+  }, [status, refresh, waitUntil]);
+
+  const expiresAt = transfer?.expires_at ? Date.parse(transfer.expires_at) : NaN;
+  const expired = failure?.kind === "expired" || (status === "instructions" && now >= expiresAt);
+  const wait = waitUntil ? Math.max(0, Math.ceil((waitUntil - now) / 1000)) : 0;
+  const retry = () => void (record.current?.transferId ? refresh() : request());
+  const bank = parseBankSnapshot(transfer?.bank_snapshot ?? null);
+  const total = transfer ? formatMoney(centsToAmount(transfer.amount_cents), transfer.currency) : null;
+
+  function choose(next: File | undefined) {
+    const valid = !!next && RECEIPT_TYPES.includes(next.type) && next.size > 0 && next.size <= RECEIPT_MAX_BYTES;
+    setFile(valid ? next! : null);
+    setFileError(!!next && !valid);
+    setFailure(null);
+  }
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const token = b2bSession.token();
+    if (!token || pending.current || !transfer || !file || !accepted || expired) return;
+    pending.current = true;
+    setBusy("submit");
+    setFailure(null);
+    try {
+      const next = await submitReceipt(transfer.id, file, { token, locale: lang, signal: signal.current });
+      if (!signal.current?.aborted) show(next);
+    } catch (error) {
+      if (signal.current?.aborted) return;
+      const next = failureOf(error);
+      if (next.kind === "disabled") markBankTransferDisabled();
+      setFailure(next);
+      // The receipt may have arrived: read the request before offering to send it again.
+      if (next.kind === "network" || next.kind === "unavailable" || next.kind === "conflict" || next.kind === "unexpected") {
+        try {
+          const current = await getTransfer(transfer.id, { token, locale: lang, signal: signal.current });
+          if (!signal.current?.aborted && current.status !== "instructions") show(current);
+        } catch { /* keep the first failure and everything entered */ }
+      }
+    } finally {
+      pending.current = false;
+      if (!signal.current?.aborted) setBusy(null);
+    }
+  }
+
+  const rows: [string, Text, string | null][] = transfer ? [
+    ["amount", ["Amount to transfer", "المبلغ المطلوب تحويله"], total],
+    ["reference", ["Reference", "المرجع"], transfer.reference],
+    ["bank", ["Bank", "البنك"], bank?.bank_name ?? null],
+    ["account-name", ["Account name", "اسم الحساب"], bank?.account_name ?? null],
+    ["account-number", ["Account number", "رقم الحساب"], bank?.account_number ?? null],
+    ["iban", ["IBAN", "IBAN"], bank?.iban ?? null],
+    ["expires", ["Expires", "ينتهي في"], Number.isNaN(expiresAt) ? null : new Date(expiresAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })],
+  ] : [];
+
+  return (
+    <section className={confirmStyles.panel} aria-labelledby={`${id}-title`} data-bank-transfer={status ?? (failure ? "failed" : "preparing")} aria-busy={!!busy}>
+      <h3 id={`${id}-title`}>{t("Bank Transfer — Test", "تحويل بنكي — تجريبي")}</h3>
+      <p className={styles.testNotice}>{t("Test only. Don't transfer real money.", "للتجربة فقط. لا تحوّل أموالًا حقيقية.")}</p>
+
+      {!transfer && !failure && <p role="status">{t("Preparing the transfer request…", "جارٍ تجهيز طلب التحويل…")}</p>}
+
+      {transfer && (
+        <>
+          <div role="status" aria-live="polite">
+            <p><strong>{t(...statusText[transfer.status].title)}</strong></p>
+            <p className={confirmStyles.note}>{t(...statusText[transfer.status].text)}</p>
+            {transfer.status === "rejected" && transfer.rejection_reason && <p data-rejection-reason>{t("Reason", "السبب")}: <bdi>{transfer.rejection_reason}</bdi></p>}
+            {transfer.confirmation_state && stateText[transfer.confirmation_state] && <p data-continuation>{t("Booking continuation", "متابعة الحجز")}: {t(...stateText[transfer.confirmation_state])}</p>}
+            {view && <p data-booking-status={view}>{t("Booking status", "حالة الحجز")}: {view === "confirmed" ? t("Confirmed", "مؤكد") : view === "failed" ? t("Not confirmed", "غير مؤكد") : t("Not confirmed yet", "لم يتأكد بعد")}</p>}
+          </div>
+          <dl className={styles.details}>
+            {rows.map(([key, label, value]) => value && <div key={key} data-transfer-detail={key}><dt>{t(...label)}</dt><dd><bdi dir={latinRows.has(key) ? "ltr" : "auto"}>{value}</bdi></dd></div>)}
+          </dl>
+          {!bank && <p className={confirmStyles.warning} role="alert">{t("The bank details couldn't be read. Don't send a receipt; contact support.", "تعذرت قراءة بيانات البنك. لا ترسل إيصالًا، وتواصل مع الدعم.")}</p>}
+        </>
+      )}
+
+      {expired && (
+        <p className={confirmStyles.warning} role="alert" data-transfer-expired>
+          {t(...failureText.expired)}
+          {onRefreshRates
+            ? <button type="button" className="button button--outline" onClick={onRefreshRates}>{t("Refresh rates", "تحديث الأسعار")}</button>
+            : <Link to="/search">{t("Search again", "ابحث مرة أخرى")}</Link>}
+        </p>
+      )}
+
+      {status === "instructions" && !expired && bank && (
+        <form className={styles.upload} onSubmit={(event) => void send(event)} noValidate>
+          <label className={styles.file}>
+            <span>{t("Receipt image (JPEG, PNG or WebP, up to 5 MB)", "صورة الإيصال (JPEG أو PNG أو WebP، حتى 5 ميجابايت)")}</span>
+            <input type="file" accept={RECEIPT_TYPES.join(",")} disabled={busy === "submit"} aria-invalid={fileError || undefined} aria-describedby={fileError ? `${id}-file-error` : undefined} onChange={(event) => choose(event.target.files?.[0])} />
+            {fileError && <span id={`${id}-file-error`} className="field-error" role="alert">{t(...fieldText.receipt)}</span>}
+          </label>
+          <label className={styles.accept}>
+            <input type="checkbox" checked={accepted} disabled={busy === "submit"} onChange={(event) => setAccepted(event.target.checked)} />
+            <span>{t(`I accept ${total} and understand this is a test: no real money is transferred, and sending a receipt doesn't add funds or confirm the booking.`, `أوافق على ${total} وأفهم أن هذه تجربة: لا تُحوّل أموال حقيقية، وإرسال الإيصال لا يضيف رصيدًا ولا يؤكد الحجز.`)}</span>
+          </label>
+          <div className={confirmStyles.actions}>
+            <button type="submit" className="button button--primary" disabled={!file || !accepted || !!busy || wait > 0}>{busy === "submit" ? t("Sending…", "جارٍ الإرسال…") : t("Send receipt", "إرسال الإيصال")}</button>
+          </div>
+        </form>
+      )}
+
+      {failure && failure.kind !== "expired" && (
+        <p className={confirmStyles.warning} role="alert" data-transfer-failure={failure.kind}>
+          {t(...failureText[failure.kind])}
+          {failure.fields?.map((field) => <span key={field}> {t(...fieldText[field])}</span>)}
+          {wait > 0 && <> {t(`Try again in ${wait} seconds.`, `حاول مرة أخرى بعد ${wait} ثانية.`)}</>}
+        </p>
+      )}
+
+      <div className={confirmStyles.actions}>
+        {!transfer && failure && isRetryableTransferFailure(failure.kind as TransferFailure) && (
+          <button type="button" className="button button--primary" disabled={!!busy || wait > 0} onClick={retry}>{t("Try again", "حاول مرة أخرى")}</button>
+        )}
+        {transfer && status !== "instructions" && failure?.kind !== "disabled" && (
+          <button type="button" className="button button--outline" disabled={!!busy || wait > 0} onClick={() => void refresh()}>{busy === "status" ? t("Refreshing…", "جارٍ التحديث…") : t("Refresh status", "تحديث الحالة")}</button>
+        )}
+      </div>
+    </section>
+  );
+}

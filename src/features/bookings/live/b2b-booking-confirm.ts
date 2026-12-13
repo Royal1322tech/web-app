@@ -11,7 +11,8 @@ import { ApiError, apiRequest } from "@/lib/api/client";
  *   reconciles that same attempt (it doesn't start another one).
  *   422 errors.wallet: not enough wallet funds. 409: already confirming, or a legacy draft without
  *   the context to confirm. 410: the prebook expired. 403: confirmation disabled (sandbox Finish off)
- *   or no permission.
+ *   or no permission. 503 code BOOKING_CONTACT_CONFIGURATION_UNAVAILABLE: a Royal configuration problem,
+ *   not an unknown supplier outcome.
  * GET /api/v1/b2b/bookings/{booking}/status
  *   Permission bookings.view, 30 a minute. Reads the state only; it doesn't reconcile.
  * Both return { booking_id, status, confirmation_state, confirmed_at }.
@@ -71,15 +72,16 @@ export const canReconcile = (view: ConfirmationView) => view === "processing" ||
 
 export type ConfirmFailure =
   | "signed_out" | "disabled" | "insufficient_funds" | "conflict"
-  | "expired" | "not_found" | "validation" | "rate_limited" | "uncertain" | "unavailable";
+  | "expired" | "not_found" | "validation" | "rate_limited" | "contact_configuration" | "uncertain" | "unavailable";
 
 /**
- * A failed confirm request. "uncertain" (network error, timeout, 5xx) means the outcome isn't known:
+ * A failed confirm request. "uncertain" (network error, timeout, other 5xx) means the outcome isn't known:
  * the screen checks the status instead of sending the confirmation again.
  */
 export function classifyConfirmError(error: unknown): ConfirmFailure {
   if (!(error instanceof ApiError)) return "uncertain";
   if (error.kind === "network" || error.kind === "timeout" || error.kind === "invalid_response") return "uncertain";
+  if (error.status === 503 && error.code === "BOOKING_CONTACT_CONFIGURATION_UNAVAILABLE") return "contact_configuration";
   switch (error.status) {
     case 401: return "signed_out";
     case 403: return "disabled";

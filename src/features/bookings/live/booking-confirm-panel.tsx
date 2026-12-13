@@ -50,6 +50,7 @@ const failureText: Record<ConfirmFailure, Text> = {
   not_found: ["This booking wasn't found in your company.", "لم يُعثر على هذا الحجز في شركتك."],
   validation: ["The confirmation wasn't accepted. Check the booking and try again.", "لم يُقبل التأكيد. تحقق من الحجز وحاول مرة أخرى."],
   rate_limited: ["Too many requests. Wait a minute before trying again.", "طلبات كثيرة. انتظر دقيقة قبل المحاولة مرة أخرى."],
+  contact_configuration: ["Booking confirmation is unavailable due to a Royal configuration issue. Please contact support and try again later.", "تعذّر تأكيد الحجز بسبب إعداد لدى Royal. يرجى التواصل مع الدعم والمحاولة لاحقًا."],
   uncertain: ["We couldn't get the supplier's answer. Checking the booking status instead of confirming again…", "تعذر الحصول على رد المورد. نتحقق من حالة الحجز بدلًا من التأكيد مرة أخرى…"],
   unavailable: ["Confirmation isn't available right now. Please try again later.", "التأكيد غير متاح حاليًا. يرجى المحاولة لاحقًا."],
 };
@@ -141,6 +142,8 @@ export function BookingConfirmPanel({ bookingId, agencyPurchasePrice, customerTo
       const wait = kind === "rate_limited" ? (error instanceof ApiError && error.retryAfterSeconds ? error.retryAfterSeconds : 60) : 0;
       setFailure({ kind, retryAt: wait ? Date.now() + wait * 1000 : undefined });
       pending.current = false;
+      // A known configuration problem: nothing to follow up with the supplier.
+      if (kind === "contact_configuration") setPollUntil(null);
       // Outcome unknown, or already confirming: read the status (never resend the confirmation).
       if (kind === "uncertain" || kind === "conflict") { await readStatus(); setPollUntil(Date.now() + POLL_FOR_MS); }
       if (kind === "insufficient_funds") announceFinanceChange();

@@ -355,6 +355,20 @@ test.describe("booking confirmation (mocked API)", () => {
     await expect(page.locator("[data-confirm-view=draft]")).toBeVisible();
   }
 
+  async function toArabicDraft(page: Page) {
+    await page.goto(roomsUrl([{ adults: 1, childAges: [] }]));
+    await page.getByRole("button", { name: "اختيار الغرفة" }).click();
+    await page.getByRole("button", { name: "المتابعة إلى بيانات الضيوف" }).click();
+    await page.locator("[data-customer-picker]").getByRole("radio", { name: "Nour Adel" }).check();
+    await page.getByLabel("هاتف التواصل").fill("+201000000001");
+    const row = page.locator("[data-guest]").first();
+    await row.getByLabel("الاسم الأول").fill("Laila");
+    await row.getByLabel("اسم العائلة").fill("Hassan");
+    await toPayment(page);
+    await page.getByRole("button", { name: "إنشاء مسودة حجز" }).click();
+    await expect(page.locator("[data-confirm-view=draft]")).toBeVisible();
+  }
+
   test("only the Confirm click accepts the price; a double click sends one confirm, and only a confirmed reply says confirmed", async ({ page }) => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
@@ -425,6 +439,38 @@ test.describe("booking confirmation (mocked API)", () => {
     expect(calls.status).toHaveLength(1);
   });
 
+  for (const [locale, message] of [
+    ["en", "Booking confirmation is unavailable due to a Royal configuration issue. Please contact support and try again later."],
+    ["ar", "تعذّر تأكيد الحجز بسبب إعداد لدى Royal. يرجى التواصل مع الدعم والمحاولة لاحقًا."],
+  ] as const) {
+    test(`${locale}: 503 BOOKING_CONTACT_CONFIGURATION_UNAVAILABLE explains Royal's configuration, keeps the draft and follows nothing up`, async ({ page }) => {
+      await page.clock.install();
+      const calls = await mockFlow(page, () => created, { confirm: () => ({ status: 503, json: { code: "BOOKING_CONTACT_CONFIGURATION_UNAVAILABLE", message: "SERVER WORDING" } }), status: () => state("draft", "processing"), locale });
+      if (locale === "ar") await toArabicDraft(page);
+      else await toDraft(page);
+      await page.locator("[data-confirm-view=draft] .button--primary").click();
+      const alert = page.locator("[data-confirm-failure=contact_configuration]");
+      await expect(alert).toHaveText(message);
+      await page.clock.runFor(30_000);
+      expect(calls.confirm).toHaveLength(1);
+      expect(calls.status).toHaveLength(0);
+      // The draft stays as it was; only the user's own click would confirm again.
+      await expect(page.locator("[data-confirm-view=draft] .button--primary")).toBeEnabled();
+      await expect(page.locator("[data-confirm-failure=uncertain]")).toHaveCount(0);
+      await expect(page.getByText("SERVER WORDING")).toHaveCount(0);
+      await expect(page.locator("body")).not.toContainText(confirmedWords);
+    });
+  }
+
+  test("any other 503 on confirm is still an unknown outcome: the status is read", async ({ page }) => {
+    const calls = await mockFlow(page, () => created, { confirm: () => ({ status: 503, json: { code: "SOMETHING_ELSE" } }), status: () => state("draft", "finish_unknown") });
+    await toDraft(page);
+    await page.getByRole("button", { name: "Confirm booking" }).click();
+    await expect(page.locator("[data-confirm-failure=uncertain]")).toBeVisible();
+    expect(calls.status).toHaveLength(1);
+    expect(calls.confirm).toHaveLength(1);
+  });
+
   test("non-USD drafts can't be confirmed here", async ({ page }) => {
     await mockFlow(page, () => ({ status: 201, json: { ...(created.json as object), currency: "EGP" } }));
     await toReview(page);
@@ -438,16 +484,7 @@ test.describe("booking confirmation (mocked API)", () => {
   test("Arabic at 375px: the confirmation step is right to left and fits", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 900 });
     await mockFlow(page, () => created, { locale: "ar", confirm: () => state("draft", "finish_unknown") });
-    await page.goto(roomsUrl([{ adults: 1, childAges: [] }]));
-    await page.getByRole("button", { name: "اختيار الغرفة" }).click();
-    await page.getByRole("button", { name: "المتابعة إلى بيانات الضيوف" }).click();
-    await page.locator("[data-customer-picker]").getByRole("radio", { name: "Nour Adel" }).check();
-    await page.getByLabel("هاتف التواصل").fill("+201000000001");
-    const row = page.locator("[data-guest]").first();
-    await row.getByLabel("الاسم الأول").fill("Laila");
-    await row.getByLabel("اسم العائلة").fill("Hassan");
-    await toPayment(page);
-    await page.getByRole("button", { name: "إنشاء مسودة حجز" }).click();
+    await toArabicDraft(page);
     await expect(page.locator("[data-confirm-view=draft] [data-price=customer]")).toContainText("سعر البيع للعميل");
     await expect(page.locator("[data-price=wallet-debit]")).toHaveCount(0);
     await expect(page.locator("[data-debit-note]")).toHaveText("تأكيد هذا الحجز يخصم المبلغ من محفظة شركتك.");

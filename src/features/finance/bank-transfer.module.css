@@ -1,0 +1,11 @@
+.testNotice { justify-self: start; padding: 4px 10px; border: 1px solid #e3d4bf; border-radius: var(--rounded-pill); background: #fdf8f1; color: #7a4c12; font-size: var(--font-size-xs); font-weight: var(--weight-bold); }
+.details { display: grid; gap: 1px; margin: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--border); }
+.details > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; min-width: 0; padding: 10px 14px; background: var(--surface, #fff); }
+.details dt { color: var(--muted); font-size: 13px; font-weight: 700; }
+.details dd { margin: 0; color: var(--navy); font-weight: 700; overflow-wrap: anywhere; user-select: all; }
+.upload { display: grid; gap: var(--space-3, 12px); min-width: 0; }
+.file { display: grid; gap: 6px; min-width: 0; font-weight: 600; }
+.file input { width: 100%; min-height: 44px; font-size: 16px; }
+/* The extra selectors outrank the booking step's own label layout. */
+.upload > label.accept { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; min-height: 44px; line-height: 1.5; }
+.upload > label.accept > input { flex: none; width: 20px; height: 20px; margin-block-start: 2px; }
