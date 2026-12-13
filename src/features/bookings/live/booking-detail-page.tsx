@@ -115,7 +115,7 @@ function BookingDetail({ booking, refetch }: { booking: BookingDetail; refetch: 
       <div className={styles.grid}>
         {isDraft && (transferRecord || booking.confirmation_state || booking.can_resume_draft !== false) && (
           <div className={styles.areaConfirm}>
-            {transferRecord && <BankTransferPanel bookingId={booking.booking_id} amount={booking.agency_purchase_price} currency={booking.currency} bankAccountId={transferRecord.bankAccountId} onHold={setTransferHold} />}
+            {transferRecord && <BankTransferPanel bookingId={booking.booking_id} amount={booking.agency_purchase_price} customerTotal={booking.customer_total} currency={booking.currency} bankAccountId={transferRecord.bankAccountId} onHold={setTransferHold} />}
             {/* While a transfer is under way the wallet isn't offered; a confirmation already started is still followed. */}
             {(booking.confirmation_state || (booking.can_resume_draft !== false && !transferHold)) && (
               <BookingConfirmPanel

@@ -10,7 +10,6 @@ import {
   RECEIPT_MAX_BYTES,
   RECEIPT_TYPES,
   amountToCents,
-  centsToAmount,
   classifyTransferError,
   createTransfer,
   getTransfer,
@@ -32,7 +31,7 @@ const POLL_EVERY_MS = 15_000;
 const POLL_FOR_MS = 10 * 60_000;
 type Text = [en: string, ar: string];
 /** Always read left to right, whatever the page's direction; names and dates follow their own text. */
-const latinRows = new Set(["amount", "reference", "account-number", "iban"]);
+const latinRows = new Set(["customer-price", "reference", "account-number", "iban"]);
 
 const failureText: Record<TransferFailure | "blocked", Text> = {
   signed_out: ["Your session has ended. Sign in again.", "انتهت جلستك. سجّل الدخول مرة أخرى."],
@@ -86,10 +85,12 @@ const failureOf = (error: unknown): Failure => ({
  * The test bank transfer for one booking draft: request, bank details, receipt, then the Admin review
  * and the booking's own status. It never confirms a booking.
  */
-export function BankTransferPanel({ bookingId, amount, currency, bankAccountId, onRefreshRates, onHold }: {
+export function BankTransferPanel({ bookingId, amount, customerTotal, currency, bankAccountId, onRefreshRates, onHold }: {
   bookingId: string;
-  /** The booking total to transfer, as the draft gave it; a stored request keeps its own. */
+  /** The amount the request is created for, as the draft gave it. It's the agency price: never render it. */
   amount: string | null;
+  /** The only price shown. */
+  customerTotal: string | null;
   currency: string | null;
   /** The chosen account, for a new request. */
   bankAccountId: number | null;
@@ -242,7 +243,7 @@ export function BankTransferPanel({ bookingId, amount, currency, bankAccountId, 
   const wait = waitUntil ? Math.max(0, Math.ceil((waitUntil - now) / 1000)) : 0;
   const retry = () => void (record.current?.transferId ? refresh() : request());
   const bank = parseBankSnapshot(transfer?.bank_snapshot ?? null);
-  const total = transfer ? formatMoney(centsToAmount(transfer.amount_cents), transfer.currency) : null;
+  const customerPrice = customerTotal ? formatMoney(customerTotal, currency) : null;
 
   function choose(next: File | undefined) {
     const valid = !!next && RECEIPT_TYPES.includes(next.type) && next.size > 0 && next.size <= RECEIPT_MAX_BYTES;
@@ -280,7 +281,7 @@ export function BankTransferPanel({ bookingId, amount, currency, bankAccountId, 
   }
 
   const rows: [string, Text, string | null][] = transfer ? [
-    ["amount", ["Amount to transfer", "المبلغ المطلوب تحويله"], total],
+    ["customer-price", ["Customer selling price", "سعر البيع للعميل"], customerPrice],
     ["reference", ["Reference", "المرجع"], transfer.reference],
     ["bank", ["Bank", "البنك"], bank?.bank_name ?? null],
     ["account-name", ["Account name", "اسم الحساب"], bank?.account_name ?? null],
@@ -330,7 +331,7 @@ export function BankTransferPanel({ bookingId, amount, currency, bankAccountId, 
           </label>
           <label className={styles.accept}>
             <input type="checkbox" checked={accepted} disabled={busy === "submit"} onChange={(event) => setAccepted(event.target.checked)} />
-            <span>{t(`I accept ${total} and understand this is a test: no real money is transferred, and sending a receipt doesn't add funds or confirm the booking.`, `أوافق على ${total} وأفهم أن هذه تجربة: لا تُحوّل أموال حقيقية، وإرسال الإيصال لا يضيف رصيدًا ولا يؤكد الحجز.`)}</span>
+            <span>{t("I understand this is a test: no real money is transferred, and sending a receipt doesn't add funds or confirm the booking.", "أفهم أن هذه تجربة: لا تُحوّل أموال حقيقية، وإرسال الإيصال لا يضيف رصيدًا ولا يؤكد الحجز.")}</span>
           </label>
           <div className={confirmStyles.actions}>
             <button type="submit" className="button button--primary" disabled={!file || !accepted || !!busy || wait > 0}>{busy === "submit" ? t("Sending…", "جارٍ الإرسال…") : t("Send receipt", "إرسال الإيصال")}</button>

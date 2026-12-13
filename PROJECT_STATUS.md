@@ -1,6 +1,6 @@
 # Test bank transfer and confirmation error — 2026-12-13 (approved for staging release)
 - "Bank Transfer — Test" on the payment step: `/api/v1/b2b/wallet-topups` (bank accounts, instructions, receipt, status). The client never confirms after approval. A request started in this browser is also followed on the booking page.
-- The amount sent and shown is the draft's `agency_purchase_price` (the wallet debit). This shows the agency price, which is otherwise hidden; released as is on the owner's instruction after this was raised.
+- The amount sent is the draft's `agency_purchase_price` (the wallet debit); only the Customer Price is shown (owner, 2026-12-13; `6b73076` showed the amount). So the screen doesn't say how much to transfer: settle this before any real money.
 - Confirm: 503 `BOOKING_CONTACT_CONFIGURATION_UNAVAILABLE` has its own message; no status polling or resend.
 - Blockers for live acceptance: the mock feature is disabled on staging, queue processing isn't set up, and the backend must confirm which total `amount_cents` is checked against and how a disabled reply looks (403/404 are treated as disabled).
 

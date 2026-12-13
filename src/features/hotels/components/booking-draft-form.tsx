@@ -172,6 +172,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expiresA
           <BankTransferPanel
             bookingId={created.booking_id}
             amount={created.agency_purchase_price}
+            customerTotal={created.customer_total}
             currency={created.currency}
             bankAccountId={transferAccount}
             onRefreshRates={onRefresh}

@@ -129,10 +129,11 @@ test("request → bank details → receipt → Admin review → approval is foll
   const body = calls.instructions[0].postDataJSON();
   expect(body).toEqual({ bank_account_id: 1, booking_id: BOOKING, amount_cents: 41418, request_key: expect.stringMatching(/^bt_[0-9a-f]{32}$/) });
   expect(calls.instructions[0].headers().authorization).toBe(`Bearer ${TOKEN}`);
-  for (const [key, value] of [["amount", "414.18"], ["reference", "BT-TEST-0041"], ["bank", "Test Bank"], ["account-name", "Royal Test Account"], ["account-number", account.account_number], ["iban", account.iban]]) {
+  for (const [key, value] of [["customer-price", "450.00"], ["reference", "BT-TEST-0041"], ["bank", "Test Bank"], ["account-name", "Royal Test Account"], ["account-number", account.account_number], ["iban", account.iban]]) {
     await expect(panel(page).locator(`[data-transfer-detail=${key}]`)).toContainText(value);
   }
   await expect(panel(page).locator("[data-transfer-detail=expires]")).toBeVisible();
+  await expect(panel(page)).not.toContainText("414.18"); // the agency price is sent, never shown
   // No wallet confirmation while a transfer is under way.
   await expect(page.locator("[data-confirm-view]")).toHaveCount(0);
 
