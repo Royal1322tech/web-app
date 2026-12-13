@@ -1,3 +1,4 @@
+import { carRentalDemoEnabled } from "@/features/car-rental/with-driver/config";
 import type { ComponentType } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { favouritesVisible } from "@/app/hidden-features";
@@ -48,7 +49,7 @@ function MobileProfileHub() {
     [t("Bookings & Requests", "الحجوزات والطلبات"), [
       { to: "/bookings", label: t("My Bookings", "حجوزاتي"), icon: "calendar" },
       ...(apiAuthEnabled ? [{ to: "/bookings?view=incomplete", label: t("Incomplete Bookings", "الحجوزات غير المكتملة"), icon: "hourglass" as IconName }] : []),
-      { to: "/car-rental/bookings", label: t("My Rentals", "تأجيراتي"), icon: "car" },
+      ...(carRentalDemoEnabled ? [{ to: "/transportation/with-driver/bookings", label: t("Transportation Requests", "طلبات النقل"), icon: "car" as IconName }] : []),
       { to: "/tickets", label: t("My Tickets", "تذاكري"), icon: "document" },
       { to: "/group-quotation", label: t("Group Quotations", "عروض أسعار المجموعات"), icon: "users" },
       { to: "/group-requests", label: t("My Group Requests", "طلبات مجموعاتي"), icon: "people" },

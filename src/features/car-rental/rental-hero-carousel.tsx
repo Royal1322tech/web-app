@@ -12,7 +12,7 @@ const slides = [
 ] as const;
 
 /**
- * Car Rental hero with a decorative background that crossfades every few seconds and holds still on
+ * Transportation hero with a decorative background that crossfades every few seconds and holds still on
  * hover or focus. Timing and image loading live in useHeroRotation.
  */
 export function RentalHeroCarousel({ title }: { title: string }) {

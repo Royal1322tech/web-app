@@ -264,7 +264,7 @@ export function GroupQuotationWizard({ form, preview, onPreviewChange, onSave, a
           <Link to="/group-requests">{t("My Group Requests", "طلبات مجموعاتي")}</Link>
           <Link to="/contact">{t("General agency enquiry", "استفسار عام للوكالة")}</Link>
           <Link to="/search">{t("Explore hotels", "استكشف الفنادق")}</Link>
-          <Link to="/car-rental">{t("Explore car rentals", "استكشف تأجير السيارات")}</Link>
+          <Link to="/transportation">{t("Explore transportation", "استكشف خدمات النقل")}</Link>
         </nav>
       </aside>
     </div>

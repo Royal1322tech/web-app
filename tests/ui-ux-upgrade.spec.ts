@@ -45,8 +45,8 @@ test.describe("hero carousels", () => {
     }).toBe(true);
   });
 
-  test("Car Rental rotates about every 4000ms without shifting and has no controls", async ({ page }) => {
-    await visit(page, "/car-rental");
+  test("Transportation rotates about every 4000ms without shifting and has no controls", async ({ page }) => {
+    await visit(page, "/transportation");
     const hero = page.locator(".rental-hero--carousel");
     // Measure the resting layout: the route entrance can still be on its last sub-pixel frame here.
     // Only animations on the hero or its ancestors can move it; the carousel's own slide fades are ignored.
@@ -65,7 +65,7 @@ test.describe("hero carousels", () => {
     await expect(hero.getByRole("button")).toHaveCount(0);
   });
 
-  for (const path of ["/", "/car-rental"]) {
+  for (const path of ["/", "/transportation"]) {
     test(`reduced motion on ${path} shows one still image and no control`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await visit(page, path);
@@ -289,8 +289,8 @@ test.describe("states and bugs from the audit", () => {
     await expect(region).toHaveAttribute("tabindex", "0");
   });
 
-  test("Car Rental service cards use responsive images", async ({ page }) => {
-    await visit(page, "/car-rental");
+  test("Transportation service cards use responsive images", async ({ page }) => {
+    await visit(page, "/transportation");
     for (const image of await page.locator(".rental-service-card img").all()) await expect(image).toHaveAttribute("srcset", /\d+w/);
   });
 });

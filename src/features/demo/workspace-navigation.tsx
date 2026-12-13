@@ -1,3 +1,4 @@
+import { carRentalDemoEnabled } from "@/features/car-rental/with-driver/config";
 import { apiAuthEnabled } from "@/features/auth/auth-config";
 import { agencyProfileVisible, favouritesVisible } from "@/app/hidden-features";
 import { useEffect, useId, useRef, useState } from "react";
@@ -61,7 +62,7 @@ export function WorkspaceNavigation() {
           <p className="workspace-nav__label" id={`${id}-bookings`}>{t("Bookings", "الحجوزات")}</p>
           {/* An invoice page belongs to Invoices, so My Bookings isn't marked current there. */}
           {invoicePage ? <Link to="/bookings">{t("My Bookings", "حجوزاتي")}</Link> : <NavLink to="/bookings">{t("My Bookings", "حجوزاتي")}</NavLink>}
-          <NavLink to="/car-rental/bookings">{t("My Rentals", "تأجيراتي")}</NavLink>
+          {carRentalDemoEnabled && <NavLink to="/transportation/with-driver/bookings">{t("Transportation Requests", "طلبات النقل")}</NavLink>}
           <NavLink to="/tickets">{t("My Tickets", "تذاكري")}</NavLink>
           {/* Real sign-in: the company's customers and the price requests already on the API. */}
           {apiAuthEnabled && <NavLink to="/customers">{t("Customers", "العملاء")}</NavLink>}

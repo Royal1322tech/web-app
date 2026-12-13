@@ -8,7 +8,7 @@ import { carDemo, useCarDemo } from "./store";
 import { BackToSearch, categoryName, Dl, Facts, FeatureIcon, featureMeta, PolicyBox, Shell, serviceMeta, styles, tripRows, useText, VehicleMedia } from "./ui";
 import { type Quote, type Vehicle, type VehicleCategory, type VehicleFeature, type VehicleResult } from "./types";
 
-/* ---------- 1 is the Car Rental page (landing.tsx). 2. Results ---------- */
+/* ---------- 1 is the Transportation page (landing.tsx). 2. Results ---------- */
 type Sort = "price_asc" | "price_desc" | "seats_desc";
 interface Filters { categories: VehicleCategory[]; seats: number; bags: number; maxPrice: number | null; features: VehicleFeature[] }
 const noFilters: Filters = { categories: [], seats: 0, bags: 0, maxPrice: null, features: [] };
@@ -48,7 +48,7 @@ export function CarWithDriverResults() {
     !result || result.key !== requestKey ? { status: "loading" } : result.results ? { status: "done", results: result.results } : { status: "error" };
   const all = useMemo(() => (result && result.key === requestKey && result.results ? result.results : []), [result, requestKey]);
   const shown = useMemo(() => applyFilters(all, filters, sort), [all, filters, sort]);
-  if (!criteria) return <Navigate to="/car-rental?type=with-driver" replace />;
+  if (!criteria) return <Navigate to="/transportation" replace />;
   const prices = all.map((item) => item.quote.totalCents);
   const maxAll = prices.length ? Math.max(...prices) : 0;
   const minAll = prices.length ? Math.min(...prices) : 0;
@@ -57,14 +57,14 @@ export function CarWithDriverResults() {
   const summary = tripRows(criteria, t, locale);
   const pickSummary = [summary[0][1], summary.find(([label]) => label === t("Date & time", "التاريخ والوقت"))?.[1], (criteria.passengers === 1 ? t("1 passenger", "راكب واحد") : t(`${criteria.passengers} passengers`, `${criteria.passengers} ركاب`)), t(`${criteria.luggage} bags`, `${criteria.luggage} حقائب`)];
   return (
-    <Shell title={t("Available vehicles", "السيارات المتاحة")} trail={[{ to: "/car-rental?type=with-driver", label: t("Car with driver", "سيارة مع سائق") }]}>
+    <Shell title={t("Available vehicles", "السيارات المتاحة")} trail={[{ to: "/transportation", label: t("Car with driver", "سيارة مع سائق") }]}>
       <div className={styles.head}><h1>{t("Available vehicles", "السيارات المتاحة")}</h1></div>
       <div className={styles.summaryBar} data-search-summary>
         <span><Icon name={serviceMeta[criteria.service].icon} aria-hidden="true" />{pickSummary[0]}</span>
         <span><Icon name="pin" aria-hidden="true" /><bdi>{criteria.pickup.label}</bdi>{criteria.dropoff?.label && <> → <bdi>{criteria.dropoff.label}</bdi></>}</span>
         <span><Icon name="calendar" aria-hidden="true" />{pickSummary[1]}</span>
         <span><Icon name="users" aria-hidden="true" />{pickSummary[2]} · {pickSummary[3]}</span>
-        <Link to="/car-rental?type=with-driver" className="button button--outline"><Icon name="pencil" aria-hidden="true" />{t("Edit search", "تعديل البحث")}</Link>
+        <Link to="/transportation" className="button button--outline"><Icon name="pencil" aria-hidden="true" />{t("Edit search", "تعديل البحث")}</Link>
       </div>
       <div className={styles.resultsLayout}>
         <div className={styles.filters} data-open={open} id={`${ids}-filters`} role="group" aria-label={t("Filters", "التصفية")}>
@@ -116,7 +116,7 @@ export function CarWithDriverResults() {
                   </div>
                   <div className={styles.priceBlock}>
                     <div className={styles.price}><small>{t("Customer price", "سعر العميل")}</small><strong>{money(quote.totalCents)}</strong></div>
-                    <button type="button" className="button button--primary" onClick={() => { carDemo.selectVehicle(vehicle.id); navigate(`/car-rental/with-driver/vehicles/${vehicle.id}`); }}>{t("Select vehicle", "اختيار السيارة")}</button>
+                    <button type="button" className="button button--primary" onClick={() => { carDemo.selectVehicle(vehicle.id); navigate(`/transportation/with-driver/vehicles/${vehicle.id}`); }}>{t("Select vehicle", "اختيار السيارة")}</button>
                   </div>
                 </li>
               ))}
@@ -148,13 +148,13 @@ export function CarWithDriverDetails() {
     void service.similarVehicles(vehicle.id, criteria).then((value) => { if (live) setSimilar(value); });
     return () => { live = false; };
   }, [criteria, vehicle]);
-  if (!criteria) return <Navigate to="/car-rental?type=with-driver" replace />;
+  if (!criteria) return <Navigate to="/transportation" replace />;
   if (!vehicle) return <Shell title={t("Vehicle not found", "السيارة غير موجودة")}><div className={styles.state} role="alert"><strong>{t("This vehicle isn't available", "هذه السيارة غير متاحة")}</strong><BackToSearch /></div></Shell>;
   const count = Math.max(vehicle.images.length, 1);
   const tabs: [Tab, string][] = [["overview", t("Overview", "نظرة عامة")], ["specs", t("Specifications", "المواصفات")], ["policy", t("Trip policy", "سياسة الرحلة")], ...(vehicle.reviews?.length ? [["reviews", t("Reviews", "التقييمات")] as [Tab, string]] : [])];
   const tabKeys = tabs.map(([key]) => key);
   return (
-    <Shell title={bi(vehicle.name)} trail={[{ to: "/car-rental?type=with-driver", label: t("Car with driver", "سيارة مع سائق") }, { to: "/car-rental/with-driver/search", label: t("Available vehicles", "السيارات المتاحة") }]}>
+    <Shell title={bi(vehicle.name)} trail={[{ to: "/transportation", label: t("Car with driver", "سيارة مع سائق") }, { to: "/transportation/with-driver/search", label: t("Available vehicles", "السيارات المتاحة") }]}>
       <div className={styles.detailGrid}>
         <div className={styles.gallery} data-gallery>
           <div className={styles.galleryMain}>
@@ -182,7 +182,7 @@ export function CarWithDriverDetails() {
             <Dl rows={tripRows(criteria, t, locale)} />
             {quote && <dl><div className={styles.total}><dt>{t("Customer price", "سعر العميل")}</dt><dd data-total-price>{money(quote.totalCents)}</dd></div></dl>}
             <div className={styles.actions}>
-              <button type="button" className="button button--primary" disabled={!quote} onClick={() => { carDemo.selectVehicle(vehicle.id); navigate("/car-rental/with-driver/booking"); }}>{t("Book now", "احجز الآن")}</button>
+              <button type="button" className="button button--primary" disabled={!quote} onClick={() => { carDemo.selectVehicle(vehicle.id); navigate("/transportation/with-driver/booking"); }}>{t("Book now", "احجز الآن")}</button>
               <BackToSearch />
             </div>
           </section>
@@ -210,7 +210,7 @@ export function CarWithDriverDetails() {
         <section className={styles.stack} aria-labelledby="similar-title">
           <div className={styles.sectionHead}><h2 id="similar-title">{t("Similar vehicles", "سيارات مشابهة")}</h2></div>
           <ul className={styles.similar}>
-            {similar.map(({ vehicle: other, quote: q }) => <li key={other.id}><Link className={styles.similarCard} to={`/car-rental/with-driver/vehicles/${other.id}`} onClick={() => carDemo.selectVehicle(other.id)}><VehicleMedia vehicle={other} sizes="(max-width: 599px) 92vw, 260px" /><h3>{bi(other.name)}</h3><Facts vehicle={other} /><span className={styles.money}>{money(q.totalCents)}</span></Link></li>)}
+            {similar.map(({ vehicle: other, quote: q }) => <li key={other.id}><Link className={styles.similarCard} to={`/transportation/with-driver/vehicles/${other.id}`} onClick={() => carDemo.selectVehicle(other.id)}><VehicleMedia vehicle={other} sizes="(max-width: 599px) 92vw, 260px" /><h3>{bi(other.name)}</h3><Facts vehicle={other} /><span className={styles.money}>{money(q.totalCents)}</span></Link></li>)}
           </ul>
         </section>
       )}

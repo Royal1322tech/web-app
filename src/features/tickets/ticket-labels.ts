@@ -8,7 +8,6 @@ export function useTicketLabels() {
     booking_status: t("Booking status or confirmation", "حالة الحجز أو تأكيده"),
     booking_change: t("Change to booking details", "تعديل بيانات الحجز"),
     stay_issue: t("Stay or room issue", "مشكلة في الإقامة أو الغرفة"),
-    vehicle_issue: t("Vehicle or pickup issue", "مشكلة في السيارة أو الاستلام"),
     payment: t("Payment", "الدفع"),
     invoice: t("Invoice or billing", "الفاتورة أو الفوترة"),
     cancellation_refund: t("Cancellation or refund", "الإلغاء أو الاسترداد"),
@@ -23,7 +22,6 @@ export function useTicketLabels() {
   };
   const bookingType: Record<TicketBookingType, string> = {
     hotel: t("Hotel booking", "حجز فندقي"),
-    rental: t("Car rental", "تأجير سيارة"),
   };
   const stage: Record<BookingStage, string> = {
     pending: t("Pending", "معلق"),

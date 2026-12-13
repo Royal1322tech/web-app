@@ -32,12 +32,10 @@ Browser tests use the production preview on port 4173. Set `PLAYWRIGHT_BASE_URL`
 | URL                          | Screen                                                                       |
 | ---------------------------- | ---------------------------------------------------------------------------- |
 | `/`                          | Welcome when signed out; homepage, hotel search, deals, partner benefits, collections, footer after demo sign-in         |
-| `/car-rental`                | Branded B2B service overview and explicit rental demonstration |
-| `/car-rental/search` | Fictional vehicle search, criteria, filters and sorting |
-| `/car-rental/vehicles/:id` | Vehicle specifications, sample conditions and selection |
-| `/car-rental/summary`, `/car-rental/driver`, `/car-rental/payment` | Rental summary, validated fictional driver information and payment outcome previews |
-| `/car-rental/review` | Vehicle, trip, contact/request review and required acknowledgment of cancellation information |
-| `/car-rental/bookings`, `/car-rental/bookings/:id` | In-memory rentals, confirmation/pending/failure details, modification/cancellation |
+| `/transportation`            | Car with driver search and requests (temporary data, behind a build flag), airport transfer enquiry, vehicle categories and "List your car" |
+| `/transportation/with-driver/*` | Vehicles, booking details, review, request summary and saved requests |
+| `/transportation/list-your-car` | Partner application (nothing is sent yet) |
+| `/car-rental/*`              | Old addresses; they redirect to Transportation (self-drive rental was discontinued) |
 | `/search`                    | Sample results, filters, sorting, comparison, rooms and rate details         |
 | `/hotels/:hotelId`           | Gallery, facts, stay form, date prices and interactive map                   |
 | `/bookings`                  | Demo bookings, filters, sorting and management links                         |
@@ -106,10 +104,10 @@ Public/catalog and recovery screens preserve English/Arabic and RTL/LTR support.
 
 ## Booking support tickets (frontend demo)
 
-Tickets always belong to a recorded booking. The owner opens a hotel booking (`/bookings/:id`) or rental record (`/car-rental/bookings/:id`), chooses **Report an issue** (`…/tickets/new`), and tracks tickets in **My Tickets** (`/tickets`, `/tickets/:reference`). My Tickets has no standalone creation, and Contact Us stays a general enquiry page.
+Tickets always belong to a recorded booking. The owner opens a hotel booking (`/bookings/:id`), chooses **Report an issue** (`…/tickets/new`), and tracks tickets in **My Tickets** (`/tickets`, `/tickets/:reference`). My Tickets has no standalone creation, and Contact Us stays a general enquiry page.
 
-- Every recorded status (pending, confirmed, completed, cancelled, failed) is eligible immediately and without a time limit. Categories adapt to booking type and stage; "Other" is always available. "Completed" is derived from a confirmed booking whose end date has passed.
-- Ownership uses demo identities from `src/features/auth/demo-auth.ts`: fixture bookings map `owner: "mine"` to the signed-in demo user and `"other"` to a colleague; rentals record their creator. Only the owner can create, list, open or reply to a booking's tickets; other users see a generic not-found state.
+- Every recorded status (pending, confirmed, completed, cancelled, failed) is eligible immediately and without a time limit. Categories adapt to the booking stage; "Other" is always available. "Completed" is derived from a confirmed booking whose end date has passed.
+- Ownership uses demo identities from `src/features/auth/demo-auth.ts`: fixture bookings map `owner: "mine"` to the signed-in demo user and `"other"` to a colleague. Only the owner can create, list, open or reply to a booking's tickets; other users see a generic not-found state.
 - New tickets are labelled "Local preview — not sent to Royal Vacation support". Nothing is submitted, no support replies are simulated, and only attachment metadata is kept. Sample tickets are marked as sample data.
 - Ticket state lives in `DemoProvider` and resets on refresh or Sign Out.
 
@@ -169,6 +167,4 @@ Welcome now loops the existing emblem airplane on a seven-second orbit, with a s
 
 The existing hotel/booking filters share compact styling. The footer uses navy/teal waves, official contacts and inactive Coming Soon badges. The hotel collection has a small SVG illustration and a neutral points-information indicator (no reward formula or accrual). Hotel checkout now follows Summary → Guest Details → Cancellation Policy → Payment Preview → Result. Acknowledgment uses the existing selection state and resets on offer/stay changes.
 
-Car Rental keeps the global header, original sample vehicle records and daily prices, with locally generated illustrative WebP images, a vehicle gallery, and a review stage before payment preview. No chauffeur guarantee, airport pickup service, supplier terms or new pricing calculation is introduced. See [local implementation handoff](docs/premium-redesign-local.md) and [image prompts and sources](public/images/rental/README.md). All changes in this batch remain local pending owner review.
-
-The reference-driven vehicle refinement adds horizontal self-drive results with a three-column desktop composition and numbered passenger/review panels. The original Chauffeur/Transfers enquiry URLs remain `/contact?subject=airport-transfers`, `car-with-driver`, `private-chauffeur` and `vip-transport`; service-specific local enquiry/review previews use no trip prices, vehicle allocation, payment or booking confirmation. General `/contact` retains its original composition. Use `/car-rental?service=chauffeur` to choose an enquiry service.
+The original Chauffeur/Transfers enquiry URLs remain `/contact?subject=airport-transfers`, `car-with-driver`, `private-chauffeur` and `vip-transport`; service-specific local enquiry/review previews use no trip prices, vehicle allocation, payment or booking confirmation. General `/contact` retains its original composition. `/transportation?service=chauffeur` opens the chauffeur enquiry. Self-drive rental was discontinued on 2026-12-13; see [car with driver](docs/CAR_RENTAL_DEMO.md).

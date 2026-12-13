@@ -27,7 +27,7 @@ for (const width of [320, 375, 390, 430, 768, 1440])
       }
       if (width < 768) {
         await expect(page.locator('header button[aria-controls~="home-navigation"]')).toBeHidden();
-        await expect(page.locator('[data-mobile-bottom-nav] a[href="/car-rental"]')).toBeVisible();
+        await expect(page.locator('[data-mobile-bottom-nav] a[href="/transportation"]')).toBeVisible();
       } else if (width < 1200) {
         const toggle = page.locator(
           'header button[aria-controls~="home-navigation"]',
@@ -35,7 +35,7 @@ for (const width of [320, 375, 390, 430, 768, 1440])
         await toggle.click();
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
         await expect(
-          page.locator('header a[href="/car-rental"]'),
+          page.locator('header a[href="/transportation"]'),
         ).toBeVisible();
         await page.getByRole("button", { name: /Account menu|قائمة الحساب/ }).focus();
         await page.keyboard.press("Escape");

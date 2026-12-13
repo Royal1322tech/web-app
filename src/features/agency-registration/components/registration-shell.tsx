@@ -9,7 +9,7 @@ import { useLocale } from "@/features/localization/locale-provider";
 
 const benefits: [IconName, string][] = [
   ["buildingFilled", "Handpicked Hotels"],
-  ["car", "Car Rental for Agencies"],
+  ["car", "Transportation for Agencies"],
   ["priceDown", "Competitive Prices"],
   ["check", "A Clear Booking Journey"],
 ];

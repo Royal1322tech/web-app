@@ -164,7 +164,7 @@ test.describe("group quotation wizard", () => {
     await visit(page, "/group-quotation");
     const help = page.locator(".wizard-help");
     await expect(help).toContainText("Please do not enter payment details or identity documents");
-    for (const [name, href] of [["General agency enquiry", "/contact"], ["Explore hotels", "/search"], ["Explore car rentals", "/car-rental"], ["My Group Requests", "/group-requests"]]) await expect(help.getByRole("link", { name })).toHaveAttribute("href", href);
+    for (const [name, href] of [["General agency enquiry", "/contact"], ["Explore hotels", "/search"], ["Explore transportation", "/transportation"], ["My Group Requests", "/group-requests"]]) await expect(help.getByRole("link", { name })).toHaveAttribute("href", href);
   });
 
   test("reduced motion removes step animation", async ({ page }) => {

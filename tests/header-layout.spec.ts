@@ -49,11 +49,11 @@ for (const width of [375, 1024, 1440, 1869, 1920]) {
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width + 1);
       if (phone) {
-        const cars = page.locator('[data-mobile-bottom-nav] a[href="/car-rental"]');
+        const cars = page.locator('[data-mobile-bottom-nav] a[href="/transportation"]');
         await expect(cars).toBeVisible();
         expect((await cars.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       } else {
-        const carLink = header.locator('nav a[href="/car-rental"]');
+        const carLink = header.locator('nav a[href="/transportation"]');
         await expect(carLink).toBeVisible();
         await expect(carLink).toHaveCSS("font-size", "15px");
         await expect(carLink).toHaveCSS("font-weight", "700");

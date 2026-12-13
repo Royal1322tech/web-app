@@ -1,3 +1,4 @@
+import { carRentalDemoEnabled } from "@/features/car-rental/with-driver/config";
 import { favouritesVisible } from "@/app/hidden-features";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -90,7 +91,7 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
         {/* The icons show only in the phone/tablet menu; the desktop bar stays text-only. */}
         {([
           ["/", t("Home", "الرئيسية"), "home"], ["/search", t("Search", "بحث"), "search"],
-          ["/car-rental", t("Car Rental", "تأجير السيارات"), "car"], ["/bookings", t("My Bookings", "حجوزاتي"), "calendar"],
+          ["/transportation", t("Transportation", "خدمات النقل"), "car"], ["/bookings", t("My Bookings", "حجوزاتي"), "calendar"],
           ["/group-quotation", t("Group Quotation", "عرض سعر للمجموعات"), "users"],
           ["/wallet", t("Wallet", "المحفظة"), "tag"], ["/contact", t("Contact Us", "تواصل معنا"), "headset"],
         ] as [string, string, IconName][]).map(([href, label, icon]) => <Link key={href} to={href} aria-current={active(href) ? "page" : undefined} onClick={close}><Icon name={icon} className={styles.navIcon} aria-hidden="true" />{label}</Link>)}
@@ -109,7 +110,7 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
           {identity && <p className={styles.accountIdentity}><strong>{identity.user.name}</strong><span>{identity.company.name}</span></p>}
           {/* Grouped the same way as the workspace sidebar: bookings, finance, then the account. */}
           {([
-            [t("Bookings", "الحجوزات"), [["/bookings", t("My Bookings", "حجوزاتي")], ["/car-rental/bookings", t("My Rentals", "تأجيراتي")], ["/tickets", t("My Tickets", "تذاكري")], ...(apiAuthEnabled ? [["/customers", t("Customers", "العملاء")], ["/price-requests", t("Price Requests", "طلبات الأسعار")]] : [])]],
+            [t("Bookings", "الحجوزات"), [["/bookings", t("My Bookings", "حجوزاتي")], ...(carRentalDemoEnabled ? [["/transportation/with-driver/bookings", t("Transportation Requests", "طلبات النقل")]] : []), ["/tickets", t("My Tickets", "تذاكري")], ...(apiAuthEnabled ? [["/customers", t("Customers", "العملاء")], ["/price-requests", t("Price Requests", "طلبات الأسعار")]] : [])]],
             [t("Finance", "المالية"), [["/wallet", t("Wallet", "المحفظة")], ["/points", t("Points", "النقاط")], ["/transactions", t("Transactions", "المعاملات")], ["/invoices", t("Invoices", "الفواتير")]]],
             [t("Account", "الحساب"), [["/profile", t("My Profile", "ملفي الشخصي")], ...(favouritesVisible ? [["/favourites", t("My Favourites", "مفضلتي")]] : []), ["/account/settings", t("Account Settings", "إعدادات الحساب")]]],
           ] as [string, string[][]][]).map(([group, links]) => (

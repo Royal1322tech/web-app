@@ -154,11 +154,8 @@ test.describe("demo build pages", () => {
     await expect(options.first()).toContainText("Saudi Arabia (+966)");
   });
 
-  test("car rental and group quotation date pickers follow their existing rules", async ({ page }) => {
+  test("group quotation date pickers follow their existing rules", async ({ page }) => {
     const today = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
-    await visit(page, "/car-rental");
-    const pickup = page.locator('form#rental-search-form input[type=date]').first();
-    await expect(pickup).toHaveAttribute("min", today);
     await visit(page, "/group-quotation");
     // Departure: today onwards (earlier days aren't offered). End: on or after departure (same day allowed).
     await page.locator("#enquiry-start").click();

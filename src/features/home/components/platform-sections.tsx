@@ -16,7 +16,7 @@ const services: ServiceCard[] = [
 ];
 const publicServices: ServiceCard[] = [
   { en:"Hotels", ar:"الفنادق", description:"Explore hotel options and review the room and booking journey for your clients.", descriptionAr:"استكشف خيارات الفنادق وراجع الغرف وخطوات الحجز لعملائك.", icon:"building", image:"/images/home/cinematic/coastal-resort.png", to:"/search" },
-  { en:"Self-Drive Car Rental", ar:"تأجير سيارات بدون سائق", description:"Explore vehicle categories and review daily rental pricing for your clients.", descriptionAr:"استكشف فئات المركبات وراجع أسعار التأجير اليومية لعملائك.", icon:"car", image:"/images/home/car-rental.png", to:"/car-rental" },
+  { en:"Transportation", ar:"خدمات النقل", description:"Explore vehicle categories and ground transport services for your clients.", descriptionAr:"استكشف فئات السيارات وخدمات النقل البري لعملائك.", icon:"car", image:"/images/home/car-rental.png", to:"/transportation" },
   { en:"Airport Transfers", ar:"انتقالات المطار", description:"Share arrival or departure details in a structured service enquiry.", descriptionAr:"شارك تفاصيل الوصول أو المغادرة في استفسار منظم عن الخدمة.", icon:"globe", image:"/images/home/cinematic/airport-transfers.png", to:"/contact?subject=airport-transfers" },
   { en:"Private Chauffeur", ar:"سائق خاص", description:"Prepare an itinerary enquiry for private chauffeur services.", descriptionAr:"جهز استفسار برنامج رحلة لخدمة السائق الخاص.", icon:"user", image:"/images/services/private-chauffeur.jpg", to:"/contact?subject=private-chauffeur" },
 ];
@@ -39,7 +39,7 @@ export function ProductsServices({ publicLanding = false }: { publicLanding?: bo
           <ResponsiveImage src={service.image} alt="" width={1400} height={850} sizes={publicLanding ? "(max-width:599px) 90vw, (max-width:999px) 44vw, 300px" : "(max-width:599px) 90vw, (max-width:999px) 44vw, 360px"} />
         </div>
         <div className={styles.body}><div className={styles.serviceTitle}><span className={styles.serviceIcon}><Icon name={service.icon} /></span><h3>{t(service.en,service.ar)}</h3></div><p>{t(service.description,service.descriptionAr)}</p>
-          {service.to && <Link to={service.to}>{service.to === "/search" ? t("Explore hotels", "استكشف الفنادق") : service.to === "/car-rental" ? t("Explore car rentals", "استكشف تأجير السيارات") : t("Prepare an enquiry", "جهز استفسارًا")}<Icon name="arrowRight" /></Link>}
+          {service.to && <Link to={service.to}>{service.to === "/search" ? t("Explore hotels", "استكشف الفنادق") : service.to === "/transportation" ? t("Explore transportation", "استكشف خدمات النقل") : t("Prepare an enquiry", "جهز استفسارًا")}<Icon name="arrowRight" /></Link>}
         </div>
       </article>)}
     </div>

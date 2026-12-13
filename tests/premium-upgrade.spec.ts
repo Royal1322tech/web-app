@@ -82,37 +82,31 @@ test.describe("home services", () => {
 
 });
 
-test.describe("car rental", () => {
+test.describe("transportation", () => {
   test("opens directly from the home search and the navbar", async ({ page }) => {
     await visit(page, "/");
-    await page.locator("#hotel-search").getByRole("link", { name: "Car Rental", exact: true }).click();
-    await expect(page).toHaveURL(/\/car-rental$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Car Rental for your clients");
-    await expect(page.getByLabel("Pickup location")).toBeVisible();
+    await page.locator("#hotel-search").getByRole("link", { name: "Transportation", exact: true }).click();
+    await expect(page).toHaveURL(/\/transportation$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Transportation for your clients");
     await visit(page, "/search");
-    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Car Rental", exact: true }).click();
-    await expect(page).toHaveURL(/\/car-rental$/);
+    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Transportation", exact: true }).click();
+    await expect(page).toHaveURL(/\/transportation$/);
   });
 
-  test("removes the Chauffeur tab; cards open the enquiries and old links redirect", async ({ page }) => {
-    await visit(page, "/car-rental");
-    await expect(page.getByText("Car Rental with Driver")).toHaveCount(0);
+  test("lists only the services that exist; the card opens its enquiry and old links redirect", async ({ page }) => {
+    await visit(page, "/transportation");
     await expect(page.getByRole("button", { name: "Chauffeur / Transfers" })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Self-Drive Rental", exact: true })).toHaveCount(0);
-    await expect(page.getByLabel("Pickup location")).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(/self.?drive|car rental/i);
     const cards = page.locator(".rental-service-card");
-    // Private Chauffeur opened the same enquiry as Airport Transfers, so only two services are listed.
-    await expect(cards.locator("strong")).toHaveText(["Self-Drive Rental", "Airport Transfers"]);
-    await cards.filter({ hasText: "Airport Transfers" }).click();
+    // This build has no car with driver; Private Chauffeur opens the same enquiry as Airport Transfers.
+    await expect(cards.locator("strong")).toHaveText(["Airport Transfers"]);
+    await cards.click();
     await expect(page).toHaveURL(/\/contact\?subject=airport-transfers$/);
     await expect(page.locator(".rental-service-badge").first()).toHaveText("Airport Transfers");
     await page.getByRole("button", { name: "Review enquiry" }).click();
     await expect(page.getByRole("alert").first()).toBeVisible();
     await page.getByRole("link", { name: "Back to Services" }).click();
-    await expect(page).toHaveURL(/\/car-rental$/);
-    await expect(page.locator(".rental-service-card").filter({ hasText: "Private Chauffeur" })).toHaveCount(0);
-    await page.locator(".rental-service-card").filter({ hasText: "Self-Drive Rental" }).click();
-    await expect(page).toHaveURL(/\/car-rental\/search/);
+    await expect(page).toHaveURL(/\/transportation$/);
     // Old links keep working.
     await page.goto("/car-rental?service=chauffeur");
     await expect(page).toHaveURL(/\/contact\?subject=private-chauffeur$/);
@@ -121,29 +115,16 @@ test.describe("car rental", () => {
     await expect(page.locator(".rental-service-badge").first()).toHaveText("Private Chauffeur");
   });
 
-  test("Search vehicles still validates and opens results with the chosen criteria", async ({ page }) => {
-    await visit(page, "/car-rental");
-    await page.getByLabel("Pickup location").selectOption("Cairo");
-    await page.getByLabel("Return location").selectOption("Alexandria");
-    await page.getByLabel("Pickup date").fill("2030-11-20");
-    await page.getByLabel("Return date").fill("2030-11-19");
-    await page.getByRole("button", { name: "Search vehicles" }).click();
-    await expect(page).toHaveURL(/\/car-rental$/);
-    await page.getByLabel("Return date").fill("2030-11-23");
-    await page.getByRole("button", { name: "Search vehicles" }).click();
-    await expect(page).toHaveURL(/\/car-rental\/search\?.*pickup=Cairo.*dropoff=Alexandria.*start=2030-11-20.*end=2030-11-23/);
-  });
-
   test.describe("hero carousel", () => {
     const activeSrc = (page: Page) => page.locator('.rental-hero__slide[data-active="true"] img').getAttribute("src");
 
     test("crossfades by itself with no controls, using images distinct from the cards", async ({ page }) => {
-      await visit(page, "/car-rental");
+      await visit(page, "/transportation");
       const hero = page.locator(".rental-hero--carousel");
       await expect(hero.locator("a")).toHaveCount(0);
       await expect(hero.locator("button")).toHaveCount(0);
       await expect(hero.locator(".rental-hero__slide")).toHaveCount(4);
-      await expect(hero.getByRole("heading", { level: 1 })).toHaveText("Car Rental for your clients");
+      await expect(hero.getByRole("heading", { level: 1 })).toHaveText("Transportation for your clients");
       const before = await hero.boundingBox();
       const seen = new Set<string>();
       for (let slide = 0; slide < 4; slide += 1) {
@@ -160,13 +141,13 @@ test.describe("car rental", () => {
     });
 
     test("only the shown and next images are requested at first", async ({ page }) => {
-      await visit(page, "/car-rental");
+      await visit(page, "/transportation");
       expect(await page.locator(".rental-hero__slide img").count()).toBeLessThanOrEqual(2);
     });
 
     test("reduced motion shows one static image and no fade", async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await visit(page, "/car-rental");
+      await visit(page, "/transportation");
       const first = await activeSrc(page);
       await page.waitForTimeout(6000);
       expect(await activeSrc(page)).toBe(first);
@@ -175,7 +156,7 @@ test.describe("car rental", () => {
     });
 
     test("does not advance while the page is hidden, and resumes when visible", async ({ page }) => {
-      await visit(page, "/car-rental");
+      await visit(page, "/transportation");
       await page.evaluate(() => {
         Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
         document.dispatchEvent(new Event("visibilitychange"));
@@ -191,17 +172,12 @@ test.describe("car rental", () => {
     });
   });
 
-  test("Search vehicles is the Royal Blue primary button with AA contrast", async ({ page }) => {
-    await visit(page, "/car-rental");
-    await expect(page.getByRole("button", { name: "Search vehicles" })).toHaveCSS("background-color", "rgb(14, 77, 146)");
-  });
-
   for (const [width, locale] of [[1440, "en"], [390, "ar"]] as const) {
-    test(`page has two service cards and no overflow at ${width}px ${locale}`, async ({ page }) => {
+    test(`page has its service card and no overflow at ${width}px ${locale}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((value) => localStorage.setItem("royal-vacation.locale", value), locale);
-      await visit(page, "/car-rental");
-      await expect(page.locator(".rental-service-card")).toHaveCount(2);
+      await visit(page, "/transportation");
+      await expect(page.locator(".rental-service-card")).toHaveCount(1);
       await noOverflow(page);
     });
   }

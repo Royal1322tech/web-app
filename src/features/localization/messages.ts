@@ -2,10 +2,7 @@ import { registrationArabic } from "@/features/agency-registration/registration-
 
 export const arabicMessages: Record<string, string> = {
   ...registrationArabic,
-  "Explore vehicle search and rental booking previews for your agency. Demonstration only — no live availability or reservations.": "استكشف البحث عن المركبات ومعاينة حجزها لوكالتك. تجربة فقط دون توفر أو حجوزات فعلية.",
-  "Car Rental for Agencies": "تأجير السيارات للوكالات",
-  "Car Rental belongs in your agency workspace. Vehicle search and reservations are coming in a future implementation.":
-    "تأجير السيارات جزء من مساحة عمل وكالتك. البحث عن السيارات والحجوزات ضمن التطوير القادم.",
+  "Transportation for Agencies": "خدمات النقل للوكالات",
   "Enter the lead guest name.": "أدخل اسم الضيف الرئيسي.",
   "Enter a valid contact phone.": "أدخل رقم هاتف صحيحاً.",
   "Enter this guest\u2019s name.": "أدخل اسم هذا الضيف.",
@@ -19,8 +16,8 @@ export const arabicMessages: Record<string, string> = {
   "Keep hotel selections, guest details and booking demonstrations in one connected workspace.":
     "اجمع اختيارات الفنادق وبيانات الضيوف ومحاكاة الحجوزات في مساحة عمل واحدة.",
   "A Clear Booking Journey": "رحلة حجز واضحة",
-  "Explore vehicle categories and a streamlined rental journey for your agency.":
-    "استكشف فئات المركبات ورحلة تأجير سلسة لوكالتك.",
+  "Explore vehicle categories and ground transport services for your agency.":
+    "استكشف فئات السيارات وخدمات النقل البري لوكالتك.",
   "Follow each step from room selection to voucher details, with clear status updates.":
     "تابع كل خطوة من اختيار الغرفة إلى تفاصيل القسيمة مع تحديثات واضحة للحالة.",
   "Booking Updates & Reports": "تحديثات وتقارير الحجوزات",
@@ -86,13 +83,10 @@ export const arabicMessages: Record<string, string> = {
   "Discover a wide range of travel services designed to help you grow your business and give your clients the best travel experience.":
     "اكتشف مجموعة واسعة من خدمات السفر المصممة لتنمية أعمالك ومنح عملائك أفضل تجربة سفر.",
   "Handpicked Hotels": "فنادق مختارة بعناية",
-  "Easy Car Rental": "تأجير سيارات بسهولة",
   "Competitive Prices": "أسعار تنافسية",
   "Fast & Secure Booking": "حجز سريع وآمن",
   "Discover a wide range of hotels and accommodations carefully selected to suit every destination, budget, and travel style.":
     "اكتشف فنادق وأماكن إقامة مختارة بعناية لتناسب كل وجهة وميزانية وأسلوب سفر.",
-  "Choose from a variety of reliable vehicles and book your rental car quickly and conveniently.":
-    "اختر من مجموعة متنوعة من السيارات الموثوقة واحجز سيارتك بسهولة وسرعة.",
   "Compare available options and enjoy competitive rates designed to give you the best value for your trip.":
     "قارن الخيارات المتاحة واستمتع بأسعار تنافسية تمنحك أفضل قيمة لرحلتك.",
   "Book with confidence through a simple, secure, and hassle-free booking experience from start to confirmation.":

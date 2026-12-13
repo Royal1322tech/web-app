@@ -6,7 +6,7 @@ import { useDemo } from "@/features/demo/demo-provider";
 import { Workspace } from "@/features/demo/shared";
 import { useLocale } from "@/features/localization/locale-provider";
 import { useTicketLabels } from "./ticket-labels";
-import { activeTicketStatuses, type SupportTicket, type TicketBookingType } from "./ticket-types";
+import { activeTicketStatuses, type SupportTicket } from "./ticket-types";
 import { TicketOriginNote, TicketStatusBadge } from "./ticket-ui";
 import "./tickets.css";
 
@@ -27,11 +27,9 @@ export function MyTicketsPage() {
   const { tickets } = useDemo();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
-  const [type, setType] = useState<"all" | TicketBookingType>("all");
-  const filtered = query.trim() !== "" || status !== "all" || type !== "all";
+  const filtered = query.trim() !== "" || status !== "all";
   const visible = tickets
     .filter((ticket) => matchesSearch(ticket, query))
-    .filter((ticket) => type === "all" || ticket.bookingType === type)
     .filter((ticket) =>
       status === "all" ? true : status === "active" ? activeTicketStatuses.includes(ticket.status) : ticket.status === status,
     )
@@ -39,7 +37,6 @@ export function MyTicketsPage() {
   const clear = () => {
     setQuery("");
     setStatus("all");
-    setType("all");
   };
   return (
     <Workspace title={t("My Tickets", "تذاكري")}>
@@ -53,7 +50,6 @@ export function MyTicketsPage() {
         >
           <div className="ticket-actions">
             <Link className="button button--primary" to="/bookings">{t("Go to My Bookings", "الذهاب إلى حجوزاتي")}</Link>
-            <Link className="button button--outline" to="/car-rental/bookings">{t("Go to My Rentals", "الذهاب إلى تأجيراتي")}</Link>
           </div>
         </SystemState>
       ) : (
@@ -82,21 +78,13 @@ export function MyTicketsPage() {
                 <option value="closed">{labels.status.closed}</option>
               </select>
             </label>
-            <label htmlFor="ticket-type-filter">
-              {t("Booking type", "نوع الحجز")}
-              <select id="ticket-type-filter" className="input" value={type} onChange={(event) => setType(event.target.value as "all" | TicketBookingType)}>
-                <option value="all">{t("All bookings", "كل الحجوزات")}</option>
-                <option value="hotel">{labels.bookingType.hotel}</option>
-                <option value="rental">{labels.bookingType.rental}</option>
-              </select>
-            </label>
           </form>
           <div className="ticket-results-bar">
             <p className="ticket-muted" role="status">{t(`${visible.length} of ${tickets.length} tickets`, `${visible.length} من ${tickets.length} تذاكر`)}</p>
             {filtered && <button type="button" className="text-button" onClick={clear}>{t("Clear filters", "مسح عوامل التصفية")}</button>}
           </div>
           {visible.length === 0 ? (
-            <SystemState title={t("No tickets match these filters", "لا توجد تذاكر تطابق عوامل التصفية")} description={t("Try another reference or subject, or change the status and booking type.", "جرّب مرجعًا أو موضوعًا آخر، أو غيّر الحالة ونوع الحجز.")}>
+            <SystemState title={t("No tickets match these filters", "لا توجد تذاكر تطابق عوامل التصفية")} description={t("Try another reference or subject, or change the status.", "جرّب مرجعًا أو موضوعًا آخر، أو غيّر الحالة.")}>
               <button type="button" className="button button--outline" onClick={clear}>{t("Clear filters", "مسح عوامل التصفية")}</button>
             </SystemState>
           ) : (

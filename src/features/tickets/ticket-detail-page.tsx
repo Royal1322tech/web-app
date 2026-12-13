@@ -77,8 +77,8 @@ function TicketDetail({ ticket }: { ticket: SupportTicket }) {
   const { t, locale } = useLocale();
   const labels = useTicketLabels();
   const { state } = useLocation();
-  const { records, rentals, currentUserId, addTicketMessage } = useDemo();
-  const access = resolveBookingAccess(ticket.bookingType, ticket.bookingId, { records, rentals }, currentUserId);
+  const { records, currentUserId, addTicketMessage } = useDemo();
+  const access = resolveBookingAccess(ticket.bookingId, records, currentUserId);
   const [sent, setSent] = useState(false);
   const schema = createReplySchema({
     required: t("Write a message.", "اكتب رسالة."),

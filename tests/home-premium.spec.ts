@@ -96,8 +96,8 @@ test("search keeps its validation and query after the redesign", async ({ page }
   await search.getByRole("button", { name: "Search", exact: true }).click();
   await expect(search.locator("#destination")).toHaveAttribute("aria-invalid", "true");
   await expect(page).toHaveURL(/\/$/);
-  await search.getByRole("link", { name: "Car Rental", exact: true }).click();
-  await expect(page).toHaveURL(/\/car-rental$/);
+  await search.getByRole("link", { name: "Transportation", exact: true }).click();
+  await expect(page).toHaveURL(/\/transportation$/);
 });
 
 test("the hero rotates the four supplied images in order and each one loads", async ({ page }) => {

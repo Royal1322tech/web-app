@@ -1,3 +1,11 @@
+# Transportation module; Self-Drive Rental removed — 2026-12-13 (approved for staging release)
+- Owner: Self-Drive Rental is discontinued. Removed: its search tab and form, landing card, results, vehicle details, summary/driver/review/payment, rental records, session rental data, rental support tickets (and the booking type filter and "vehicle issue" category), three vehicle images, styles, translations and tests.
+- "Car Rental" is now "Transportation" / "خدمات النقل" (header, bottom bar, footer, home cards, titles, breadcrumbs, enquiry pages, complaint category label). The complaint value `car_rental` is unchanged.
+- Routes: `/transportation`, `/transportation/with-driver/*`, `/transportation/list-your-car`. Old `/car-rental` addresses redirect there; self-drive records go to the driver requests and other self-drive addresses to `/transportation`.
+- Page: car with driver is the search, two service cards (Car with Driver, Airport Transfers), then the five services, six categories and "List your car". "My Rentals" in the account menus is now "Transportation Requests" (car with driver requests).
+- `VITE_ENABLE_CAR_RENTAL_DEMO` still gates car with driver and "List your car" (temporary data, no backend). With it off, only the airport transfer enquiry shows. Staging has it on.
+- Internal names (`src/features/car-rental`, `carRentalDemoEnabled`, the flag) are unchanged.
+
 # Bank transfer is the only payment method — 2026-12-13 (approved for staging release)
 - Owner: remove every other payment method and wait for the bank transfer endpoint. The payment step shows only "Bank Transfer — Test"; the wallet card, InstaPay, Fawry, card and the wallet "Confirm booking" button are gone.
 - The booking page asks for a transfer for any resumable draft. A confirmation already started is still followed ("Check with supplier").

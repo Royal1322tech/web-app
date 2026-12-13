@@ -13,19 +13,17 @@ import { useLocale } from "@/features/localization/locale-provider";
 import { resolveBookingAccess } from "./ticket-access";
 import { useTicketLabels } from "./ticket-labels";
 import { createTicketSchema, type TicketFormInput, type TicketFormValues } from "./ticket-schema";
-import { activeTicketStatuses, type TicketBookingContext, type TicketBookingType, type TicketCategory } from "./ticket-types";
+import { activeTicketStatuses, type TicketBookingContext, type TicketCategory } from "./ticket-types";
 import { TicketBookingSummary, TicketStatusBadge, ticketsForBooking } from "./ticket-ui";
 import "./tickets.css";
 
-export function CreateTicketPage({ bookingType }: { bookingType: TicketBookingType }) {
+export function CreateTicketPage() {
   const { id } = useParams();
   const { t } = useLocale();
-  const { records, rentals, currentUserId } = useDemo();
-  const access = resolveBookingAccess(bookingType, id, { records, rentals }, currentUserId);
-  const listHref = bookingType === "hotel" ? "/bookings" : "/car-rental/bookings";
-  const listLabel = bookingType === "hotel" ? t("Go to My Bookings", "الذهاب إلى حجوزاتي") : t("Go to My Rentals", "الذهاب إلى تأجيراتي");
+  const { records, currentUserId } = useDemo();
+  const access = resolveBookingAccess(id, records, currentUserId);
   const trail = [
-    { to: listHref, label: bookingType === "hotel" ? t("My Bookings", "حجوزاتي") : t("My Rentals", "تأجيراتي") },
+    { to: "/bookings", label: t("My Bookings", "حجوزاتي") },
     ...(access.state === "ok" ? [{ to: access.booking.detailsHref, label: access.booking.bookingReference }] : []),
   ];
   return (
@@ -47,7 +45,7 @@ export function CreateTicketPage({ bookingType }: { bookingType: TicketBookingTy
               : t("Tickets need a booking recorded in this session. Choose one of your bookings to report an issue.", "تتطلب التذاكر حجزًا مسجلًا في هذه الجلسة. اختر أحد حجوزاتك للإبلاغ عن مشكلة.")
           }
         >
-          <Link className="button button--primary" to={listHref}>{listLabel}</Link>
+          <Link className="button button--primary" to="/bookings">{t("Go to My Bookings", "الذهاب إلى حجوزاتي")}</Link>
         </SystemState>
       )}
     </Workspace>

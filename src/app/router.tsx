@@ -105,93 +105,48 @@ function page(
 }
 
 /*
- * Car rental routes. The self-drive module is always there. VITE_ENABLE_CAR_RENTAL_DEMO=true adds
- * car with driver under /car-rental/with-driver and "List your car" (src/features/car-rental/with-driver);
- * it never replaces a self-drive route.
+ * Transportation: airport transfers (an enquiry) and, with VITE_ENABLE_CAR_RENTAL_DEMO=true, car with driver
+ * and "List your car" (src/features/car-rental/with-driver). Self-drive rental was discontinued (2026-12-13).
  */
 const driver = (load: () => Promise<Record<string, unknown>>, name: string) => async () => ({ Component: (await load())[name] as React.ComponentType });
 const driverSearch = () => import("@/features/car-rental/with-driver/pages-search");
 const driverBooking = () => import("@/features/car-rental/with-driver/pages-booking");
-/** Addresses car with driver had before it moved under /car-rental/with-driver. */
-function MovedToWithDriver() {
+/*
+ * Old /car-rental addresses lead to the matching Transportation page. Self-drive addresses have none:
+ * its records go to the driver requests, everything else to the Transportation page.
+ */
+function LegacyCarRental() {
   const { pathname, search, hash } = useLocation();
-  return <Navigate to={pathname.replace("/car-rental/", "/car-rental/with-driver/") + search + hash} replace />;
+  const rest = pathname.replace(/^\/car-rental\/?/i, "").replace(/\/$/, "");
+  let to = "/transportation";
+  if (!rest) to += search + hash;
+  else if (carRentalDemoEnabled) {
+    if (/^(with-driver(\/.*)?|list-your-car)$/.test(rest)) to += `/${rest}${search}${hash}`;
+    else if (/^(booking|confirmation|bookings\/[^/]+\/voucher)$/.test(rest)) to += `/with-driver/${rest}${search}${hash}`;
+    else if (/^bookings(\/|$)/.test(rest)) to += "/with-driver/bookings";
+  }
+  return <Navigate to={to} replace />;
 }
 const withDriverRoutes: RouteObject[] = carRentalDemoEnabled ? [
-  { path: "car-rental/with-driver", element: <Navigate to="/car-rental?type=with-driver" replace /> },
-  { path: "car-rental/with-driver/search", lazy: driver(driverSearch, "CarWithDriverResults") },
-  { path: "car-rental/with-driver/vehicles/:id", lazy: driver(driverSearch, "CarWithDriverDetails") },
-  { path: "car-rental/with-driver/booking", lazy: driver(driverBooking, "CarWithDriverBooking") },
-  { path: "car-rental/with-driver/review", lazy: driver(driverBooking, "CarWithDriverReview") },
-  { path: "car-rental/with-driver/payment", lazy: driver(driverBooking, "CarWithDriverPayment") },
-  { path: "car-rental/with-driver/confirmation", lazy: driver(driverBooking, "CarWithDriverConfirmation") },
-  { path: "car-rental/with-driver/bookings", lazy: driver(driverBooking, "CarWithDriverBookings") },
-  { path: "car-rental/with-driver/bookings/:id", lazy: driver(driverBooking, "CarWithDriverBookingDetails") },
-  { path: "car-rental/with-driver/bookings/:id/voucher", lazy: driver(driverBooking, "CarWithDriverVoucher") },
-  { path: "car-rental/list-your-car", lazy: driver(() => import("@/features/car-rental/with-driver/list-car/page"), "ListYourCar") },
-  { path: "car-rental/booking", Component: MovedToWithDriver },
-  { path: "car-rental/confirmation", Component: MovedToWithDriver },
-  { path: "car-rental/bookings/:id/voucher", Component: MovedToWithDriver },
+  { path: "transportation/with-driver", element: <Navigate to="/transportation" replace /> },
+  { path: "transportation/with-driver/search", lazy: driver(driverSearch, "CarWithDriverResults") },
+  { path: "transportation/with-driver/vehicles/:id", lazy: driver(driverSearch, "CarWithDriverDetails") },
+  { path: "transportation/with-driver/booking", lazy: driver(driverBooking, "CarWithDriverBooking") },
+  { path: "transportation/with-driver/review", lazy: driver(driverBooking, "CarWithDriverReview") },
+  { path: "transportation/with-driver/payment", lazy: driver(driverBooking, "CarWithDriverPayment") },
+  { path: "transportation/with-driver/confirmation", lazy: driver(driverBooking, "CarWithDriverConfirmation") },
+  { path: "transportation/with-driver/bookings", lazy: driver(driverBooking, "CarWithDriverBookings") },
+  { path: "transportation/with-driver/bookings/:id", lazy: driver(driverBooking, "CarWithDriverBookingDetails") },
+  { path: "transportation/with-driver/bookings/:id/voucher", lazy: driver(driverBooking, "CarWithDriverVoucher") },
+  { path: "transportation/list-your-car", lazy: driver(() => import("@/features/car-rental/with-driver/list-car/page"), "ListYourCar") },
 ] : [];
-const carRentalRoutes: RouteObject[] = [
+const transportationRoutes: RouteObject[] = [
   {
-    path: "car-rental",
-    lazy: page(() => import("@/pages/car-rental"), "Car Rental", "تأجير السيارات"),
-  },
-  {
-    path: "car-rental/search",
-    lazy: async () => ({
-      Component: (await import("@/features/car-rental/rental-results"))
-        .RentalSearchPage,
-    }),
-  },
-  {
-    path: "car-rental/vehicles/:id",
-    lazy: async () => ({
-      Component: (await import("@/features/car-rental/rental-details"))
-        .VehicleDetailsPage,
-    }),
-  },
-  {
-    path: "car-rental/summary",
-    lazy: async () => ({
-      Component: (await import("@/features/car-rental/rental-flow"))
-        .RentalSummaryPage,
-    }),
-  },
-  {
-    path: "car-rental/driver",
-    lazy: async () => ({
-      Component: (await import("@/features/car-rental/rental-passenger"))
-        .RentalDriverPage,
-    }),
-  },
-  {
-    path: "car-rental/review",
-    lazy: async () => ({ Component: (await import("@/features/car-rental/rental-review")).RentalReviewPage }),
-  },
-  {
-    path: "car-rental/payment",
-    lazy: async () => ({
-      Component: (await import("@/features/car-rental/rental-flow"))
-        .RentalPaymentPage,
-    }),
-  },
-  {
-    path: "car-rental/bookings",
-    lazy: async () => ({
-      Component: (await import("@/features/car-rental/rental-flow"))
-        .RentalBookingsPage,
-    }),
-  },
-  {
-    path: "car-rental/bookings/:id",
-    lazy: async () => ({
-      Component: (await import("@/features/car-rental/rental-flow"))
-        .RentalBookingDetailsPage,
-    }),
+    path: "transportation",
+    lazy: page(() => import("@/pages/transportation"), "Transportation", "خدمات النقل"),
   },
   ...withDriverRoutes,
+  { path: "car-rental/*", Component: LegacyCarRental },
 ];
 
 export const router = createBrowserRouter([
@@ -337,9 +292,8 @@ export const router = createBrowserRouter([
       { path: "bookings/:id/tickets/new", lazy: async () => {
         if (apiAuthEnabled) return { Component: (await import("@/features/support/live-support-pages")).LiveNewTicketPage };
         const { CreateTicketPage } = await import("@/features/tickets/create-ticket-page");
-        return { Component: () => <CreateTicketPage bookingType="hotel" /> };
+        return { Component: () => <CreateTicketPage /> };
       } },
-      { path: "car-rental/bookings/:id/tickets/new", lazy: async () => { const { CreateTicketPage } = await import("@/features/tickets/create-ticket-page"); return { Component: () => <CreateTicketPage bookingType="rental" /> }; } },
       { path: "group-requests", lazy: async () => ({ Component: (await import("@/features/group-requests/group-requests-page")).MyGroupRequestsPage }) },
       { path: "group-requests/:reference", lazy: async () => ({ Component: (await import("@/features/group-requests/group-requests-page")).GroupRequestDetailPage }) },
       { path: "tickets", lazy: async () => ({ Component: apiAuthEnabled ? (await import("@/features/support/live-support-pages")).LiveTicketsPage : (await import("@/features/tickets/tickets-page")).MyTicketsPage }) },
@@ -416,7 +370,7 @@ export const router = createBrowserRouter([
           },
         ],
       },
-      ...carRentalRoutes,
+      ...transportationRoutes,
       { path: "*", lazy: async () => ({ Component: (await import("./not-found-page")).NotFound }) },
     ],
   },

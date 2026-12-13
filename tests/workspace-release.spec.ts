@@ -97,7 +97,7 @@ test('workspace navigation persists across all sections; My Profile has no link 
   const navigation = page.getByRole('navigation', { name: 'Workspace navigation' });
   // Agency Profile is hidden for now, so it isn't in the bar.
   await expect(navigation.locator('a[href="/agency"]')).toHaveCount(0);
-  for (const route of ['/car-rental/bookings', '/profile', '/transactions', '/notifications', '/points', '/tickets', '/account/settings', '/profile']) {
+  for (const route of ['/profile', '/transactions', '/notifications', '/points', '/tickets', '/account/settings', '/profile']) {
     await navigation.locator(`a[href="${route}"]`).click();
     await expect(page).toHaveURL(new RegExp(`${route}$`));
     await expect(navigation).toHaveCount(1);

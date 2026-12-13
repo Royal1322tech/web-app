@@ -147,10 +147,10 @@ export function HotelSearchForm({
             <Icon name="buildingFilled" />
             {t("Hotels", "فنادق")}
           </span>
-          {/* Car Rental opens its own page straight away; there is no intermediate panel. */}
-          <Link to="/car-rental">
+          {/* Transportation opens its own page straight away; there is no intermediate panel. */}
+          <Link to="/transportation">
             <Icon name="car" />
-            {t("Car Rental", "تأجير السيارات")}
+            {t("Transportation", "خدمات النقل")}
           </Link>
         </nav>
       )}

@@ -47,7 +47,7 @@ async function fillDriver(page: Page) {
 }
 
 test("every vehicle category has its own local image, and the landing page offers 'List your car'", async ({ page }) => {
-  await visit(page, "/car-rental");
+  await visit(page, "/transportation");
   const images = page.locator("section[aria-labelledby=cwd-cats] img");
   await expect(images).toHaveCount(6);
   for (const [index, id] of ["economy", "luxury", "suv", "family", "van", "minibus"].entries()) {
@@ -58,13 +58,13 @@ test("every vehicle category has its own local image, and the landing page offer
   await expect(page.locator("body")).not.toContainText(/photo not available|\bdemo\b|prototype|mock|frontend/i);
   await expect(page.locator("section[aria-labelledby=cwd-cats]")).toContainText("Images are representative");
   await page.getByRole("link", { name: "List your car" }).click();
-  await expect(page).toHaveURL(/\/car-rental\/list-your-car$/);
+  await expect(page).toHaveURL(/\/transportation\/list-your-car$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("List Your Car");
 });
 
 test("the six steps validate, keep their values, and end ready to send, never 'submitted'", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await visit(page, "/car-rental/list-your-car");
+  await visit(page, "/transportation/list-your-car");
   const writes: string[] = [];
   page.on("request", (request) => { if (request.method() !== "GET") writes.push(`${request.method()} ${request.url()}`); });
 
@@ -170,7 +170,7 @@ for (const [name, size] of [["phone", { width: 360, height: 780 }], ["tablet", {
   test(`Arabic, RTL on ${name}: steps fit without horizontal overflow`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.addInitScript(() => localStorage.setItem("royal-vacation.locale", "ar"));
-    await visit(page, "/car-rental/list-your-car");
+    await visit(page, "/transportation/list-your-car");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("أضف سيارتك");
     expect(await overflow(page)).toBeLessThanOrEqual(0);

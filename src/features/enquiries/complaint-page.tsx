@@ -21,7 +21,7 @@ import styles from "./complaint-page.module.css";
 
 const serviceLabels: Record<ComplaintService, [string, string]> = {
   hotel_booking: ["Hotel Booking", "حجز فندقي"],
-  car_rental: ["Car Rental", "تأجير السيارات"],
+  car_rental: ["Transportation", "خدمات النقل"],
   payment: ["Payment", "الدفع"],
   invoice: ["Invoice", "الفاتورة"],
   technical_issue: ["Technical Issue", "مشكلة تقنية"],

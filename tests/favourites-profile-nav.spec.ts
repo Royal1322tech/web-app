@@ -78,7 +78,7 @@ test.describe("phone profile hub and bottom navigation (demo build)", () => {
     await expect(hub.locator("[data-summary-card=wallet]")).toContainText("$");
     await expect(hub.locator("[data-summary-card=points]")).toContainText(/\d/);
     for (const group of ["Account", "Bookings & Requests", "Finance", "Support"]) await expect(hub.getByRole("region", { name: group })).toBeVisible();
-    for (const [name, href] of [["Settings", "/account/settings"], ["My Bookings", "/bookings"], ["My Rentals", "/car-rental/bookings"], ["My Tickets", "/tickets"], ["Group Quotations", "/group-quotation"], ["My Group Requests", "/group-requests"], ["Transactions", "/transactions"], ["Invoices", "/invoices"], ["Contact Us", "/contact"], ["Favourites", "/favourites"]]) {
+    for (const [name, href] of [["Settings", "/account/settings"], ["My Bookings", "/bookings"], ["My Tickets", "/tickets"], ["Group Quotations", "/group-quotation"], ["My Group Requests", "/group-requests"], ["Transactions", "/transactions"], ["Invoices", "/invoices"], ["Contact Us", "/contact"], ["Favourites", "/favourites"]]) {
       await expect(hub.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
     }
     expect(await overflow(page)).toBeLessThanOrEqual(0);
@@ -100,7 +100,7 @@ test.describe("phone profile hub and bottom navigation (demo build)", () => {
     await expect(nav.getByRole("link")).toHaveCount(5);
     const current = () => nav.locator("[aria-current=page]");
     await expect(current()).toHaveText("Home");
-    for (const [path, label] of [["/hotels/eastern-al-montazah", "Hotels"], ["/car-rental", "Cars"], ["/bookings", "Bookings"], ["/car-rental/bookings", "Bookings"], ["/wallet", "Profile"], ["/favourites", "Profile"]] as const) {
+    for (const [path, label] of [["/hotels/eastern-al-montazah", "Hotels"], ["/transportation", "Transportation"], ["/bookings", "Bookings"], ["/wallet", "Profile"], ["/favourites", "Profile"]] as const) {
       await page.goto(path);
       await expect(current()).toHaveText(label);
     }

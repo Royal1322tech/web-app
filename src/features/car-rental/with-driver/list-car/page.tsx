@@ -346,7 +346,7 @@ export function ListYourCar() {
         <section className={styles.banner} aria-labelledby="list-car-title">
           <ResponsiveImage src="/images/rental/partner/hero.webp" alt="" width={2000} height={667} sizes="(max-width: 1320px) 100vw, 1280px" eager />
           <div className={styles.bannerCopy}>
-            <Breadcrumb label={t("Breadcrumb", "مسار التنقل")} homeLabel={t("Home", "الرئيسية")} items={[{ to: "/car-rental", label: t("Car Rental", "تأجير السيارات") }]} current={t("Add Your Car", "أضف سيارتك")} />
+            <Breadcrumb label={t("Breadcrumb", "مسار التنقل")} homeLabel={t("Home", "الرئيسية")} items={[{ to: "/transportation", label: t("Transportation", "خدمات النقل") }]} current={t("Add Your Car", "أضف سيارتك")} />
             <h1 id="list-car-title">{t("List Your Car", "أضف سيارتك")}</h1>
             <p>{t("Become a transport partner and start receiving bookings from travelers around the world.", "كن شريك نقل وابدأ في استقبال الحجوزات من المسافرين حول العالم.")}</p>
           </div>
@@ -385,7 +385,7 @@ export function ListYourCar() {
             <div className={styles.actions}>
               {step > 1
                 ? <button type="button" className={`button ${styles.back}`} disabled={sending} onClick={() => go(step - 1)}><Icon name="arrowRight" className={styles.backIcon} aria-hidden="true" />{t(`Back: ${stepNames[step - 2][0]}`, `رجوع: ${stepNames[step - 2][1]}`)}</button>
-                : <Link className={`button ${styles.back}`} to="/car-rental">{t("Cancel", "إلغاء")}</Link>}
+                : <Link className={`button ${styles.back}`} to="/transportation">{t("Cancel", "إلغاء")}</Link>}
               <button type="submit" className={`button ${styles.next}`} disabled={sending}>{step === 6 ? finalLabel : t(`Next: ${stepNames[step][0]}`, `التالي: ${stepNames[step][1]}`)}<Icon name={step === 6 ? "send" : "arrowRight"} className={step === 6 ? undefined : styles.nextIcon} aria-hidden="true" /></button>
             </div>
           </form>

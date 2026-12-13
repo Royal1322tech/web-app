@@ -14,9 +14,9 @@ const benefits = [
     height: 103,
   },
   {
-    title: "Car Rental for Agencies",
+    title: "Transportation for Agencies",
     description:
-      "Explore vehicle categories and a streamlined rental journey for your agency.",
+      "Explore vehicle categories and ground transport services for your agency.",
     image: "car-rental",
     height: 112,
   },

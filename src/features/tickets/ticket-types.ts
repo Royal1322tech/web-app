@@ -9,14 +9,13 @@ export type TicketCategory =
   | "booking_status"
   | "booking_change"
   | "stay_issue"
-  | "vehicle_issue"
   | "payment"
   | "invoice"
   | "cancellation_refund"
   | "other";
 
 /** Every booking type the frontend records. Enquiries (chauffeur, group quotation) are not bookings. */
-export type TicketBookingType = "hotel" | "rental";
+export type TicketBookingType = "hotel";
 
 /** Where a booking is in its lifecycle; "completed" is derived from a confirmed booking whose end date has passed. */
 export type BookingStage = "pending" | "upcoming" | "in_progress" | "completed" | "cancelled" | "failed";

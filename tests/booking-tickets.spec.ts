@@ -15,26 +15,6 @@ async function categoryOptions(page: Page) {
   return page.locator("#ticket-category option:not([disabled])").allTextContents();
 }
 
-async function recordRental(page: Page, outcome: "confirmed" | "pending" | "failed" | "insufficient") {
-  await visit(page, "/car-rental/search");
-  await page.getByLabel("Pickup date", { exact: true }).fill("2027-03-10");
-  await page.getByLabel("Return date", { exact: true }).fill("2027-03-13");
-  await page.getByRole("button", { name: "Search vehicles", exact: true }).click();
-  await page.getByRole("link", { name: "View vehicle", exact: true }).first().click();
-  await page.getByRole("button", { name: "Select vehicle", exact: true }).click();
-  await page.getByRole("checkbox").check();
-  await page.getByRole("link", { name: "Continue to driver information" }).click();
-  await page.getByLabel("Driver name", { exact: true }).fill("Sample Driver");
-  await page.getByLabel("Driver email", { exact: true }).fill("driver@example.com");
-  await page.getByLabel("Driver phone", { exact: true }).fill("+20 100 000 0000");
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Continue to review booking" }).click();
-  await page.getByRole("checkbox", { name: /I have reviewed the cancellation/ }).check();
-  await page.getByRole("link", { name: "Continue to payment review" }).click();
-  await page.getByLabel("Payment outcome").selectOption(outcome);
-  await page.getByRole("button", { name: "Continue to outcome" }).click();
-}
-
 test("the owner reports a hotel issue that is linked automatically and kept as a local preview", async ({ page }) => {
   // DEMO-1004 stays 1–4 Nov 2026. Fix the date so it is "upcoming", where "Change to booking details" is offered.
   await page.clock.setFixedTime(new Date("2026-10-21T10:00:00"));
@@ -106,37 +86,10 @@ test("completed bookings remain eligible with no time limit", async ({ page }) =
   expect(await categoryOptions(page)).toContain("Stay or room issue");
 });
 
-test("rental bookings can be reported immediately after they are recorded, including pending and failed", async ({ page }) => {
-  for (const [outcome, stage] of [["pending", "Pending"], ["failed", "Failed"]] as const) {
-    await recordRental(page, outcome);
-    await page.getByRole("button", { name: "Show outcome" }).click();
-    await expect(page).toHaveURL(/\/car-rental\/bookings\/RENTAL-DEMO-/);
-    const rentalId = page.url().split("/").pop()!;
-    await page.getByRole("link", { name: "Report an issue", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/car-rental/bookings/${rentalId}/tickets/new$`));
-    await expect(page.locator(".ticket-booking")).toContainText("Car rental");
-    await expect(page.locator(".ticket-booking")).toContainText(stage);
-    await page.getByLabel("Issue category").selectOption("payment");
-    await page.getByLabel("Subject").fill(`Rental ${outcome} payment question`);
-    await page.getByLabel("Description").fill("The payment preview shows a different amount than expected.");
-    await page.getByRole("button", { name: "Create ticket", exact: true }).click();
-    await expect(page.locator(".ticket-header")).toContainText(rentalId);
-    await expect(page.locator(".ticket-header")).toContainText("Car rental");
-    await page.locator(".ticket-booking").getByRole("link", { name: "View booking details" }).click();
-    await expect(page.locator(".ticket-support")).toContainText(`Rental ${outcome} payment question`);
-  }
-});
-
 test("attempts without a recorded booking cannot create a ticket", async ({ page }) => {
-  await recordRental(page, "insufficient");
-  await expect(page.getByRole("alert")).toContainText("credit is insufficient");
-  await page.locator(".rental-nav").getByRole("link", { name: "Rental records" }).click();
-  await expect(page.locator('a[href*="/car-rental/bookings/RENTAL-DEMO-"]')).toHaveCount(0);
-  for (const url of ["/car-rental/bookings/RENTAL-DEMO-MISSING/tickets/new", "/bookings/DEMO-9999/tickets/new"]) {
-    await visit(page, url);
-    await expect(page.getByRole("heading", { name: "Booking not found" })).toBeVisible();
-    await expect(page.locator("form.ticket-form")).toHaveCount(0);
-  }
+  await visit(page, "/bookings/DEMO-9999/tickets/new");
+  await expect(page.getByRole("heading", { name: "Booking not found" })).toBeVisible();
+  await expect(page.locator("form.ticket-form")).toHaveCount(0);
 });
 
 test("another agency user's booking tickets stay private everywhere", async ({ page }) => {
@@ -171,7 +124,9 @@ test("My Tickets tracks tickets without standalone creation", async ({ page }) =
   await expect(page.getByRole("button", { name: /Create ticket|New ticket/ })).toHaveCount(0);
   const cards = page.locator(".ticket-cards > li");
   await expect(cards.first()).toContainText("Waiting for your reply");
-  await page.getByLabel("Booking type").selectOption("rental");
+  // Hotel bookings are the only bookings with tickets, so there is no booking type to filter by.
+  await expect(page.getByLabel("Booking type")).toHaveCount(0);
+  await page.getByLabel("Search tickets").fill("no such ticket");
   await expect(page.getByRole("heading", { name: "No tickets match these filters" })).toBeVisible();
   await page.locator("main").getByRole("button", { name: "Clear filters" }).first().click();
   await page.getByLabel("Status").selectOption("resolved");
@@ -287,7 +242,7 @@ test("account navigation offers My Tickets and the complete grouped account map"
   await visit(page, "/tickets");
   const workspace = page.getByRole("navigation", { name: "Workspace navigation" });
   for (const group of ["Bookings", "Finance", "Account"]) await expect(workspace.getByRole("group", { name: group })).toBeVisible();
-  for (const label of ["My Bookings", "My Rentals", "My Tickets", "Wallet", "Transactions", "Invoices", "Points", "My Profile", "Notifications", "Account Settings"]) {
+  for (const label of ["My Bookings", "My Tickets", "Wallet", "Transactions", "Invoices", "Points", "My Profile", "Notifications", "Account Settings"]) {
     await expect(workspace.getByRole("link", { name: label, exact: true })).toHaveCount(1);
   }
   // Accounting Review belongs to the dashboard, not the website.

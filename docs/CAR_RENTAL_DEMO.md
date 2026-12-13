@@ -3,15 +3,15 @@
 Status: frontend only, temporary data. No backend endpoint exists for car-with-driver and none is assumed.
 
 ## Feature flag
-`VITE_ENABLE_CAR_RENTAL_DEMO=true` (build time, `src/features/car-rental/with-driver/config.ts`). Off unless set; set in `.env.production` for staging. The flag only adds car with driver; the self-drive module is always there.
-- Off: the original Car Rental module only; the car-with-driver code is never loaded (`tests/car-rental-with-driver-isolation.spec.ts`).
-- On: the landing page also offers car with driver and "List your car" (`tests/car-rental-restored.spec.ts`). `getCarRentalService()` throws when the flag is off.
+`VITE_ENABLE_CAR_RENTAL_DEMO=true` (build time, `src/features/car-rental/with-driver/config.ts`). Off unless set; set in `.env.production` for staging. The module is called **Transportation** on the site. Self-drive rental was discontinued and removed on 2026-12-13.
+- Off: the Transportation page shows the airport transfer enquiry only; the car-with-driver code is never loaded (`tests/car-rental-with-driver-isolation.spec.ts`).
+- On: the page also has the car with driver search, its services, the vehicle categories and "List your car" (`tests/transportation.spec.ts`). `getCarRentalService()` throws when the flag is off.
 - Test build: Playwright port 4179 (`dist-car-demo`).
 
 ## Screens and routes (flag on)
-Search tab `/car-rental?type=with-driver` (`&ride=<service>` preselects a service) · Vehicles `/car-rental/with-driver/search` · Details `…/with-driver/vehicles/:id` · Booking details `…/with-driver/booking` · Review `…/with-driver/review` · Payment `…/with-driver/payment` · Request saved `…/with-driver/confirmation` · My requests `…/with-driver/bookings` · Request details `…/with-driver/bookings/:id` · Printable summary `…/with-driver/bookings/:id/voucher` · Partner application `/car-rental/list-your-car`.
+Search `/transportation` (`?ride=<service>` preselects a service) · Vehicles `/transportation/with-driver/search` · Details `…/with-driver/vehicles/:id` · Booking details `…/with-driver/booking` · Review `…/with-driver/review` · Payment `…/with-driver/payment` · Request saved `…/with-driver/confirmation` · My requests `…/with-driver/bookings` · Request details `…/with-driver/bookings/:id` · Printable summary `…/with-driver/bookings/:id/voucher` · Partner application `/transportation/list-your-car`.
 
-The old `/car-rental/booking`, `/car-rental/confirmation` and `/car-rental/bookings/:id/voucher` redirect to the pages above. Every other `/car-rental/*` path is self-drive.
+Old `/car-rental` addresses redirect: car with driver and "List your car" pages to the same page under `/transportation`, self-drive records to the requests list, and every other self-drive address to `/transportation`.
 
 ## Architecture
 `src/features/car-rental/with-driver/`: `types.ts` (domain model, separate from hotels), `mock-data.ts`, `pricing.ts`, `validation.ts`, `service.ts` (the `CarRentalService` interface and the temporary adapter), `store.ts` (session-only state), UI in `landing.tsx`, `ui.tsx`, `search-form.tsx`, `trip-map.tsx` (lazy Leaflet/OSM), `pages-search.tsx`, `pages-booking.tsx`. Screens call only `CarRentalService`; a real adapter replaces the temporary service without touching screens.

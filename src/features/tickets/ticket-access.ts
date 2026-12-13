@@ -1,14 +1,11 @@
 import { localToday } from "@/features/home/schemas/hotel-search.schema";
 import { hotels } from "@/features/hotels/data/hotels.fixture";
 import { hotelDisplayName } from "@/features/hotels/lib/presentation";
-import { demoVehicles, type RentalRecord } from "@/features/car-rental/rental-model";
-import { vehicleImages, vehicleName } from "@/features/car-rental/rental-presentation";
 import type { DemoBooking, DemoStatus } from "@/features/demo/types";
 import type {
   BookingStage,
   SupportTicket,
   TicketBookingContext,
-  TicketBookingType,
   TicketCategory,
 } from "./ticket-types";
 
@@ -42,56 +39,34 @@ export function hotelBookingContext(booking: DemoBooking, today?: string): Ticke
   };
 }
 
-export function rentalBookingContext(rental: RentalRecord, today?: string): TicketBookingContext {
-  const vehicle = demoVehicles.find((item) => item.id === rental.vehicleId);
-  return {
-    bookingType: "rental",
-    bookingId: rental.id,
-    bookingReference: rental.id,
-    ownerId: rental.ownerId,
-    status: rental.status,
-    stage: bookingStage(rental.status, rental.criteria.start, rental.criteria.end, today),
-    title: vehicle ? { en: vehicleName(vehicle, "en"), ar: vehicleName(vehicle, "ar") } : { en: rental.vehicleId, ar: rental.vehicleId },
-    startDate: rental.criteria.start,
-    endDate: rental.criteria.end,
-    detailsHref: `/car-rental/bookings/${rental.id}`,
-    image: vehicleImages[rental.vehicleId] ? { src: vehicleImages[rental.vehicleId], width: 1200, height: 800 } : undefined,
-  };
-}
-
 export type BookingAccess =
   | { state: "ok"; booking: TicketBookingContext; categories: readonly TicketCategory[] }
   | { state: "signed-out" | "not-found" | "not-owner" };
 
 /** Resolves a recorded booking for support. No record, no ticket; another user's record, no access. */
 export function resolveBookingAccess(
-  type: TicketBookingType,
   bookingId: string | undefined,
-  sources: { records: readonly DemoBooking[]; rentals: readonly RentalRecord[] },
+  records: readonly DemoBooking[],
   userId: string | null,
 ): BookingAccess {
   if (!userId) return { state: "signed-out" };
-  const context =
-    type === "hotel"
-      ? sources.records.filter((b) => b.id === bookingId).map((b) => hotelBookingContext(b))[0]
-      : sources.rentals.filter((r) => r.id === bookingId).map((r) => rentalBookingContext(r))[0];
+  const context = records.filter((b) => b.id === bookingId).map((b) => hotelBookingContext(b))[0];
   if (!context) return { state: "not-found" };
   if (context.ownerId !== userId) return { state: "not-owner" };
-  return { state: "ok", booking: context, categories: ticketCategories(context.bookingType, context.stage) };
+  return { state: "ok", booking: context, categories: ticketCategories(context.stage) };
 }
 
 /**
- * Categories suited to each booking type and stage. Every recorded status is eligible and
- * "Other" is always available, so owners can report any legitimate issue.
+ * Categories suited to each booking stage. Every recorded status is eligible and "Other" is always
+ * available, so owners can report any legitimate issue.
  */
-export function ticketCategories(type: TicketBookingType, stage: BookingStage): readonly TicketCategory[] {
-  const service: TicketCategory = type === "hotel" ? "stay_issue" : "vehicle_issue";
-  const billing: TicketCategory[] = type === "hotel" ? ["payment", "invoice"] : ["payment"];
+export function ticketCategories(stage: BookingStage): readonly TicketCategory[] {
+  const billing: TicketCategory[] = ["payment", "invoice"];
   const byStage: Record<BookingStage, TicketCategory[]> = {
     pending: ["booking_status", "booking_change", ...billing],
     upcoming: ["booking_change", "booking_status", ...billing],
-    in_progress: [service, "booking_change", ...billing],
-    completed: [service, ...billing],
+    in_progress: ["stay_issue", "booking_change", ...billing],
+    completed: ["stay_issue", ...billing],
     cancelled: ["cancellation_refund", ...billing],
     failed: ["booking_status", ...billing],
   };

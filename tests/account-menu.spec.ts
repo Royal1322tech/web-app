@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { visit } from "./helpers/demo-login";
 import { openHeaderTools } from "./helpers/header";
 
-const LINKS = ["/bookings", "/car-rental/bookings", "/tickets", "/wallet", "/points", "/transactions", "/invoices", "/profile", "/favourites", "/account/settings"];
+const LINKS = ["/bookings", "/tickets", "/wallet", "/points", "/transactions", "/invoices", "/profile", "/favourites", "/account/settings"];
 
 for (const width of [320, 375, 768, 1440]) {
   for (const locale of ["en", "ar"]) {
@@ -80,7 +80,7 @@ test("profile dropdown preserves all account destinations and closes on selectio
   await visit(page, "/");
   const routes = [
     ["My Profile", "/profile"],
-    ["My Bookings", "/bookings"], ["My Rentals", "/car-rental/bookings"], ["My Tickets", "/tickets"],
+    ["My Bookings", "/bookings"], ["My Tickets", "/tickets"],
     ["Wallet", "/wallet"], ["Transactions", "/transactions"],
     ["Account Settings", "/account/settings"], ["Account Settings", "/account/settings"],
   ];

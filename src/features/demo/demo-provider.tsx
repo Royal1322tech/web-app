@@ -4,15 +4,6 @@ import { useB2BSession } from "@/features/auth/b2b-session";
 import type { B2BIdentity } from "@/features/auth/b2b-auth-api";
 import { sampleGroupRequests } from "@/features/group-requests/group-requests.fixture";
 import type { GroupRequest, NewGroupRequest } from "@/features/group-requests/group-request-types";
-import {
-  rentalTotal,
-  rentalSchema,
-  demoVehicles,
-  type RentalSelection,
-  type RentalDriver,
-  type RentalRecord,
-  type RentalStatus,
-} from "@/features/car-rental/rental-model";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
 import { localToday } from "@/features/home/schemas/hotel-search.schema";
@@ -32,16 +23,6 @@ import type {
   DemoNotification,
 } from "./types";
 interface DemoContextValue {
-  rentalPolicyAcknowledged: boolean;
-  acknowledgeRentalPolicy: (accepted: boolean) => void;
-  rentalSelection: RentalSelection | null;
-  rentalDriver: RentalDriver | null;
-  rentals: RentalRecord[];
-  selectRental: (selection: RentalSelection) => void;
-  saveRentalDriver: (driver: RentalDriver) => void;
-  createRental: (status: Exclude<RentalStatus, "cancelled">) => string | null;
-  cancelRental: (id: string) => void;
-  modifyRental: (id: string, selection: RentalSelection) => void;
   demoSessionActive: boolean;
   signIn: (email: string, password: string) => boolean;
   /** Clears local state. Resolves "unconfirmed" when the server could not confirm a real sign-out. */
@@ -119,11 +100,6 @@ function profileFromIdentity(identity: B2BIdentity): AgencyProfile {
 export function DemoProvider({ children }: { children: ReactNode }) {
   const demoSessionActive = useAppSessionActive();
   const b2b = useB2BSession();
-  const [rentalSelection, setRentalSelection] =
-    useState<RentalSelection | null>(null);
-  const [rentalPolicyAcknowledged, setRentalPolicyAcknowledged] = useState(false);
-  const [rentalDriver, setRentalDriver] = useState<RentalDriver | null>(null);
-  const [rentals, setRentals] = useState<RentalRecord[]>([]);
   const [policyAcknowledged, setPolicyAcknowledged] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
   const [paymentDetailsPrepared, setPaymentDetailsPrepared] = useState(false);
@@ -136,85 +112,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [allGroupRequests, setAllGroupRequests] = useState<GroupRequest[]>(() => [...sampleGroupRequests]);
   const currentUserId = demoSessionActive ? demoUserIds.current : null;
   const value: DemoContextValue = {
-    rentalPolicyAcknowledged,
-    acknowledgeRentalPolicy: setRentalPolicyAcknowledged,
-    rentalSelection,
-    rentalDriver,
-    rentals,
-    selectRental: (next) => {
-      if (
-        !rentalSchema.safeParse(next.criteria).success ||
-        !demoVehicles.some((v) => v.id === next.vehicleId && v.available)
-      )
-        return;
-      setRentalPolicyAcknowledged(false);
-      setRentalSelection(next);
-      setRentalDriver(null);
-    },
-    saveRentalDriver: driver => { setRentalDriver(driver); setRentalPolicyAcknowledged(false); },
-    createRental: (status) => {
-      const ownerId = appSession.currentUserId();
-      if (!ownerId || !rentalSelection || !rentalDriver || !rentalPolicyAcknowledged) return null;
-      const id = `RENTAL-DEMO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-      setRentals((current) => [
-        {
-          ...rentalSelection,
-          id,
-          ownerId,
-          driver: rentalDriver,
-          status,
-          total: rentalTotal(rentalSelection),
-          timeline: [`Demo ${status}`],
-        },
-        ...current,
-      ]);
-      setRentalSelection(null);
-      setRentalDriver(null);
-      return id;
-    },
-    cancelRental: (id) =>
-      setRentals((current) =>
-        current.map((r) =>
-          r.id === id && ["confirmed", "pending"].includes(r.status)
-            ? {
-                ...r,
-                status: "cancelled",
-                timeline: [
-                  ...r.timeline,
-                  "Cancellation simulated — no supplier change",
-                ],
-              }
-            : r,
-        ),
-      ),
-    modifyRental: (id, selection) => {
-      if (!rentalSchema.safeParse(selection.criteria).success) return;
-      setRentals((current) =>
-        current.map((r) =>
-          r.id === id &&
-          r.vehicleId === selection.vehicleId &&
-          ["confirmed", "pending"].includes(r.status)
-            ? {
-                ...r,
-                ...selection,
-                total: rentalTotal(selection),
-                timeline: [
-                  ...r.timeline,
-                  "Modification simulated — no supplier change",
-                ],
-              }
-            : r,
-        ),
-      );
-    },
     demoSessionActive,
     signIn: demoAuth.signIn,
     signOut: () => {
       const result = appSession.signOut();
-      setRentalSelection(null);
-      setRentalDriver(null);
-      setRentals([]);
-      setRentalPolicyAcknowledged(false);
       setSelection(null);
       setPolicyAcknowledged(false);
       setPaymentMethod(null);
@@ -304,7 +205,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     currentUserId,
     tickets: ownedTickets(allTickets, currentUserId),
     createTicket: (input) => {
-      const access = resolveBookingAccess(input.bookingType, input.bookingId, { records, rentals }, currentUserId);
+      const access = resolveBookingAccess(input.bookingId, records, currentUserId);
       if (access.state !== "ok" || !access.categories.includes(input.category)) return null;
       const now = new Date().toISOString();
       const reference = `TKT-LOCAL-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;

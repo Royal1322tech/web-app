@@ -10,7 +10,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
       const writes: string[] = [];
       page.on("request", request => { if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method())) writes.push(request.url()); });
-      await visit(page, "/car-rental");
+      await visit(page, "/transportation");
       await selectLanguage(page, locale);
       await closeHeaderMenu(page);
       await page.locator('.rental-service-card[href="/contact?subject=airport-transfers"]').click();

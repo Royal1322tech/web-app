@@ -16,7 +16,7 @@ const heroes: Record<string, { in?: Hero; out?: Hero }> = {
   "/": { in: { src: "/images/home/hero/maldives-ai.png", sizes: "100vw" }, out: welcome },
   "/welcome": { out: welcome },
   "/search": {},
-  "/car-rental": { in: { src: "/images/rental/luxury-arrival.webp", sizes: "(max-width: 1320px) 100vw, 1280px" } },
+  "/transportation": { in: { src: "/images/rental/luxury-arrival.webp", sizes: "(max-width: 1320px) 100vw, 1280px" } },
   "/contact": { in: { src: "/images/home/cinematic/coastal-resort.png", sizes: "100vw" }, out: { src: "/images/home/cinematic/coastal-resort.png", sizes: "100vw" } },
 };
 

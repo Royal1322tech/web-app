@@ -1028,3 +1028,5 @@
   /* The header arrow already goes back: page-level "Back to …" links aren't repeated. */
   .workspace[data-workspace-mobile] .workspace-page-back { display: none; }
 }
+/* Email addresses and phone numbers read left to right in Arabic too. */
+.workspace input[type=email], .workspace input[type=tel] { direction: ltr; text-align: start; }

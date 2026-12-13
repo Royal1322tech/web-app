@@ -933,23 +933,18 @@ test.describe("B2B hotel search: responsive layout (mocked API)", () => {
   }
 });
 
-test.describe("Car Rental services", () => {
+test.describe("Transportation services", () => {
   for (const width of [320, 768, 1440]) {
-    test(`${width}px: Self-Drive Rental and Airport Transfers only, balanced and within the page`, async ({ page }) => {
+    test(`${width}px: without car with driver, Airport Transfers alone is centred within the page`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await signedIn(page, () => preview({ total: 0 }));
-      await page.goto(APP + "/car-rental");
+      await page.goto(APP + "/transportation");
       const cards = page.locator(".rental-service-card");
-      await expect(cards.locator("strong")).toHaveText(["Self-Drive Rental", "Airport Transfers"]);
-      const boxes = await Promise.all((await cards.all()).map((card) => card.boundingBox()));
-      if (width > 800) {
-        expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(2); // side by side
-        expect(Math.abs(boxes[0]!.width - boxes[1]!.width)).toBeLessThan(2);
-      } else {
-        expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y); // stacked
-      }
+      await expect(cards.locator("strong")).toHaveText(["Airport Transfers"]);
+      const box = (await cards.boundingBox())!;
+      expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(12);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-      await cards.filter({ hasText: "Airport Transfers" }).click();
+      await cards.click();
       await expect(page).toHaveURL(/\/contact\?subject=airport-transfers$/);
     });
   }

@@ -1,10 +1,10 @@
 import { RentalLanding } from "@/features/car-rental/rental-landing";
 import { CatalogShell } from "@/features/hotels/components/catalog-shell";
 import { useLocale } from "@/features/localization/locale-provider";
-export default function CarRentalPage() {
+export default function TransportationPage() {
   const { t } = useLocale();
   return (
-    <CatalogShell title={t("Car Rental", "تأجير السيارات")} showPreview={false}>
+    <CatalogShell title={t("Transportation", "خدمات النقل")} showPreview={false}>
       <RentalLanding />
     </CatalogShell>
   );

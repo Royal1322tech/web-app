@@ -22,12 +22,12 @@ test("booking records omit catalogue actions while search results keep them", as
 });
 
 test("transactional flows hide the account navigation and account pages keep it", async ({ page }) => {
-  for (const route of ["/booking/summary", "/booking/guests", "/car-rental/search", "/car-rental/summary"]) {
+  for (const route of ["/booking/summary", "/booking/guests"]) {
     await visit(page, route);
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Workspace navigation" })).toHaveCount(0);
   }
-  for (const route of ["/profile", "/car-rental/bookings", "/bookings/DEMO-1001/voucher"]) {
+  for (const route of ["/profile", "/tickets", "/bookings/DEMO-1001/voucher"]) {
     await visit(page, route);
     await expect(page.getByRole("navigation", { name: "Workspace navigation" })).toHaveCount(1);
   }
@@ -39,7 +39,7 @@ test("navigation labels are consistent across header, workspace and breadcrumbs"
   await expect(page.getByRole("navigation", { name: "Workspace navigation" })).toHaveCount(0);
   await visit(page, "/transactions");
   const workspace = page.getByRole("navigation", { name: "Workspace navigation" });
-  for (const label of ["My Bookings", "My Rentals", "My Profile", "Wallet"]) {
+  for (const label of ["My Bookings", "My Tickets", "My Profile", "Wallet"]) {
     await expect(workspace.getByRole("link", { name: label, exact: true })).toBeVisible();
   }
   await expect(workspace.getByRole("link", { name: "Credit balance" })).toHaveCount(0);
@@ -54,11 +54,11 @@ for (const locale of ["en", "ar"] as const) {
   test(`workspace navigation: hidden on phones, the active section kept in view on tablets in ${locale}`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.addInitScript(value => localStorage.setItem("royal-vacation.locale", value), locale);
-    await visit(page, "/car-rental/bookings");
+    await visit(page, "/tickets");
     const track = page.locator(".workspace-nav__track");
     await expect(track).toBeHidden();
     await page.setViewportSize({ width: 768, height: 1024 });
-    await visit(page, "/car-rental/bookings");
+    await visit(page, "/tickets");
     await expect(track).toBeVisible();
     await visit(page, "/account/settings");
     const [bar, active] = await page.evaluate(() => [

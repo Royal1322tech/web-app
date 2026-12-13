@@ -35,7 +35,7 @@ export function TicketBookingSummary({ booking, heading }: { booking: TicketBook
       )}
       <div className="ticket-booking__body">
         <p className="ticket-booking__type">
-          <Icon name={booking.bookingType === "hotel" ? "building" : "car"} />
+          <Icon name="building" />
           {labels.bookingType[booking.bookingType]}
         </p>
         <h2 id={headingId}>{heading ?? t("Related booking", "الحجز المرتبط")}</h2>
@@ -44,7 +44,7 @@ export function TicketBookingSummary({ booking, heading }: { booking: TicketBook
           <div><dt>{t("Booking reference", "مرجع الحجز")}</dt><dd><bdi>{booking.bookingReference}</bdi></dd></div>
           <div><dt>{t("Booking type", "نوع الحجز")}</dt><dd>{labels.bookingType[booking.bookingType]}</dd></div>
           <div>
-            <dt>{booking.bookingType === "hotel" ? t("Stay", "الإقامة") : t("Rental dates", "تواريخ التأجير")}</dt>
+            <dt>{t("Stay", "الإقامة")}</dt>
             <dd><time dateTime={booking.startDate}>{labels.date(booking.startDate)}</time> – <time dateTime={booking.endDate}>{labels.date(booking.endDate)}</time></dd>
           </div>
           <div><dt>{t("Booking status", "حالة الحجز")}</dt><dd><span className={`ticket-stage ticket-stage--${booking.stage}`}>{labels.stage[booking.stage]}</span></dd></div>

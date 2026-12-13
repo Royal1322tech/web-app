@@ -173,4 +173,4 @@ export function useFocusOnMount<T extends HTMLElement>() {
   return ref;
 }
 
-export function BackToSearch() { const { t } = useLocale(); return <Link className="button button--outline" to="/car-rental/with-driver/search">{t("Check other vehicles", "تحقق من سيارات أخرى")}</Link>; }
+export function BackToSearch() { const { t } = useLocale(); return <Link className="button button--outline" to="/transportation/with-driver/search">{t("Check other vehicles", "تحقق من سيارات أخرى")}</Link>; }
