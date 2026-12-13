@@ -1,3 +1,9 @@
+# Bank transfer is the only payment method — 2026-12-13 (approved for staging release)
+- Owner: remove every other payment method and wait for the bank transfer endpoint. The payment step shows only "Bank Transfer — Test"; the wallet card, InstaPay, Fawry, card and the wallet "Confirm booking" button are gone.
+- The booking page asks for a transfer for any resumable draft. A confirmation already started is still followed ("Check with supplier").
+- While the endpoint is disabled no booking can be paid or confirmed; a draft can still be saved.
+- UI: account choice cards, copy buttons for reference, account number and IBAN, clearer steps; Arabic stay dates no longer garbled.
+
 # Test bank transfer and confirmation error — 2026-12-13 (approved for staging release)
 - "Bank Transfer — Test" on the payment step: `/api/v1/b2b/wallet-topups` (bank accounts, instructions, receipt, status). The client never confirms after approval. A request started in this browser is also followed on the booking page.
 - The amount sent is the draft's `agency_purchase_price` (the wallet debit); only the Customer Price is shown (owner, 2026-12-13; `6b73076` showed the amount). So the screen doesn't say how much to transfer: settle this before any real money.

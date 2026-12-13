@@ -766,7 +766,6 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
               reviewToken={review.review_token}
               occupancy={request.guests}
               nationality={request.residency}
-              expiresAt={step.review.expiresAt}
               expired={expired}
               onRefresh={onRefresh}
               stage={shown}

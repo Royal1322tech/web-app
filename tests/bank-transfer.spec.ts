@@ -69,7 +69,6 @@ async function toPayment(page: Page) {
   await page.locator("[data-policy-acknowledgement] input[type=checkbox]").check();
   await button(page, "Continue to Payment Details", "المتابعة إلى بيانات الدفع").click();
 }
-const chooseBank = (page: Page) => page.locator("[data-payment-method=bank-test] input").check({ force: true });
 const create = (page: Page) => button(page, "Create draft and transfer request", "إنشاء المسودة وطلب التحويل").click();
 const panel = (page: Page) => page.locator("[data-bank-transfer]");
 async function sendReceipt(page: Page) {
@@ -88,28 +87,54 @@ test("helpers: cents are computed without floating point, and a bad bank snapsho
   for (const bad of ["{", "[]", "null", "{}", null]) expect(parseBankSnapshot(bad)).toBeNull();
 });
 
-test("wallet stays the default, and nothing is asked until the test transfer is chosen", async ({ page }) => {
+test("bank transfer is the only method, and the account is shown without choosing", async ({ page }) => {
   const calls = await mock(page);
   await toPayment(page);
-  await expect(page.locator("[data-payment-method=wallet] input")).toBeChecked();
-  await expect(button(page, "Create booking draft", "إنشاء مسودة حجز")).toBeEnabled();
-  expect(calls.accounts).toHaveLength(0);
+  await expect(page.locator("[data-payment-method]")).toHaveCount(1);
+  await expect(page.locator("[data-bank-accounts]")).toContainText("Test Bank");
+  await expect(page.locator("[data-bank-accounts] input")).toBeChecked();
+  await expect(page.locator("[data-booking-step=payment]")).not.toContainText(/wallet|InstaPay|Fawry/i);
+  expect(calls.accounts).toHaveLength(1);
 });
 
-test("disabled on the server: it says so, falls back to the wallet and asks only once", async ({ page }) => {
+test("with several accounts one must be chosen", async ({ page }) => {
+  const calls = await mock(page, { accounts: () => ({ json: [account, { ...account, id: 2, bank_name: "Second Bank" }] }) });
+  await toPayment(page);
+  const submit = button(page, "Create draft and transfer request", "إنشاء المسودة وطلب التحويل");
+  await expect(submit).toBeDisabled();
+  // Each account is one row: the radio sits beside the bank's name.
+  const [radio, name] = await Promise.all([page.locator("[data-bank-accounts] input").first().boundingBox(), page.locator("[data-bank-accounts] strong").first().boundingBox()]);
+  expect(Math.abs(radio!.y + radio!.height / 2 - (name!.y + name!.height / 2))).toBeLessThan(20);
+  await page.locator("[data-bank-accounts]").getByRole("radio", { name: /Second Bank/ }).check();
+  await submit.click();
+  await expect(panel(page)).toHaveAttribute("data-bank-transfer", "instructions");
+  expect(calls.instructions[0].postDataJSON().bank_account_id).toBe(2);
+});
+
+test("disabled on the server: it says so, asks only once, and only an unpaid draft can be saved", async ({ page }) => {
   const calls = await mock(page, { accounts: () => ({ status: 403, json: { message: "SERVER WORDING" } }) });
   await toPayment(page);
-  await chooseBank(page);
   await expect(page.locator("[data-bank-unavailable]")).toHaveText("Test bank transfer is currently unavailable");
-  await expect(page.locator("[data-payment-method=bank-test] input")).toBeDisabled();
-  await expect(page.locator("[data-payment-method=wallet] input")).toBeChecked();
-  await expect(button(page, "Create booking draft", "إنشاء مسودة حجز")).toBeEnabled();
-  await button(page, "Back", "رجوع").click();
-  await button(page, "Continue to Payment Details", "المتابعة إلى بيانات الدفع").click();
-  await expect(page.locator("[data-bank-unavailable]")).toBeVisible();
+  await expect(page.locator("[data-payment-unavailable]")).toContainText("Bookings can't be paid right now.");
   await expect(page.getByText("SERVER WORDING")).toHaveCount(0);
+  await button(page, "Create booking draft", "إنشاء مسودة حجز").click();
+  await expect(page.locator("[data-transfer-not-requested]")).toBeVisible();
+  await expect(page.locator("[data-confirm-view]")).toHaveCount(0);
   expect(calls.accounts).toHaveLength(1);
   expect(calls.instructions).toHaveLength(0);
+});
+
+test("the booking page asks for a transfer for a draft that has none", async ({ page }) => {
+  const calls = await mock(page);
+  await page.goto(`${APP}/bookings/${BOOKING}`);
+  const start = page.locator("[data-transfer-start]");
+  await expect(start).toContainText("Test Bank");
+  expect(calls.instructions).toHaveLength(0);
+  await start.getByRole("button", { name: "Get transfer details" }).dblclick();
+  await expect(panel(page)).toHaveAttribute("data-bank-transfer", "instructions");
+  expect(calls.instructions).toHaveLength(1);
+  expect(calls.instructions[0].postDataJSON()).toMatchObject({ booking_id: BOOKING, amount_cents: 41418, bank_account_id: 1 });
+  await expect(page.locator("body")).not.toContainText("414.18");
 });
 
 test("request → bank details → receipt → Admin review → approval is followed, and nothing is confirmed by the client", async ({ page }) => {
@@ -120,7 +145,6 @@ test("request → bank details → receipt → Admin review → approval is foll
     status: () => ({ json: { booking_id: BOOKING, status: "draft", confirmation_state: "processing", confirmed_at: null } }),
   });
   await toPayment(page);
-  await chooseBank(page);
   await expect(page.locator("[data-bank-accounts]")).toContainText("Test Bank");
   await create(page);
 
@@ -134,7 +158,11 @@ test("request → bank details → receipt → Admin review → approval is foll
   }
   await expect(panel(page).locator("[data-transfer-detail=expires]")).toBeVisible();
   await expect(panel(page)).not.toContainText("414.18"); // the agency price is sent, never shown
-  // No wallet confirmation while a transfer is under way.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await panel(page).getByRole("button", { name: "Copy IBAN" }).click();
+  await expect(panel(page).getByRole("button", { name: "IBAN copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(account.iban);
+  // No wallet confirmation is offered.
   await expect(page.locator("[data-confirm-view]")).toHaveCount(0);
 
   const send = button(page, "Send receipt", "إرسال الإيصال");
@@ -179,7 +207,6 @@ test("request → bank details → receipt → Admin review → approval is foll
 test("an unanswered request is retried with the same key and payload", async ({ page }) => {
   const calls = await mock(page, { instructions: (_, call) => (call === 1 ? { status: 503 } : { status: 201, json: request("instructions") }) });
   await toPayment(page);
-  await chooseBank(page);
   await create(page);
   await expect(panel(page).locator("[data-transfer-failure=unavailable]")).toBeVisible();
   await button(page, "Try again", "حاول مرة أخرى").click();
@@ -194,7 +221,6 @@ test("a failed upload keeps the file and the acceptance; a lost reply is checked
     show: (_, call) => ({ json: request(call === 1 ? "pending" : "pending") }),
   });
   await toPayment(page);
-  await chooseBank(page);
   await create(page);
   await sendReceipt(page);
   await expect(panel(page).locator("[data-transfer-failure=validation]")).toContainText("Choose a JPEG, PNG or WebP image");
@@ -209,20 +235,19 @@ test("a failed upload keeps the file and the acceptance; a lost reply is checked
 test("an expired offer asks for fresh pricing", async ({ page }) => {
   await mock(page, { instructions: () => ({ status: 410 }) });
   await toPayment(page);
-  await chooseBank(page);
   await create(page);
   await expect(panel(page).locator("[data-transfer-expired]")).toContainText("expired");
   await expect(panel(page).getByRole("button", { name: "Refresh rates" })).toBeVisible();
 });
 
-test("a rejected transfer shows the reason and leaves the wallet confirmation available", async ({ page }) => {
+test("a rejected transfer shows the reason and no other way to pay", async ({ page }) => {
   await mock(page, { submit: () => ({ json: request("rejected", { rejection_reason: "Unreadable receipt" }) }) });
   await toPayment(page);
-  await chooseBank(page);
   await create(page);
   await sendReceipt(page);
   await expect(panel(page).locator("[data-rejection-reason]")).toContainText("Unreadable receipt");
-  await expect(page.locator("[data-confirm-view=draft]")).toBeVisible();
+  await expect(panel(page)).toContainText("Contact Royal Vacation before transferring again.");
+  await expect(page.locator("[data-confirm-view]")).toHaveCount(0);
 });
 
 for (const width of [320, 768, 1440]) {
@@ -230,7 +255,6 @@ for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await mock(page, { locale: "ar" });
     await toPayment(page);
-    await chooseBank(page);
     await create(page);
     await expect(panel(page)).toContainText("تحويل بنكي — تجريبي");
     await expect(panel(page)).toHaveAttribute("data-bank-transfer", "instructions");

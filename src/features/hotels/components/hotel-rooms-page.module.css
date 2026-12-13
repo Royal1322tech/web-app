@@ -268,24 +268,10 @@
 .stepActions :global(.button) { min-height: 44px; }
 
 
-.paymentMethods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .reviewDetails { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: #f8fafc; }
 .reviewDetails dt { color: var(--muted); font-size: 12.5px; font-weight: var(--weight-semibold); }
 .reviewDetails dd { margin: 2px 0 0; color: var(--rv-navy); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
 @media (max-width: 479px) { .reviewDetails { grid-template-columns: minmax(0, 1fr); } }
-.paymentMethods legend { padding: 0 8px; color: var(--rv-navy); font-weight: var(--weight-semibold); }
-.paymentMethod { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) 20px; align-items: center; gap: 12px; min-width: 0; min-height: 76px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-.paymentMethod > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.paymentMethod[data-supported] { border-color: var(--teal, #0f6f74); background: color-mix(in srgb, var(--teal, #0f6f74) 7%, white); box-shadow: 0 0 0 1px var(--teal, #0f6f74); }
-.paymentMethod[aria-disabled] { background: #f7f9fb; color: var(--muted); cursor: not-allowed; }
-.paymentMethod[aria-disabled] > svg { color: #8a97a5; }
-.paymentMethod:focus-within { outline: 3px solid color-mix(in srgb, var(--teal, #0f6f74) 35%, transparent); outline-offset: 2px; }
-.paymentSoon { justify-self: start; padding: 2px 8px; border-radius: 999px; background: #eef2f6; color: #4f5d6b; font-size: 11.5px; font-style: normal; font-weight: var(--weight-bold); }
-.paymentMethod > svg { width: 24px; height: 24px; color: var(--royal, #0b4a8b); }
-.paymentMethod span { display: grid; gap: 4px; min-width: 0; }
-.paymentMethod strong { color: var(--rv-navy); }
-.paymentMethod small { color: var(--muted); line-height: 1.45; }
-.paymentMethod .paymentCheck { width: 20px; height: 20px; color: var(--teal, #0f6f74); }
 .paymentPrices { display: grid; gap: 8px; margin: 0; }
 .paymentPrices > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 14px 16px; border-radius: 12px; background: var(--subtle, #f4f7fb); }
 .paymentPrices dt { color: var(--muted); }
@@ -332,7 +318,6 @@
 .policyStep { display: grid; gap: var(--space-3); min-width: 0; }
 .policyTitle { margin: 0; color: var(--navy); font-size: var(--font-size-lg); font-weight: var(--weight-semibold); outline: none; }
 .policyTitle:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 4px; }
-@media (max-width: 620px) { .paymentMethods { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
 
 /* Tablets: the summary moves under the steps. */
 @media (max-width: 1023px) {

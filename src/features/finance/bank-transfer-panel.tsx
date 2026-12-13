@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { Icon } from "@/components/ui/icon";
 import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
-import { announceFinanceChange, confirmationView, getBookingConfirmation, type BookingConfirmation } from "@/features/bookings/live/b2b-booking-confirm";
+import { announceFinanceChange, confirmationView, getBookingConfirmation, type BookingConfirmation, type ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
 import confirmStyles from "@/features/bookings/live/booking-confirm.module.css";
 import { useLocale } from "@/features/localization/locale-provider";
 import { ApiError } from "@/lib/api/client";
@@ -33,6 +34,9 @@ type Text = [en: string, ar: string];
 /** Always read left to right, whatever the page's direction; names and dates follow their own text. */
 const latinRows = new Set(["customer-price", "reference", "account-number", "iban"]);
 
+/** What gets typed into a banking app can be copied. */
+const copyRows = new Set(["reference", "account-number", "iban"]);
+
 const failureText: Record<TransferFailure | "blocked", Text> = {
   signed_out: ["Your session has ended. Sign in again.", "انتهت جلستك. سجّل الدخول مرة أخرى."],
   disabled: ["Test bank transfer is currently unavailable", "التحويل البنكي التجريبي غير متاح حاليًا"],
@@ -57,10 +61,10 @@ const fieldText: Record<string, Text> = {
 };
 
 const statusText: Record<TransferStatus, { title: Text; text: Text }> = {
-  instructions: { title: ["Transfer details", "بيانات التحويل"], text: ["Upload the receipt for this request below.", "ارفع إيصال هذا الطلب بالأسفل."] },
+  instructions: { title: ["Transfer details", "بيانات التحويل"], text: ["Transfer to this account, then upload the receipt below.", "حوّل إلى هذا الحساب، ثم ارفع الإيصال بالأسفل."] },
   pending: { title: ["Pending Admin review", "بانتظار مراجعة الإدارة"], text: ["The receipt was received. Nothing has been added to the wallet and the booking isn't confirmed.", "تم استلام الإيصال. لم يُضف أي رصيد للمحفظة ولم يتأكد الحجز."] },
   approved: { title: ["Transfer approved", "تمت الموافقة على التحويل"], text: ["The test wallet was credited and the booking continues automatically. Approval alone doesn't mean the booking is confirmed.", "أُضيف الرصيد لمحفظة التجربة ويستمر الحجز تلقائيًا. الموافقة وحدها لا تعني تأكيد الحجز."] },
-  rejected: { title: ["Transfer rejected", "تم رفض التحويل"], text: ["Nothing was added to the wallet.", "لم يُضف أي رصيد للمحفظة."] },
+  rejected: { title: ["Transfer rejected", "تم رفض التحويل"], text: ["Nothing was added to the wallet. Contact Royal Vacation before transferring again.", "لم يُضف أي رصيد للمحفظة. تواصل مع رويال فاكيشن قبل التحويل مرة أخرى."] },
 };
 
 const stateText: Record<string, Text> = {
@@ -85,7 +89,7 @@ const failureOf = (error: unknown): Failure => ({
  * The test bank transfer for one booking draft: request, bank details, receipt, then the Admin review
  * and the booking's own status. It never confirms a booking.
  */
-export function BankTransferPanel({ bookingId, amount, customerTotal, currency, bankAccountId, onRefreshRates, onHold }: {
+export function BankTransferPanel({ bookingId, amount, customerTotal, currency, bankAccountId, onRefreshRates, onViewChange }: {
   bookingId: string;
   /** The amount the request is created for, as the draft gave it. It's the agency price: never render it. */
   amount: string | null;
@@ -95,8 +99,8 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
   /** The chosen account, for a new request. */
   bankAccountId: number | null;
   onRefreshRates?: () => void;
-  /** True while a request exists (or may exist) and isn't rejected: don't also offer a wallet confirmation. */
-  onHold?: (hold: boolean) => void;
+  /** Told the booking's state once it's read after an approval, e.g. to show a Result step. */
+  onViewChange?: (view: ConfirmationView) => void;
 }) {
   const { t, locale } = useLocale();
   const lang = locale === "ar" ? "ar" : "en";
@@ -116,6 +120,7 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
   const pending = useRef(false);
   const signal = useRef<AbortSignal | undefined>(undefined);
   const shownStatus = useRef<TransferStatus | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
 
   const remember = useCallback((next: TransferRecord | null) => {
     record.current = next;
@@ -215,9 +220,8 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
   }, []);
 
   const status = transfer?.status ?? null;
-  useEffect(() => { onHold?.(status ? status !== "rejected" : !failure || record.current !== null); }, [status, failure, onHold]);
-
   const view = booking ? confirmationView(booking.status, booking.confirmation_state, booking.confirmed_at) : null;
+  useEffect(() => { if (view) onViewChange?.(view); }, [view, onViewChange]);
   const waitUntil = failure?.retryAt ?? 0;
   const watching = status === "pending" || (status === "approved" && view !== "confirmed" && view !== "failed");
   const polling = watching && now < pollUntil;
@@ -250,6 +254,10 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
     setFile(valid ? next! : null);
     setFileError(!!next && !valid);
     setFailure(null);
+  }
+
+  function copy(key: string, value: string) {
+    void navigator.clipboard?.writeText(value).then(() => setCopied(key), () => setCopied(null));
   }
 
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -307,7 +315,19 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
             {view && <p data-booking-status={view}>{t("Booking status", "حالة الحجز")}: {view === "confirmed" ? t("Confirmed", "مؤكد") : view === "failed" ? t("Not confirmed", "غير مؤكد") : t("Not confirmed yet", "لم يتأكد بعد")}</p>}
           </div>
           <dl className={styles.details}>
-            {rows.map(([key, label, value]) => value && <div key={key} data-transfer-detail={key}><dt>{t(...label)}</dt><dd><bdi dir={latinRows.has(key) ? "ltr" : "auto"}>{value}</bdi></dd></div>)}
+            {rows.map(([key, label, value]) => value && (
+              <div key={key} data-transfer-detail={key}>
+                <dt>{t(...label)}</dt>
+                <dd>
+                  <bdi dir={latinRows.has(key) ? "ltr" : "auto"}>{value}</bdi>
+                  {copyRows.has(key) && (
+                    <button type="button" className={styles.copy} aria-label={copied === key ? t(`${label[0]} copied`, `تم نسخ ${label[1]}`) : t(`Copy ${label[0]}`, `نسخ ${label[1]}`)} onClick={() => copy(key, value)}>
+                      <Icon name={copied === key ? "check" : "copy"} aria-hidden="true" />
+                    </button>
+                  )}
+                </dd>
+              </div>
+            ))}
           </dl>
           {!bank && <p className={confirmStyles.warning} role="alert">{t("The bank details couldn't be read. Don't send a receipt; contact support.", "تعذرت قراءة بيانات البنك. لا ترسل إيصالًا، وتواصل مع الدعم.")}</p>}
         </>

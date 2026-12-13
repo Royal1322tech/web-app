@@ -6,6 +6,7 @@ import { useB2BSession } from "@/features/auth/b2b-session";
 import { Workspace } from "@/features/demo/shared";
 import { readTransferRecord } from "@/features/finance/bank-transfer";
 import { BankTransferPanel } from "@/features/finance/bank-transfer-panel";
+import { BankTransferStart } from "@/features/finance/bank-transfer-start";
 import { useLocale } from "@/features/localization/locale-provider";
 import { BookingTicketsSection } from "@/features/support/live-support-pages";
 import { bookingAcceptsTickets } from "@/features/support/b2b-support";
@@ -63,7 +64,7 @@ function BookingDetail({ booking, refetch }: { booking: BookingDetail; refetch: 
   // A test bank transfer started for this booking in this browser is followed here.
   const session = useB2BSession();
   const [transferRecord] = useState(() => (session.status === "active" ? readTransferRecord(`${session.identity.company.id}:${session.identity.user.id}`, booking.booking_id) : null));
-  const [transferHold, setTransferHold] = useState(transferRecord !== null);
+  const [transferAccount, setTransferAccount] = useState<number | null>(transferRecord?.bankAccountId ?? null);
 
   const lead = booking.guests.find((guest) => guest.is_lead);
   const adults = booking.guests.filter((guest) => guest.guest_type !== "child").length;
@@ -113,16 +114,15 @@ function BookingDetail({ booking, refetch }: { booking: BookingDetail; refetch: 
       </header>
 
       <div className={styles.grid}>
-        {isDraft && (transferRecord || booking.confirmation_state || booking.can_resume_draft !== false) && (
+        {isDraft && (transferAccount !== null || booking.confirmation_state || booking.can_resume_draft !== false) && (
           <div className={styles.areaConfirm}>
-            {transferRecord && <BankTransferPanel bookingId={booking.booking_id} amount={booking.agency_purchase_price} customerTotal={booking.customer_total} currency={booking.currency} bankAccountId={transferRecord.bankAccountId} onHold={setTransferHold} />}
-            {/* While a transfer is under way the wallet isn't offered; a confirmation already started is still followed. */}
-            {(booking.confirmation_state || (booking.can_resume_draft !== false && !transferHold)) && (
+            {transferAccount !== null
+              ? <BankTransferPanel bookingId={booking.booking_id} amount={booking.agency_purchase_price} customerTotal={booking.customer_total} currency={booking.currency} bankAccountId={transferAccount} />
+              : !booking.confirmation_state && <BankTransferStart amount={booking.agency_purchase_price} currency={booking.currency} onStart={setTransferAccount} />}
+            {/* A confirmation that already started is still followed; no new wallet confirmation is offered. */}
+            {booking.confirmation_state && (
               <BookingConfirmPanel
                 bookingId={booking.booking_id}
-                agencyPurchasePrice={booking.agency_purchase_price}
-                customerTotal={booking.customer_total}
-                currency={booking.currency}
                 initial={{ booking_id: booking.booking_id, status: booking.status, confirmation_state: booking.confirmation_state, confirmed_at: booking.confirmed_at }}
               />
             )}

@@ -1,4 +1,3 @@
-import { formatMoney } from "@/lib/money";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { b2bSession } from "@/features/auth/b2b-session";
@@ -56,23 +55,14 @@ const failureText: Record<ConfirmFailure, Text> = {
 };
 
 /**
- * Confirms a booking draft (API builds). The Confirm booking click is the explicit authorization of the
- * wallet debit (its amount, the agency price, isn't displayed); one confirmation request runs at a time. A response is shown as confirmed only when
- * the backend says confirmed. An unknown outcome is never retried automatically: the status is read
- * instead, and "Check with supplier" reconciles the same attempt on request.
+ * Follows a confirmation that has already started (API builds). There is no new wallet confirmation:
+ * bookings are paid by bank transfer (owner, 2026-12-13). A booking is shown as confirmed only when the
+ * backend says confirmed. An unknown outcome is never retried automatically: the status is read, and
+ * "Check with supplier" reconciles the same attempt on request.
  */
-export function BookingConfirmPanel({ bookingId, agencyPurchasePrice, customerTotal, currency, initial, expiresAt, onRefreshRates, onViewChange }: {
+export function BookingConfirmPanel({ bookingId, initial }: {
   bookingId: string;
-  /** The company wallet charge, from the draft. Without it the draft can't be confirmed here. */
-  agencyPurchasePrice: string | null;
-  customerTotal: string | null;
-  currency: string | null;
   initial: BookingConfirmation | null;
-  /** When the draft's prebook expires (10 minutes), if known. */
-  expiresAt?: number;
-  onRefreshRates?: () => void;
-  /** Told the backend's current state ("draft" until the confirmation is accepted), e.g. to show a Result step. */
-  onViewChange?: (view: ConfirmationView) => void;
 }) {
   const { t, locale } = useLocale();
   const id = useId();
@@ -88,9 +78,6 @@ export function BookingConfirmPanel({ bookingId, agencyPurchasePrice, customerTo
   useEffect(() => () => { alive.current = false; }, []);
 
   const view = state ? confirmationView(state.status, state.confirmation_state, state.confirmed_at) : "draft";
-  useEffect(() => { onViewChange?.(view); }, [view, onViewChange]);
-  const usd = (currency ?? "").toUpperCase() === "USD";
-  const expired = expiresAt !== undefined && now >= expiresAt && view === "draft";
   const waitSeconds = failure?.retryAt ? Math.max(0, Math.ceil((failure.retryAt - now) / 1000)) : 0;
 
   useEffect(() => {
@@ -153,53 +140,23 @@ export function BookingConfirmPanel({ bookingId, agencyPurchasePrice, customerTo
     }
   }
 
-  const money = (amount: string | null) => (amount ? formatMoney(amount, currency ?? "USD") : null);
   const copy = viewText[view];
-  const canConfirm = view === "draft" && usd && !!agencyPurchasePrice && !expired;
   return (
     <section className={styles.panel} aria-labelledby={`${id}-title`} data-confirm-view={view} aria-busy={!!busy}>
       <h3 id={`${id}-title`} className={styles.titleRow}><span className={styles.viewIcon} data-view={view} aria-hidden="true"><Icon name={viewIcon[view]} /></span>{t(...copy.title)}</h3>
       <p role="status" aria-live="polite">{t(...copy.text)}{view === "confirmed" && state?.confirmed_at && <> <bdi dir="ltr">{state.confirmed_at.slice(0, 16).replace("T", " ")} UTC</bdi></>}</p>
-
-      {view === "draft" && (
-        <>
-          {/* Customer price only: the wallet debit amount (the agency price) is never shown. */}
-          {money(customerTotal) && (
-            <dl className={styles.prices}>
-              <div data-price="customer"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd><bdi dir="ltr">{money(customerTotal)}</bdi></dd></div>
-            </dl>
-          )}
-          {!usd && <p className={styles.note} data-confirm-blocked="currency">{t("Confirmation is available for USD bookings only.", "التأكيد متاح لحجوزات الدولار الأمريكي فقط.")}</p>}
-          {usd && !agencyPurchasePrice && <p className={styles.note} data-confirm-blocked="price">{t("This draft can't be confirmed from this page. To book, choose the room again from the hotel's rates and confirm right after creating the draft, or contact Royal Vacation.", "لا يمكن تأكيد هذه المسودة من هذه الصفحة. للحجز، اختر الغرفة مرة أخرى من أسعار الفندق وأكّد مباشرة بعد إنشاء المسودة، أو تواصل مع رويال فاكيشن.")}</p>}
-          {expired && (
-            <p className={styles.warning} role="alert" data-confirm-blocked="expired">
-              {t("The price check for this draft has expired. Refresh the rates and create a new draft.", "انتهت صلاحية التحقق من سعر هذه المسودة. حدّث الأسعار وأنشئ مسودة جديدة.")}
-              {onRefreshRates && <button type="button" className="button button--outline" onClick={onRefreshRates}>{t("Refresh rates", "تحديث الأسعار")}</button>}
-            </p>
-          )}
-          {/* Owner decision (2026-12-07): no authorization checkbox and no debit amount (it is the agency price).
-              The deliberate Confirm booking click is the consent; accept_price is sent only from that click. */}
-          {canConfirm && <p className={styles.debitNote} data-debit-note>{t("Confirming this booking debits your company wallet.", "تأكيد هذا الحجز يخصم المبلغ من محفظة شركتك.")}</p>}
-        </>
-      )}
 
       {failure && (
         <p className={styles.warning} role="alert" data-confirm-failure={failure.kind}>
           {t(...failureText[failure.kind])}
           {waitSeconds > 0 && <> {t(`Try again in ${waitSeconds} seconds.`, `حاول مرة أخرى بعد ${waitSeconds} ثانية.`)}</>}
           {failure.kind === "insufficient_funds" && <> <Link to="/wallet">{t("View wallet", "عرض المحفظة")}</Link></>}
-          {failure.kind === "expired" && onRefreshRates && <button type="button" className="button button--outline" onClick={onRefreshRates}>{t("Refresh rates", "تحديث الأسعار")}</button>}
         </p>
       )}
       {polling && <p className={styles.note}>{t("Checking the status automatically…", "يتم التحقق من الحالة تلقائيًا…")}</p>}
       {isPollingView(view) && pollUntil !== null && !polling && <p className={styles.note}>{t("Still in progress. Check again later; don't create another booking for the same stay.", "ما زال قيد المعالجة. تحقق لاحقًا، ولا تنشئ حجزًا آخر للإقامة نفسها.")}</p>}
 
       <div className={styles.actions}>
-        {canConfirm && (
-          <button type="button" className="button button--primary" disabled={!!busy || waitSeconds > 0} onClick={() => void send()}>
-            {busy === "confirm" ? t("Confirming…", "جارٍ التأكيد…") : t("Confirm booking", "تأكيد الحجز")}
-          </button>
-        )}
         {canReconcile(view) && (
           <button type="button" className="button button--primary" disabled={!!busy || waitSeconds > 0} onClick={() => void send()}>
             {busy === "confirm" ? t("Checking with supplier…", "جارٍ التحقق مع المورد…") : t("Check with supplier", "التحقق مع المورد")}

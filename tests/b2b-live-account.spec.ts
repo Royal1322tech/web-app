@@ -136,8 +136,8 @@ test.describe("bookings (mocked API)", () => {
     await expect(detail).toContainText("Lead guest");
     await expect(detail).toContainText("isn't a confirmed reservation");
     await expect(detail.getByRole("button", { name: /cancel|pay|voucher/i })).toHaveCount(0);
-    // Without an agency purchase price in the details, the draft can't be confirmed from here.
-    await expect(detail.locator("[data-confirm-blocked=price]")).toBeVisible();
+    // Without an agency purchase price in the details, the draft can't be paid from here.
+    await expect(detail.locator("[data-transfer-blocked]")).toBeVisible();
     await expect(detail.getByRole("button", { name: "Confirm booking" })).toHaveCount(0);
     await expect(detail.locator("[data-ticket-eligible=false]")).toBeVisible();
     await page.goto(`${APP}/bookings/b0000000-0000-4000-8000-000000000999`);

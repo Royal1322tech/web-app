@@ -9,11 +9,6 @@
 .viewIcon[data-view="processing"], .viewIcon[data-view="preparing"], .viewIcon[data-view="wallet_held"] { background: #fff4e5; color: #b7731e; }
 .viewIcon[data-view="uncertain"], .viewIcon[data-view="manual_review"] { background: #eaf2fb; color: var(--royal, #0b4a8b); }
 .panel p { margin: 0; line-height: 1.55; }
-.prices { margin: 0; }
-.prices > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-width: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--subtle, #f4f7fb); }
-.prices dt { color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
-.prices dd { margin: 0; color: var(--navy); font-size: 24px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.debitNote { color: #34485f; font-size: 14px; font-weight: 600; }
 .note { color: var(--muted); font-size: 14px; }
 .warning { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #fff4e5; color: #7a4a00; font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3, 12px); }

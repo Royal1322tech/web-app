@@ -5,8 +5,8 @@ import { openHeaderTools, selectLanguage } from "./helpers/header";
 /*
  * The five booking steps after a price check (Summary, Guest details, Cancellation policy, Payment
  * details, Result), against MOCKED replies on the API build (port 4176 calls api.royal.test only).
- * Moving between steps sends nothing; the draft is created only by "Create booking draft", the wallet
- * is charged only by an accepted confirmation, and Result shows the backend's own state.
+ * Moving between steps sends nothing; the draft is created only from the payment step, the only way to
+ * pay is the test bank transfer, and Result shows the backend's own state.
  */
 const APP = "http://127.0.0.1:4176";
 const COMPANY = "8f14e45f-ceea-467a-9575-3c4b1f0b5c1a";
@@ -19,9 +19,12 @@ const customers = { current_page: 1, data: [{ id: "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2
 const draft = { customer_id: customers.data[0].id, order_id: "o-1", order_no: "ORD-TEST0000000001", booking_id: BOOKING, booking_no: "HTL-TEST0000000001", status: "draft", currency: "USD", customer_total: "108.15", agency_purchase_price: "103.00", next_step: "confirm", payment_collected: false, supplier_booking_created: false };
 const roomsUrl = `${APP}/hotels/rooms/8675779?${new URLSearchParams({ destination: "dubai", nationality: "EG", checkIn: "2030-12-10", checkOut: "2030-12-12", rooms: JSON.stringify([{ adults: 1, childAges: [] }]) })}`;
 const confirmedWords = /Booking Confirmed|Payment Successful|Reservation Confirmed/i;
+const account = { id: 1, bank_name: "Test Bank", account_name: "Royal Test Account", account_number: "000123456789", iban: "EG000000000000000000000000001" };
+const transfer = (status: string) => ({ id: 41, reference: "BT-TEST-0041", amount_cents: 10300, currency: "USD", bank_snapshot: JSON.stringify(account), status, expires_at: new Date(Date.now() + 600_000).toISOString(), has_receipt: status !== "instructions" });
+const PNG = { name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
 type Calls = Record<"rooms" | "select" | "prebook" | "customers" | "draft" | "confirm" | "status", Request[]>;
 
-async function mock(page: Page, options: { locale?: "en" | "ar"; confirm?: () => unknown; status?: () => unknown } = {}) {
+async function mock(page: Page, options: { locale?: "en" | "ar"; status?: () => unknown } = {}) {
   const calls: Calls = { rooms: [], select: [], prebook: [], customers: [], draft: [], confirm: [], status: [] };
   const unexpected: string[] = [];
   await page.addInitScript(({ token, companyId, locale }) => {
@@ -42,7 +45,11 @@ async function mock(page: Page, options: { locale?: "en" | "ar"; confirm?: () =>
     if (path.endsWith("/rooms/prebook")) { calls.prebook.push(request); return reply({ status: "rechecked", review_token: "c".repeat(48), expires_in_seconds: 600, price_changed: false, review_required: true, room_name: "Test Room", price, booking_enabled: false }); }
     if (path === "/api/v1/b2b/customers" && request.method() === "GET") { calls.customers.push(request); return reply(customers); }
     if (path === "/api/v1/b2b/bookings/draft") { calls.draft.push(request); return reply(draft, 201); }
-    if (/\/bookings\/[^/]+\/confirm$/.test(path) && options.confirm) { calls.confirm.push(request); return reply(options.confirm()); }
+    if (/\/bookings\/[^/]+\/confirm$/.test(path)) { calls.confirm.push(request); return reply({}, 500); }
+    if (path === "/api/v1/b2b/wallet-topups/bank-accounts") return reply([account]);
+    if (path === "/api/v1/b2b/wallet-topups/instructions") return reply(transfer("instructions"), 201);
+    if (path === "/api/v1/b2b/wallet-topups/41/submit") return reply(transfer("pending"));
+    if (path === "/api/v1/b2b/wallet-topups/41") return reply(transfer("approved"));
     if (/\/bookings\/[^/]+\/status$/.test(path) && options.status) { calls.status.push(request); return reply(options.status()); }
     unexpected.push(`${request.method()} ${path}`);
     return reply({}, 500);
@@ -70,7 +77,7 @@ const state = (status: string, confirmation_state: string | null, confirmed_at: 
 
 test.describe("five booking steps (mocked API)", () => {
   test("the steps run in order, keep what was entered, and send nothing until Create booking draft", async ({ page }) => {
-    const { calls, unexpected } = await mock(page, { confirm: () => state("draft", "processing"), status: () => state("confirmed", "confirmed", "2030-12-01T10:00:00.000000Z") });
+    const { calls, unexpected } = await mock(page, { status: () => state("draft", "processing") });
     await page.goto(roomsUrl);
     await page.getByRole("button", { name: "Select room" }).click();
     await expect(progress(page).locator("li")).toHaveCount(5);
@@ -107,15 +114,12 @@ test.describe("five booking steps (mocked API)", () => {
     await toPolicy(page);
     await toPayment(page);
 
-    // 4. Payment details: the company wallet (the only method the API supports) and the checked prices.
+    // 4. Payment details: the bank transfer is the only method.
     await expect(current(page)).toContainText("Payment Details");
-    await expect(page.locator("[data-payment-method=wallet]")).toContainText("Agency Credit · Company wallet");
-    await expect(page.locator("[data-payment-method=wallet] input")).toBeChecked();
-    for (const method of ["instapay", "fawry", "card"]) {
-      await expect(page.locator(`[data-payment-method=${method}] input`)).toBeDisabled();
-      await expect(page.locator(`[data-payment-method=${method}]`)).toContainText("Not available yet");
-    }
-    await expect(page.locator("[data-payment-unavailable]")).toBeVisible();
+    await expect(page.locator("[data-payment-method]")).toHaveCount(1);
+    await expect(page.locator("[data-payment-method=bank-test]")).toContainText("Bank Transfer — Test");
+    await expect(page.locator("[data-bank-accounts]")).toContainText("Test Bank");
+    await expect(page.locator("[data-booking-step=payment]")).not.toContainText(/wallet|InstaPay|Fawry|Card/i);
     await expect(page.locator("[data-price=agency-preview]")).toHaveCount(0);
     await expect(page.locator("[data-booking-step=payment]")).not.toContainText("USD 103.00");
     await expect(page.locator("[data-price=customer-preview]")).toContainText("USD 108.15");
@@ -125,39 +129,26 @@ test.describe("five booking steps (mocked API)", () => {
     expect({ rooms: calls.rooms.length, select: calls.select.length, prebook: calls.prebook.length }).toEqual(before);
     expect(calls.customers).toHaveLength(1);
 
-    await page.getByRole("button", { name: "Create booking draft" }).click();
+    await page.getByRole("button", { name: "Create draft and transfer request" }).click();
     await expect(page.getByRole("heading", { name: "Booking Draft Created" })).toBeVisible();
     expect(calls.draft).toHaveLength(1);
     // Once drafted, earlier steps are locked (the draft holds those details).
     await expect(progress(page).getByRole("button")).toHaveCount(0);
     await expect(current(page)).toContainText("Payment Details");
-    const confirm = page.getByRole("button", { name: "Confirm booking" });
-    await expect(confirm).toBeEnabled();
-    expect(calls.confirm).toHaveLength(0);
 
-    // 5. Result: only the backend's state. "Processing" isn't shown as confirmed.
-    await confirm.click();
+    // 5. Result: only after Royal approves, and only the backend's state.
+    const panel = page.locator("[data-bank-transfer]");
+    await panel.locator("input[type=file]").setInputFiles(PNG);
+    await panel.locator("input[type=checkbox]").check();
+    await page.getByRole("button", { name: "Send receipt" }).click();
+    await expect(current(page)).toContainText("Payment Details");
+    await page.getByRole("button", { name: "Refresh status" }).click();
     await expect(current(page)).toContainText("Result");
     await expect(page.locator("[data-booking-step=result]")).toContainText("05 · RESULT");
-    await expect(page.locator("[data-confirm-view=processing]")).toBeVisible();
+    await expect(panel.locator("[data-booking-status]")).toHaveText("Booking status: Not confirmed yet");
     await expect(page.locator("body")).not.toContainText(confirmedWords);
-    await expect(page.locator("[data-confirm-view=confirmed]")).toContainText("Booking confirmed", { timeout: 15000 });
-    expect(calls.confirm).toHaveLength(1);
+    expect(calls.confirm).toHaveLength(0);
     expect(unexpected).toEqual([]);
-  });
-
-  test("without a confirmation reply, Result never opens", async ({ page }) => {
-    await mock(page);
-    await page.goto(roomsUrl);
-    await page.getByRole("button", { name: "Select room" }).click();
-    await toGuests(page);
-    await fillGuest(page);
-    await toPolicy(page);
-    await toPayment(page);
-    await page.getByRole("button", { name: "Create booking draft" }).click();
-    await expect(page.locator("[data-confirm-view=draft]")).toBeVisible();
-    await expect(current(page)).toContainText("Payment Details");
-    await expect(progress(page).locator("li").last()).not.toHaveAttribute("aria-current", "step");
   });
 
   for (const locale of ["en", "ar"] as const) {
@@ -203,7 +194,7 @@ test.describe("five booking steps (mocked API)", () => {
   }
 
   for (const locale of ["en", "ar"] as const) {
-    test(`${locale}: the draft card is compact, Confirm is the only authorization and no debit amount is shown, and it fits 320px to 1920px`, async ({ page }) => {
+    test(`${locale}: the draft card is compact, the agency price is never shown, and the transfer fits 320px to 1920px`, async ({ page }) => {
       await mock(page, { locale });
       await page.setViewportSize({ width: 390, height: 900 });
       test.setTimeout(120_000);
@@ -213,18 +204,15 @@ test.describe("five booking steps (mocked API)", () => {
       await fillGuest(page);
       await toPolicy(page);
       await toPayment(page);
-      await button(page, "Create booking draft", "إنشاء مسودة حجز").click();
+      await button(page, "Create draft and transfer request", "إنشاء المسودة وطلب التحويل").click();
       const card = page.locator("[data-draft-state=created]");
       await expect(card).toBeVisible();
-      // No long draft description; the panel keeps the unconfirmed status.
+      // No long draft description; the transfer panel carries the status.
       await expect(card.locator("p")).toHaveCount(1);
-      await expect(page.locator("[data-confirm-view=draft] h3")).toBeVisible();
-      // Customer price is the only price; the exact debit is the mandatory authorization's label.
-      await expect(page.locator("[data-confirm-view=draft] dl > div")).toHaveCount(1);
-      // The wallet debit (agency price, USD 103.00) is never displayed; there is no checkbox.
+      await expect(page.locator("[data-bank-transfer=instructions]")).toBeVisible();
+      await expect(page.locator("[data-confirm-view]")).toHaveCount(0);
+      // The agency price (USD 103.00) is never displayed.
       await expect(page.locator("body")).not.toContainText("103.00");
-      await expect(page.locator("[data-confirm-view=draft] input[type=checkbox]")).toHaveCount(0);
-      await expect(button(page, "Confirm booking", "تأكيد الحجز")).toBeEnabled();
       for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 });
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
