@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { BrandLogo } from "@/components/brand-logo";
 import { BackLink } from "@/components/ui/back-link";
 import { Icon } from "@/components/ui/icon";
@@ -36,13 +36,15 @@ function DocumentShell({ title, children }: { title: string; children: (booking:
             <SystemState title={t("Booking couldn't be shown", "تعذر عرض الحجز")} description={state.failure === "not_found" ? t("This booking wasn't found in your company.", "لم يُعثر على هذا الحجز في شركتك.") : t("The booking can't be loaded right now. Please try again later.", "تعذر تحميل الحجز حاليًا. يرجى المحاولة لاحقًا.")} onRetry={["signed_out", "forbidden", "not_found"].includes(state.failure) ? undefined : retry} />
           </div>
         )}
-        {state.status === "done" && !bookingIsConfirmed(state.data) && (
+        {/* An offline booking's voucher is Royal's own PDF, downloaded from the booking page. */}
+        {state.status === "done" && state.data.source === "offline" && <Navigate to={back} replace />}
+        {state.status === "done" && state.data.source !== "offline" && !bookingIsConfirmed(state.data) && (
           <div data-document-state="not-confirmed">
             <BackLink to={back}>{t("Back to booking", "العودة إلى الحجز")}</BackLink>
             <SystemState title={t("No voucher for this booking yet", "لا توجد قسيمة لهذا الحجز بعد")} description={t("This page is available once the supplier has confirmed the booking.", "تتوفر هذه الصفحة بعد أن يؤكد المورد الحجز.")} />
           </div>
         )}
-        {state.status === "done" && bookingIsConfirmed(state.data) && (
+        {state.status === "done" && state.data.source !== "offline" && bookingIsConfirmed(state.data) && (
           <>
             <div className={styles.docToolbar}>
               <BackLink to={back} className="workspace-page-back">{t("Back to booking", "العودة إلى الحجز")}</BackLink>

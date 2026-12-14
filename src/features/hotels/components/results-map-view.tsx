@@ -6,7 +6,10 @@ import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.s
 import { useLocale } from "@/features/localization/locale-provider";
 import { ApiError } from "@/lib/api/client";
 import { HeartButton } from "@/features/favourites/heart-button";
-import { fetchAreaMap, fetchHotelAreas, toMapRequest, type AreaMapResult, type HotelArea, type MapTarget } from "../api/b2b-hotel-map";
+import { fetchAreaMap, fetchHotelAreas, mapHotelKey, toMapRequest, type AreaMapResult, type HotelArea, type MapTarget } from "../api/b2b-hotel-map";
+import { offlineOffersPath } from "@/features/offline/api/offline-cards";
+import { OfflinePhoto } from "@/features/offline/components/offline-photo";
+import { SourceNotice } from "@/features/offline/components/source-notice";
 import { placesSearchEnabled, clampRadius, type PlaceDetails } from "../api/b2b-places";
 import { destinationName as destinationLabel } from "../lib/destination-name";
 import { haversineKm } from "../lib/geo";
@@ -109,19 +112,22 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
     if (!result || !from) return [];
     const query = stayQuery(criteria);
     const list = result.data.hotels.map((hotel) => {
+      const distanceKm = haversineKm(from, hotel);
+      // Offline pins open their offers; only a supplier hid ever reaches the rooms page.
+      if (hotel.offline || hotel.hid === null) return { hotel, distanceKm, href: offlineOffersPath(hotel.offline?.propertyId ?? "", query), state: undefined };
       const summary: RoomsHotelSummary = { hid: hotel.hid, name: hotel.name, address: hotel.address, stars: hotel.stars, image: hotel.image, latitude: hotel.latitude, longitude: hotel.longitude };
-      return { hotel, distanceKm: haversineKm(from, hotel), href: roomsPath(hotel.hid, query), state: { hotel: summary } };
+      return { hotel, distanceKm, href: roomsPath(hotel.hid, query), state: { hotel: summary } };
     });
     return sort === "distance" ? [...list].sort((a, b) => a.distanceKm - b.distanceKm) : list;
   }, [result, from, sort, criteria]);
 
   // 6) Card <-> pin highlight, and the mobile List | Map toggle.
-  const [active, setActive] = useState<number | null>(null);
+  const [active, setActive] = useState<string | null>(null);
   const [pane, setPane] = useState<"list" | "map">("list");
-  const cards = useRef(new Map<number, HTMLLIElement>());
-  const selectFromPin = (hid: number) => {
-    setActive(hid);
-    cards.current.get(hid)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  const cards = useRef(new Map<string, HTMLLIElement>());
+  const selectFromPin = (key: string) => {
+    setActive(key);
+    cards.current.get(key)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
 
   const update = (change: (next: URLSearchParams) => void) => {
@@ -198,6 +204,8 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
         </div>
       )}
 
+      {result && <SourceNotice sources={result.sources} partial={result.partial} />}
+
       <div className={styles.paneToggle} role="group" aria-label={t("View", "العرض")}>
         <button type="button" aria-pressed={pane === "list"} onClick={() => setPane("list")} data-pane-button="list">{t("List", "القائمة")}</button>
         <button type="button" aria-pressed={pane === "map"} onClick={() => setPane("map")} data-pane-button="map">{t("Map", "الخريطة")}</button>
@@ -244,25 +252,28 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
               </div>
             )}
             <ol className={styles.list} data-map-list>
-              {markers.map(({ hotel, distanceKm, href, state }) => (
+              {markers.map(({ hotel, distanceKm, href, state }) => {
+                const id = mapHotelKey(hotel);
+                return (
                 <li
-                  key={hotel.hid}
-                  ref={(element) => { if (element) cards.current.set(hotel.hid, element); else cards.current.delete(hotel.hid); }}
-                  data-map-card={hotel.hid}
-                  data-active={active === hotel.hid || undefined}
+                  key={id}
+                  ref={(element) => { if (element) cards.current.set(id, element); else cards.current.delete(id); }}
+                  data-map-card={id}
+                  data-active={active === id || undefined}
                   className={styles.card}
-                  onMouseEnter={() => setActive(hotel.hid)}
-                  onFocus={() => setActive(hotel.hid)}
+                  onMouseEnter={() => setActive(id)}
+                  onFocus={() => setActive(id)}
                 >
                   <div className={styles.media}>
-                    {hotel.image ? <img src={hotel.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                    {hotel.offline ? <OfflinePhoto photoId={hotel.offline.photoId} />
+                      : hotel.image ? <img src={hotel.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
                       : <span className={styles.placeholder} aria-hidden="true"><Icon name="building" /></span>}
                   </div>
                   <div className={styles.body}>
                     {hotel.stars ? <p className={styles.stars} aria-label={t(`${Math.round(hotel.stars)}-star hotel`, `فندق ${Math.round(hotel.stars)} نجوم`)}>{"★".repeat(Math.round(hotel.stars))}</p> : null}
                     <div className={styles.nameLine}>
                       <h3 className={styles.name}><bdi>{hotel.name}</bdi></h3>
-                      <HeartButton variant="inline" className={styles.mapHeart} label={hotel.name} target={{ kind: "hotel", hotelId: String(hotel.hid), live: { name: hotel.name, address: hotel.address, stars: hotel.stars, image: hotel.image, hotelName: null, bedding: null } }} />
+                      {hotel.hid !== null && <HeartButton variant="inline" className={styles.mapHeart} label={hotel.name} target={{ kind: "hotel", hotelId: String(hotel.hid), live: { name: hotel.name, address: hotel.address, stars: hotel.stars, image: hotel.image, hotelName: null, bedding: null } }} />}
                     </div>
                     {hotel.address && <p className={styles.address}><Icon name="pin" /><bdi>{hotel.address}</bdi></p>}
                     <p className={styles.distance} data-distance-km={distanceKm.toFixed(1)}>
@@ -270,12 +281,13 @@ export function ResultsMapView({ criteria, destinationName }: { criteria: HotelS
                       <small>{t("straight-line, approximate", "مسافة مباشرة تقريبية")}</small>
                     </p>
                     <div className={styles.actions}>
-                      <Link to={href} state={state} className="button button--primary">{t("View rooms", "عرض الغرف")}<Icon name="arrowRight" /></Link>
+                      <Link to={href} state={state} className="button button--primary">{hotel.offline ? t("View offers", "عرض العروض") : t("View rooms", "عرض الغرف")}<Icon name="arrowRight" /></Link>
                       <ViewLocationButton hotel={{ name: hotel.name, address: hotel.address, city: destinationLabel(criteria.destination, "en") ?? destinationName, latitude: hotel.latitude, longitude: hotel.longitude }} />
                     </div>
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ol>
           </div>
           <div className={styles.mapPane} data-map-pane>

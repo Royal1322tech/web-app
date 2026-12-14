@@ -60,8 +60,17 @@ export function LiveBookingCard({ booking, state, children }: { booking: LiveBoo
           <div className={cardStyles.status}><LiveStatusBadge status={booking.status}><span data-booking-state={booking.status}>{state}</span></LiveStatusBadge></div>
         </div>
         <div className={cardStyles.hotel}>
-          <p className={cardStyles.hotelName}>{t("Hotel booking", "حجز فندقي")}</p>
-          <p className={cardStyles.muted}>{t("Hotel name and address not provided in the booking record", "لم يتضمن سجل الحجز اسم الفندق وعنوانه")}</p>
+          {booking.source === "offline" ? (
+            <>
+              <p className={cardStyles.hotelName}><bdi>{booking.hotel_name ?? t("Hotel booking", "حجز فندقي")}</bdi></p>
+              <p className={cardStyles.muted} data-offline-booking-card>{t("Royal offline deal", "عرض رويال المباشر")}</p>
+            </>
+          ) : (
+            <>
+              <p className={cardStyles.hotelName}>{t("Hotel booking", "حجز فندقي")}</p>
+              <p className={cardStyles.muted}>{t("Hotel name and address not provided in the booking record", "لم يتضمن سجل الحجز اسم الفندق وعنوانه")}</p>
+            </>
+          )}
         </div>
         <dl className={cardStyles.facts}>
           <div>
@@ -76,10 +85,13 @@ export function LiveBookingCard({ booking, state, children }: { booking: LiveBoo
             <dt>{t("Order number", "رقم الطلب")}</dt>
             <dd>{booking.order_no ? <bdi dir="ltr">{booking.order_no}</bdi> : t("Not provided", "غير متوفر")}</dd>
           </div>
-          <div>
-            <dt>{t("Booking total", "إجمالي الحجز")}</dt>
-            <dd className={cardStyles.total}>{total ? <bdi dir="ltr">{total}</bdi> : t("Not provided", "غير متوفر")}</dd>
-          </div>
+          {/* An offline booking's total is the company's wallet hold (agency price): not shown. */}
+          {booking.source !== "offline" && (
+            <div>
+              <dt>{t("Booking total", "إجمالي الحجز")}</dt>
+              <dd className={cardStyles.total}>{total ? <bdi dir="ltr">{total}</bdi> : t("Not provided", "غير متوفر")}</dd>
+            </div>
+          )}
         </dl>
         {children}
         {/* The voucher is opened from Booking Details; the card has one action. */}

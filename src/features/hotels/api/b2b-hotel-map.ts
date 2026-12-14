@@ -2,6 +2,7 @@ import { z } from "zod";
 import { apiRequest } from "@/lib/api/client";
 import { hotelFlags } from "@/features/favourites/hotel-flags";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
+import { offlineMarkerSchema, photoIdOf, readSources, type SourceStatus } from "@/features/offline/api/offline-cards";
 
 /*
  * Search on map (backend PR "hotel catalogue, name suggestions, curated areas and area map API").
@@ -55,21 +56,41 @@ const mapHotelSchema = z.object({
   address: z.string().trim().min(1).nullable().optional().catch(null).transform((value) => value ?? null),
   is_favorite: z.boolean().nullable().optional().catch(null).transform((value) => value ?? null),
 });
-export type MapHotel = z.infer<typeof mapHotelSchema>;
+/** A supplier marker, or (with `offline` set and `hid` null) a Royal offline property. */
+export type MapHotel = Omit<z.infer<typeof mapHotelSchema>, "hid"> & {
+  hid: number | null;
+  offline?: { propertyId: string; offerId: string; propertyKey: string; photoId: string | null };
+};
+/** One identity for list cards and pins: the supplier hid, or the offline property_key. */
+export const mapHotelKey = (hotel: MapHotel) => hotel.offline?.propertyKey ?? String(hotel.hid);
+
+function mapHotel(item: unknown): MapHotel[] {
+  if ((item as { source?: unknown } | null)?.source !== "offline") {
+    const parsed = mapHotelSchema.safeParse(item);
+    return parsed.success ? [parsed.data] : [];
+  }
+  const parsed = offlineMarkerSchema.safeParse(item);
+  if (!parsed.success) return [];
+  const marker = parsed.data;
+  return [{
+    hid: null, name: marker.name, address: marker.address, stars: marker.stars, latitude: marker.latitude, longitude: marker.longitude, image: null, is_favorite: null,
+    offline: { propertyId: marker.property_id, offerId: marker.offer_id, propertyKey: marker.property_key, photoId: photoIdOf(marker.image) },
+  }];
+}
 
 const count = z.number().int().nonnegative().catch(0);
 const mapSchema = z.object({
   area: areaSchema.nullable().optional().catch(null).transform((value) => value ?? null),
   reference: referenceSchema,
   data: z.object({
-    hotels: z.array(z.unknown()).transform((items) => items.flatMap((item) => { const parsed = mapHotelSchema.safeParse(item); return parsed.success ? [parsed.data] : []; })),
+    hotels: z.array(z.unknown()).transform((items) => items.flatMap(mapHotel)),
     total: count,
     located: count,
     without_location: count,
     truncated: z.boolean().catch(false),
   }),
 });
-export type AreaMapResult = z.infer<typeof mapSchema>;
+export type AreaMapResult = z.infer<typeof mapSchema> & { sources?: SourceStatus; partial?: boolean };
 
 interface CallOptions { token: string; signal?: AbortSignal; locale?: "en" | "ar" }
 
@@ -112,6 +133,11 @@ export function toMapRequest(target: MapTarget, criteria: HotelSearchCriteria, l
 
 export function fetchAreaMap(body: ReturnType<typeof toMapRequest>, options: CallOptions): Promise<AreaMapResult> {
   const requestedAt = hotelFlags.clock();
-  return apiRequest("api/v1/b2b/hotels/map", { method: "POST", body, timeoutMs: 60000, ...options, parse: (value) => mapSchema.parse(value) })
+  const parse = (value: unknown): AreaMapResult => {
+    const result = mapSchema.parse(value);
+    const { sources, partial } = readSources((value as { data?: unknown }).data);
+    return { ...result, ...(sources ? { sources } : {}), ...(partial ? { partial } : {}) };
+  };
+  return apiRequest("api/v1/b2b/hotels/map", { method: "POST", body, timeoutMs: 60000, ...options, parse })
     .then((result) => { hotelFlags.publish(result.data.hotels.map((hotel) => [hotel.hid, hotel.is_favorite]), requestedAt); return result; });
 }

@@ -39,6 +39,11 @@ const bookingSchema = z.object({
   can_resume_draft: z.boolean().nullable().optional().catch(null).transform((value) => value ?? null),
   /** The company wallet charge; read only when the backend includes it. */
   agency_purchase_price: text,
+  /** "offline" for a Royal offline booking, which then carries its own fulfilment state. */
+  source: text,
+  fulfillment_status: text,
+  cancellation_status: text,
+  hotel_name: text,
 });
 export type LiveBooking = z.infer<typeof bookingSchema>;
 

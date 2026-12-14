@@ -7,6 +7,7 @@ import { bookingAllowed, breakfastAvailability, hotelImageUrl, mealLabel, roomOp
 import styles from "./live-hotel-card.module.css";
 import { ViewLocationButton } from "./view-location-button";
 import { HeartButton } from "@/features/favourites/heart-button";
+import { OfflinePhoto } from "@/features/offline/components/offline-photo";
 
 type ResultFlags = Pick<B2BHotelSearchResult, "pricingVerified" | "bookingEnabled" | "currency">;
 
@@ -35,7 +36,9 @@ export function LiveHotelCard({ hotel, result, variant = "full", eager = false, 
   const titleId = useId();
   const [imageFailed, setImageFailed] = useState(false);
   const image = imageFailed ? null : hotelImageUrl(hotel.image);
-  const price = verifiedPrice(hotel, result);
+  const offline = hotel.offline;
+  // Offline amounts are the company's wallet hold (agency price), so no offline price is ever shown.
+  const price = offline ? null : verifiedPrice(hotel, result);
   const options = roomOptions(hotel.rooms);
   const breakfast = breakfastAvailability(hotel.rooms);
   const stars = hotel.stars && hotel.stars > 0 ? hotel.stars : null;
@@ -45,9 +48,9 @@ export function LiveHotelCard({ hotel, result, variant = "full", eager = false, 
   const lang = locale === "ar" ? "ar" : "en";
 
   return (
-    <article className={styles.card} data-variant={variant} aria-labelledby={titleId} data-live-hotel>
+    <article className={styles.card} data-variant={variant} aria-labelledby={titleId} data-live-hotel data-offline={offline?.propertyId}>
       <div className={styles.media}>
-        {image ? (
+        {offline ? <OfflinePhoto photoId={offline.photoId} eager={eager} /> : image ? (
           <img src={image} alt="" loading={eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} />
         ) : (
           <div className={styles.placeholder} data-image-missing>
@@ -61,6 +64,7 @@ export function LiveHotelCard({ hotel, result, variant = "full", eager = false, 
       </div>
 
       <div className={styles.body}>
+        {offline && <p className={styles.status} data-offline-badge><Icon name="building" />{t("Royal offline deal", "عرض رويال المباشر")}</p>}
         {stars !== null && (
           <p className={styles.stars} role="img" aria-label={t(`${stars}-star hotel`, `فندق ${stars} نجوم`)}>
             <span aria-hidden="true">{Array.from({ length: Math.round(stars) }, (_, index) => <Icon key={index} name="star" />)}</span>
@@ -107,7 +111,7 @@ export function LiveHotelCard({ hotel, result, variant = "full", eager = false, 
             <strong className={styles.noPrice}>{t("Price on request", "السعر عند الطلب")}</strong>
           )}
         </div>
-        {bookingAllowed(hotel, result) && (
+        {offline ? <span className={styles.status} data-offline-status><Icon name="hourglass" />{t("Confirmed manually by Royal", "تؤكدها رويال يدويًا")}</span> : bookingAllowed(hotel, result) && (
           <span className={styles.status} data-bookable><Icon name="check" />{t("Bookable · contact us to book", "قابل للحجز · تواصل معنا للحجز")}</span>
         )}
       </footer>
@@ -118,7 +122,7 @@ export function LiveHotelCard({ hotel, result, variant = "full", eager = false, 
               <p className={styles.roomsUnavailable}>{t("Room rates aren't available for this hotel yet.", "أسعار الغرف غير متاحة لهذا الفندق بعد.")}</p>
             ) : rooms ? (
               <Link to={rooms.href} state={rooms.state} className="button button--primary" aria-describedby={titleId}>
-                {t("View rooms", "عرض الغرف")}<Icon name="arrowRight" />
+                {offline ? t("View offers", "عرض العروض") : t("View rooms", "عرض الغرف")}<Icon name="arrowRight" />
               </Link>
             ) : null}
             {showLocation && <ViewLocationButton hotel={{ name: hotel.name, address: hotel.address, city, latitude: hotel.latitude, longitude: hotel.longitude }} />}

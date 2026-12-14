@@ -1,3 +1,12 @@
+# Offline Deals (Royal-contracted stays) — 2026-12-14 (approved for staging release)
+- Contract: the owner's Offline Deals handover (staging `/api/v1`, not re-verified from the frontend). Code in `src/features/offline`; API notes at the top of `api/b2b-offline.ts`.
+- Search and map accept `source:offline` beside unchanged supplier results (`hid` stays null, so no rooms, favourites or supplier booking). Partial results are stated from `source_status`.
+- `/offline-properties/:propertyId/offers`: offers → quote and terms → guests and contact → request → "Awaiting Royal confirmation". The Idempotency-Key and body are kept in `sessionStorage` until the server answers definitively.
+- Booking details: separate booking, confirmation, payment, cancellation and refund states; refresh on notification changes and return to the tab, with bounded polling; cancellation; invoice page and voucher PDF.
+- Money (owner, 2026-12-14): no offline amount is shown (cards say "Price on request"; quote, request, booking and list show none), because the only amount is the company's wallet hold. It is still sent as `accepted_total_minor`. So the user submits without seeing a price: the backend should supply a separate customer price. The handover calls `total_minor` a "selling price"; confirm with the backend. The backend's invoice and email still carry the total; refund amounts stay visible as on supplier bookings.
+- Gaps: region destinations have no coordinates to send in list search (stated on screen); the voucher JSON shape isn't documented, so only the PDF is used; offline price filtering on the results page treats offline deals like other price-on-request hotels.
+- Tested with mocks only (`tests/offline-deals.spec.ts`). No live search, quote, booking, photo, PDF or realtime delivery has been exercised.
+
 # Transportation module; Self-Drive Rental removed — 2026-12-13 (approved for staging release)
 - Owner: Self-Drive Rental is discontinued. Removed: its search tab and form, landing card, results, vehicle details, summary/driver/review/payment, rental records, session rental data, rental support tickets (and the booking type filter and "vehicle issue" category), three vehicle images, styles, translations and tests.
 - "Car Rental" is now "Transportation" / "خدمات النقل" (header, bottom bar, footer, home cards, titles, breadcrumbs, enquiry pages, complaint category label). The complaint value `car_rental` is unchanged.

@@ -5,6 +5,7 @@ import { hotelFlags } from "@/features/favourites/hotel-flags";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
 import type { GeoPoint } from "../lib/geo";
 import { isDestinationId } from "./b2b-destinations";
+import { offlineCardSchema, readSources, type OfflineDeal, type SourceStatus } from "@/features/offline/api/offline-cards";
 
 /*
  * POST /api/v1/b2b/hotels/search, the company (B2B) hotel search.
@@ -172,7 +173,8 @@ const searchEnvelopeSchema = z.object({
 });
 
 export type B2BRoom = z.infer<typeof roomSchema>;
-export type B2BHotel = z.infer<typeof hotelSchema>;
+/** A supplier hotel, or (with `offline` set, and `hid` always null) a Royal offline deal. */
+export type B2BHotel = z.infer<typeof hotelSchema> & { offline?: OfflineDeal };
 
 export interface B2BHotelSearchResult {
   hotels: B2BHotel[];
@@ -183,12 +185,32 @@ export interface B2BHotelSearchResult {
   currency: string | null;
   pricingVerified: boolean;
   bookingEnabled: boolean;
+  /** Which sources the reply covers (mixed supplier and offline search); absent from older replies. */
+  sources?: SourceStatus;
+  partial?: boolean;
+}
+
+/** An offline card in the shape the results list already shows. A malformed one is left out. */
+function offlineHotel(value: unknown): B2BHotel[] {
+  const parsed = offlineCardSchema.safeParse(value);
+  if (!parsed.success) return [];
+  const card = parsed.data;
+  const board = card.board?.toLowerCase();
+  return [{
+    result_index: null, hid: null, is_favorite: null, name: card.name, address: card.address, stars: card.stars, image: null,
+    latitude: card.latitude, longitude: card.longitude, pricing_status: null, booking_enabled: card.booking_enabled,
+    rooms: [{ room_name: card.room_name, meal_name: card.board, has_breakfast: board === "breakfast" ? true : board === "nomeal" || board === "room-only" ? false : null, bedding_type: null, selling_price: null, booking_enabled: card.booking_enabled }],
+    offline: { propertyId: card.property_id, offerId: card.offer_id, propertyKey: card.property_key, roomName: card.room_name, board: card.board, photoId: card.photoIds[0] ?? null },
+  }];
 }
 
 export function parseB2BHotelSearch(value: unknown): B2BHotelSearchResult {
   const { data } = searchEnvelopeSchema.parse(value);
+  const { sources, partial } = readSources((value as { data?: unknown }).data);
   return {
-    hotels: data.hotels.map((hotel) => hotelSchema.parse(hotel)),
+    ...(sources ? { sources } : {}),
+    ...(partial ? { partial } : {}),
+    hotels: data.hotels.flatMap((hotel) => (hotel.source === "offline" ? offlineHotel(hotel) : [hotelSchema.parse(hotel)])),
     total: data.total,
     page: data.page,
     perPage: data.per_page,

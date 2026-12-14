@@ -27,7 +27,7 @@ const text = z.string().nullable().optional().catch(null).transform((value) => v
 /** Integer cents, or null — never defaulted to 0 (a null amount is "not supplied", not "free"). */
 const cents = z.number().int().nullable().optional().catch(null).transform((value) => value ?? null);
 
-const policySchema = z.object({
+export const policySchema = z.object({
   verified: z.boolean().catch(false),
   free_cancellation_until: text,
   timezone: text,

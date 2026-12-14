@@ -1,6 +1,7 @@
 import { agencyProfileVisible, favouritesVisible } from "./hidden-features";
 import { carRentalDemoEnabled } from "@/features/car-rental/with-driver/config";
 import { apiAuthEnabled } from "@/features/auth/auth-config";
+import { apiHotelSearchEnabled } from "@/features/hotels/hotel-search-config";
 import { DemoSessionGate } from "@/features/demo/session-gate";
 import {
   PageLoadingState,
@@ -50,7 +51,7 @@ function Root() {
       "/reset-password",
       "/login/verify-otp",
       "/activate-account",
-    ].includes(pathname) || pathname.startsWith("/hotels/rooms/");
+    ].includes(pathname) || pathname.startsWith("/hotels/rooms/") || pathname.startsWith("/offline-properties/");
     if (!privatePage) return;
     const meta = document.createElement("meta");
     meta.name = "robots";
@@ -200,6 +201,13 @@ export const router = createBrowserRouter([
         // Reduce Price request for one hotel and stay (signed-in, API builds only; sending isn't available yet).
         path: "hotels/rooms/:hid/reduce-price",
         lazy: page(() => import("@/pages/reduce-price"), "Request a Lower Price", "طلب سعر أقل"),
+      },
+      {
+        // A Royal offline property: offers → price and terms → guests → request (signed-in, API builds only).
+        path: "offline-properties/:propertyId/offers",
+        ...(apiAuthEnabled && apiHotelSearchEnabled
+          ? { lazy: page(() => import("@/features/offline/components/offline-offers-page").then((m) => ({ default: m.OfflineOffersPage })), "Royal Offline Deal", "عرض رويال المباشر") }
+          : { element: <Navigate to="/search" replace /> }),
       },
       {
         path: "hotels/:hotelId",

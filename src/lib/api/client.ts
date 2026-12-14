@@ -81,9 +81,11 @@ function fieldErrorsOf(data: unknown): Record<string, string[]> {
 }
 
 function errorCodeOf(data: unknown): string | undefined {
-  if (!data || typeof data !== "object" || !("code" in data)) return undefined;
-  const code = (data as { code: unknown }).code;
-  return typeof code === "string" && /^[A-Z0-9_]{1,64}$/.test(code) ? code : undefined;
+  if (!data || typeof data !== "object") return undefined;
+  const { code, message } = data as { code?: unknown; message?: unknown };
+  if (typeof code === "string" && /^[A-Z0-9_]{1,64}$/.test(code)) return code;
+  // Offline Deals sends its codes as the message itself (OFFLINE_QUOTE_EXPIRED and similar).
+  return typeof message === "string" && /^OFFLINE_[A-Z_]{1,56}$/.test(message) ? message : undefined;
 }
 
 /** Retry-After as delay-seconds or an HTTP date; undefined when missing, unreadable or unreasonable. */

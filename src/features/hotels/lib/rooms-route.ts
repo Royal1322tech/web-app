@@ -1,6 +1,7 @@
 import type { B2BHotel, B2BHotelSearchResult } from "../api/b2b-hotel-search";
 import type { RoomsAction } from "../components/live-hotel-card";
 import { readCoordinate } from "./map-link";
+import { offlineOffersPath } from "@/features/offline/api/offline-cards";
 
 /** Hotel details carried to the rooms page from the search results, for display only. */
 export interface RoomsHotelSummary {
@@ -73,6 +74,8 @@ const SIMILAR_COUNT = 8;
 
 /** "View rooms" only for a hotel with a real hid. The URL carries the search criteria, never tokens. */
 export function roomsActionFor(hotel: B2BHotel, query: string, page?: Pick<B2BHotelSearchResult, "hotels" | "pricingVerified" | "bookingEnabled" | "currency">): RoomsAction {
+  // Offline deals have their own offers page; they never reach the supplier rooms page.
+  if (hotel.offline) return { href: offlineOffersPath(hotel.offline.propertyId, query), state: undefined };
   if (!hotel.hid) return "unavailable";
   const summary: RoomsHotelSummary = { hid: hotel.hid, name: hotel.name, address: hotel.address, stars: hotel.stars, image: hotel.image, latitude: hotel.latitude, longitude: hotel.longitude };
   const similar: SimilarHotels | undefined = page && {

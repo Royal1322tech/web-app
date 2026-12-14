@@ -19,6 +19,7 @@ import { CancellationPill } from "./cancellation-result";
 import { LiveStatusBadge, NoPhoto, bookingDate, bookingIsConfirmed, bookingNights, bookingTotal } from "./live-booking-ui";
 import { bookingStateText, failureText } from "./live-bookings-pages";
 import { ModifyBookingDialog } from "./modify-booking-dialog";
+import { OfflineBookingDetail } from "@/features/offline/components/offline-booking-detail";
 import { isRequestBlocking } from "./cancellation-state";
 import { useBookingCancellation } from "./use-booking-cancellation";
 import styles from "./booking-detail.module.css";
@@ -45,7 +46,10 @@ export function LiveBookingDetailPage() {
             <SystemState title={t("Booking couldn't be shown", "تعذر عرض الحجز")} description={t(...failureText[state.failure])} onRetry={["signed_out", "forbidden", "not_found"].includes(state.failure) ? undefined : retry} />
           </div>
         )}
-        {state.status === "done" && <BookingDetail booking={state.data} refetch={retry} />}
+        {/* Royal offline bookings have their own states and never use the supplier's cancellation or recovery. */}
+        {state.status === "done" && (state.data.source === "offline"
+          ? <OfflineBookingDetail booking={state.data} />
+          : <BookingDetail booking={state.data} refetch={retry} />)}
       </div>
     </Workspace>
   );

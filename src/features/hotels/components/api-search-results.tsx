@@ -28,6 +28,7 @@ import { LiveHotelCard, LiveHotelCardSkeleton } from "./live-hotel-card";
 import { stayQuery } from "../lib/stay-query";
 import { roomsActionFor } from "../lib/rooms-route";
 import { searchFailureMessages } from "./search-failure-messages";
+import { SourceNotice } from "@/features/offline/components/source-notice";
 import styles from "./api-search-results.module.css";
 
 /**
@@ -182,6 +183,7 @@ function SearchRun({ base, destinationName, cityEn, roomsQuery, onViewMap }: { b
   return (
     <div className={styles.results} ref={top} tabIndex={-1} aria-label={t("Hotel results", "نتائج الفنادق")}>
       {summary}
+      {first && <SourceNotice sources={first.sources} partial={first.partial} />}
       {pagingUnsupported && (
         <p className={styles.note} role="status">{t("Only the first page of results can be shown for this search.", "يمكن عرض الصفحة الأولى فقط من نتائج هذا البحث.")}</p>
       )}
@@ -285,7 +287,7 @@ function HotelList({ result, filters, sort, roomsQuery, server, city }: { result
   return (
     <ul className={styles.list} aria-label={t("Hotels", "الفنادق")}>
       {shown.map((hotel, index) => (
-        <li key={`${result.page}-${hotel.result_index ?? "x"}-${index}`}>
+        <li key={hotel.offline?.propertyKey ?? `${result.page}-${hotel.result_index ?? "x"}-${index}`}>
           <LiveHotelCard hotel={hotel} result={result} variant="row" eager={index < 2} rooms={roomsActionFor(hotel, roomsQuery, result)} showLocation city={city} />
         </li>
       ))}

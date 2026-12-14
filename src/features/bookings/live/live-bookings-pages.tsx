@@ -5,6 +5,7 @@ import { useLocale } from "@/features/localization/locale-provider";
 import { useB2BResource } from "@/lib/api/use-b2b-resource";
 import { bookingStatusLabel, classifyBookingError, listBookings, statusesFor, type BookingFailure, type BookingScope, type BookingStatus, type LiveBooking } from "./b2b-bookings";
 import { confirmationView, type ConfirmationView } from "./b2b-booking-confirm";
+import { offlineHeadline } from "@/features/offline/offline-labels";
 import styles from "@/features/customers/customers.module.css";
 import live from "./live-bookings.module.css";
 import { LiveBookingCard } from "./live-booking-ui";
@@ -25,7 +26,8 @@ const confirmationLabel: Partial<Record<ConfirmationView, [string, string]>> = {
   processing: ["Supplier processing", "المورد يعالج الحجز"], failed: ["Expired before confirmation", "انتهت قبل التأكيد"],
 };
 /** The booking's status, with the confirmation progress when there is one. */
-export function bookingStateText(booking: Pick<LiveBooking, "status" | "confirmation_state" | "confirmed_at">, t: (en: string, ar: string) => string) {
+export function bookingStateText(booking: Pick<LiveBooking, "status" | "confirmation_state" | "confirmed_at"> & Partial<Pick<LiveBooking, "source" | "fulfillment_status" | "cancellation_status">>, t: (en: string, ar: string) => string) {
+  if (booking.source === "offline") return offlineHeadline({ status: booking.status, fulfillment_status: booking.fulfillment_status ?? null, cancellation_status: booking.cancellation_status }, t);
   const view = confirmationView(booking.status, booking.confirmation_state, booking.confirmed_at);
   const extra = confirmationLabel[view];
   return extra && booking.confirmation_state ? `${bookingStatusLabel(booking.status, t)} · ${t(...extra)}` : bookingStatusLabel(booking.status, t);

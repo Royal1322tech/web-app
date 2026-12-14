@@ -6,7 +6,7 @@ import { divIcon, latLngBounds } from "leaflet";
 import { Circle, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import { Link } from "react-router-dom";
 import { useLocale } from "@/features/localization/locale-provider";
-import type { MapHotel } from "../api/b2b-hotel-map";
+import { mapHotelKey, type MapHotel } from "../api/b2b-hotel-map";
 import type { GeoPoint } from "../lib/geo";
 
 /*
@@ -86,13 +86,13 @@ function Frame({ centre, markers, visible }: { centre: MapCentre; markers: reado
 
 type Group = { markers: AreaMapMarker[]; latitude: number; longitude: number };
 /** Groups pins that would overlap at the current zoom (grid in screen pixels). The active pin stays on its own. */
-function clusterMarkers(map: ReturnType<typeof useMap>, markers: readonly AreaMapMarker[], active: number | null): Group[] {
+function clusterMarkers(map: ReturnType<typeof useMap>, markers: readonly AreaMapMarker[], active: string | null): Group[] {
   const zoom = map.getZoom();
   if (zoom >= CLUSTER_MAX_ZOOM) return markers.map((marker) => ({ markers: [marker], latitude: marker.hotel.latitude, longitude: marker.hotel.longitude }));
   const cells = new Map<string, AreaMapMarker[]>();
   const singles: AreaMapMarker[] = [];
   for (const marker of markers) {
-    if (marker.hotel.hid === active) { singles.push(marker); continue; }
+    if (mapHotelKey(marker.hotel) === active) { singles.push(marker); continue; }
     const point = map.project([marker.hotel.latitude, marker.hotel.longitude], zoom);
     const cell = `${Math.floor(point.x / CLUSTER_CELL)}:${Math.floor(point.y / CLUSTER_CELL)}`;
     cells.set(cell, [...(cells.get(cell) ?? []), marker]);
@@ -109,7 +109,7 @@ function clusterMarkers(map: ReturnType<typeof useMap>, markers: readonly AreaMa
 }
 
 /** Re-clusters on zoom; a cluster click zooms to its hotels. */
-function useClusters(markers: readonly AreaMapMarker[], active: number | null): Group[] {
+function useClusters(markers: readonly AreaMapMarker[], active: string | null): Group[] {
   const map = useMap();
   const [zoom, setZoom] = useState(() => map.getZoom());
   useMapEvents({ zoomend: () => setZoom(map.getZoom()), resize: () => setZoom(map.getZoom()) });
@@ -126,7 +126,7 @@ function Resize({ visible }: { visible: boolean }) {
 }
 
 function HotelPins({ markers, active, onActivate, onSelect, formatDistance, referenceLabel }: {
-  markers: readonly AreaMapMarker[]; active: number | null; onActivate: (hid: number | null) => void; onSelect: (hid: number) => void;
+  markers: readonly AreaMapMarker[]; active: string | null; onActivate: (key: string | null) => void; onSelect: (key: string) => void;
   formatDistance: (km: number) => string; referenceLabel: string;
 }) {
   const { t, locale } = useLocale();
@@ -140,7 +140,7 @@ function HotelPins({ markers, active, onActivate, onSelect, formatDistance, refe
           const title = t(`${group.markers.length} hotels. Zoom in.`, `${group.markers.length} فنادق. قرّب الخريطة.`);
           return (
             <Marker
-              key={`cluster-${group.markers.map(({ hotel }) => hotel.hid).join("-")}`}
+              key={`cluster-${group.markers.map(({ hotel }) => mapHotelKey(hotel)).join("-")}`}
               position={[group.latitude, group.longitude]}
               icon={clusterIcon(group.markers.length)}
               title={title}
@@ -150,24 +150,25 @@ function HotelPins({ markers, active, onActivate, onSelect, formatDistance, refe
           );
         }
         const { hotel, distanceKm, href, state } = group.markers[0];
-        const isActive = active === hotel.hid;
+        const id = mapHotelKey(hotel);
+        const isActive = active === id;
         return (
           <Marker
-            key={hotel.hid}
+            key={id}
             position={[hotel.latitude, hotel.longitude]}
             icon={pinIcon(t(`${formatDistance(distanceKm)} km`, `${formatDistance(distanceKm)} كم`), isActive)}
             title={hotel.name}
             alt={hotel.name}
             zIndexOffset={isActive ? 1000 : 0}
-            eventHandlers={{ mouseover: () => onActivate(hotel.hid), click: () => onSelect(hotel.hid) }}
+            eventHandlers={{ mouseover: () => onActivate(id), click: () => onSelect(id) }}
           >
             <Popup>
-              <div className="hotel-map__popup" dir={locale === "ar" ? "rtl" : "ltr"} data-area-map-popup={hotel.hid}>
+              <div className="hotel-map__popup" dir={locale === "ar" ? "rtl" : "ltr"} data-area-map-popup={id}>
                 <strong><bdi>{hotel.name}</bdi></strong>
                 {hotel.stars ? <span aria-label={t(`${Math.round(hotel.stars)}-star hotel`, `فندق ${Math.round(hotel.stars)} نجوم`)}>{"★".repeat(Math.round(hotel.stars))}</span> : null}
                 <span data-distance>{t(`${formatDistance(distanceKm)} km ${referenceLabel}`, `${formatDistance(distanceKm)} كم ${referenceLabel}`)}</span>
                 <small>{t("Straight-line, approximate", "مسافة مباشرة تقريبية")}</small>
-                <Link to={href} state={state}>{t("View rooms", "عرض الغرف")}</Link>
+                <Link to={href} state={state}>{hotel.offline ? t("View offers", "عرض العروض") : t("View rooms", "عرض الغرف")}</Link>
               </div>
             </Popup>
           </Marker>
@@ -180,9 +181,9 @@ function HotelPins({ markers, active, onActivate, onSelect, formatDistance, refe
 export default function ApiAreaMap({ centre, markers, active, onActivate, onSelect, formatDistance, referenceLabel, visible = true }: {
   centre: MapCentre;
   markers: readonly AreaMapMarker[];
-  active: number | null;
-  onActivate: (hid: number | null) => void;
-  onSelect: (hid: number) => void;
+  active: string | null;
+  onActivate: (key: string | null) => void;
+  onSelect: (key: string) => void;
   formatDistance: (km: number) => string;
   referenceLabel: string;
   visible?: boolean;
