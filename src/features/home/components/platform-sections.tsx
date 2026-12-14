@@ -5,11 +5,10 @@ import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { Text, useLocale } from "@/features/localization/locale-provider";
 import styles from "./platform-sections.module.css";
 
-interface ServiceCard { en: string; ar: string; description: string; descriptionAr: string; icon: IconName; image: string; to?: string; comingSoon?: boolean }
+interface ServiceCard { en: string; ar: string; description: string; descriptionAr: string; icon: IconName; image: string; to?: string; cta?: [en: string, ar: string]; comingSoon?: boolean }
 const services: ServiceCard[] = [
-  { en:"Airport Transfers", ar:"انتقالات المطار", description:"Plan arrival and departure transfers for your agency’s travellers. Share the itinerary in an enquiry.", descriptionAr:"خطط لانتقالات الوصول والمغادرة لعملاء وكالتك وشارك مسار الرحلة في استفسار.", icon:"globe", image:"/images/home/cinematic/airport-transfers.png", to:"/contact?subject=airport-transfers" },
   { en:"Hotel Reservations", ar:"حجوزات الفنادق", description:"Explore hotel options and review the booking journey from room choice to voucher.", descriptionAr:"استكشف خيارات الفنادق وتعرّف على رحلة الحجز من اختيار الغرفة إلى القسيمة.", icon:"building", image:"/images/home/cinematic/coastal-resort.png", to:"/search" },
-  { en:"Private Transportation", ar:"النقل الخاص", description:"Professional chauffeur services, executive travel and luxury transportation tailored to your clients’ needs.", descriptionAr:"خدمات نقل خاصة مع سائقين محترفين، وتنقلات رجال الأعمال، وخيارات نقل فاخرة مصممة لتلبية احتياجات عملائك.", icon:"user", image:"/images/rental/luxury-arrival.webp", to:"/contact?subject=private-chauffeur" },
+  { en:"Chauffeur Services", ar:"خدمات النقل بسائق", description:"Professional chauffeur services for airport transfers, private journeys, executive travel and intercity transportation.", descriptionAr:"خدمات نقل مع سائقين محترفين لانتقالات المطار والرحلات الخاصة وتنقلات رجال الأعمال والنقل بين المدن.", icon:"wheel", image:"/images/services/private-chauffeur.jpg", to:"/transportation", cta:["Explore services", "استكشف الخدمات"] },
   { en:"Group Transportation", ar:"نقل المجموعات", description:"Organize passenger numbers and destinations in a structured group quotation request.", descriptionAr:"نظّم أعداد المسافرين والوجهات في طلب عرض سعر منسق للمجموعة.", icon:"people", image:"/images/services/group-transportation.jpg", to:"/group-quotation" },
   { en:"Flights", ar:"الطيران", description:"Flight booking for your clients is planned for a future release.", descriptionAr:"حجز الطيران لعملائك مخطط له في إصدار قادم.", icon:"globe", image:"/images/services/flights.jpg", comingSoon:true },
   { en:"Apartment Rentals", ar:"تأجير الشقق", description:"Serviced apartment stays for longer trips are planned for a future release.", descriptionAr:"الإقامة في الشقق المخدومة للرحلات الطويلة مخطط لها في إصدار قادم.", icon:"building", image:"/images/services/apartment-rentals.jpg", comingSoon:true },
@@ -39,7 +38,7 @@ export function ProductsServices({ publicLanding = false }: { publicLanding?: bo
           <ResponsiveImage src={service.image} alt="" width={1400} height={850} sizes={publicLanding ? "(max-width:599px) 90vw, (max-width:999px) 44vw, 300px" : "(max-width:599px) 90vw, (max-width:999px) 44vw, 360px"} />
         </div>
         <div className={styles.body}><div className={styles.serviceTitle}><span className={styles.serviceIcon}><Icon name={service.icon} /></span><h3>{t(service.en,service.ar)}</h3></div><p>{t(service.description,service.descriptionAr)}</p>
-          {service.to && <Link to={service.to}>{service.to === "/search" ? t("Explore hotels", "استكشف الفنادق") : service.to === "/transportation" ? t("Explore transportation", "استكشف خدمات النقل") : t("Prepare an enquiry", "جهز استفسارًا")}<Icon name="arrowRight" /></Link>}
+          {service.to && <Link to={service.to}>{service.cta ? t(...service.cta) : service.to === "/search" ? t("Explore hotels", "استكشف الفنادق") : service.to === "/transportation" ? t("Explore transportation", "استكشف خدمات النقل") : t("Prepare an enquiry", "جهز استفسارًا")}<Icon name="arrowRight" /></Link>}
         </div>
       </article>)}
     </div>

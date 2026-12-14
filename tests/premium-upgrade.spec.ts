@@ -13,31 +13,30 @@ const booking = (id: string) => bookings.find((item) => item.id === id)!;
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
 test.describe("home services", () => {
-  test("shows six distinct cards; Flights and Apartment Rentals say they are planned, with no badge or link", async ({ page }) => {
+  test("shows five distinct cards; Flights and Apartment Rentals say they are planned, with no badge or link", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await visit(page, "/");
     const section = page.locator('section[aria-labelledby="services-title"]');
     const cards = section.locator("article");
-    await expect(cards).toHaveCount(6);
+    await expect(cards).toHaveCount(5);
     await expect(section.getByRole("heading", { level: 3 })).toHaveText([
-      "Airport Transfers", "Hotel Reservations", "Private Transportation", "Group Transportation", "Flights", "Apartment Rentals",
+      "Hotel Reservations", "Chauffeur Services", "Group Transportation", "Flights", "Apartment Rentals",
     ]);
     await expect(section).not.toContainText("Car Rental with Driver");
     const images = await cards.locator("img").evaluateAll((list) => list.map((image) => image.getAttribute("src")));
-    expect(new Set(images).size).toBe(6);
+    expect(new Set(images).size).toBe(5);
     for (const name of ["Flights", "Apartment Rentals"]) {
       const card = cards.filter({ has: page.getByRole("heading", { name, exact: true }) });
       await expect(card).toContainText("planned for a future release");
       await expect(card).not.toContainText("Coming Soon");
       await expect(card.locator("a, button")).toHaveCount(0);
     }
-    const privateTransport = cards.filter({ has: page.getByRole("heading", { name: "Private Transportation", exact: true }) });
-    await expect(privateTransport).toContainText("Professional chauffeur services, executive travel and luxury transportation tailored to your clients’ needs.");
-    await expect(privateTransport.getByRole("link")).toHaveAttribute("href", "/contact?subject=private-chauffeur");
-    await expect(privateTransport.locator("img")).toHaveAttribute("src", /luxury-arrival/);
+    const chauffeur = cards.filter({ has: page.getByRole("heading", { name: "Chauffeur Services", exact: true }) });
+    await expect(chauffeur).toContainText("Professional chauffeur services for airport transfers, private journeys, executive travel and intercity transportation.");
+    await expect(chauffeur.getByRole("link", { name: "Explore services" })).toHaveAttribute("href", "/transportation");
+    await expect(chauffeur.locator("img")).toHaveAttribute("src", /private-chauffeur/);
     await expect(cards.filter({ hasText: "Hotel Reservations" }).getByRole("link")).toHaveAttribute("href", "/search");
     await expect(cards.filter({ hasText: "Group Transportation" }).getByRole("link")).toHaveAttribute("href", "/group-quotation");
-    await expect(cards.filter({ hasText: "Airport Transfers" }).getByRole("link")).toHaveAttribute("href", "/contact?subject=airport-transfers");
   });
 
   test("Arabic: the services are translated and no Coming Soon badge is shown", async ({ page }) => {
@@ -45,26 +44,30 @@ test.describe("home services", () => {
     await visit(page, "/");
     const section = page.locator('section[aria-labelledby="services-title"]');
     await expect(section.getByRole("heading", { name: "الطيران", exact: true })).toBeVisible();
-    await expect(section.locator("article")).toHaveCount(6);
-    await expect(section.getByRole("heading", { level: 3 })).toHaveText(["انتقالات المطار", "حجوزات الفنادق", "النقل الخاص", "نقل المجموعات", "الطيران", "تأجير الشقق"]);
-    await expect(section).toContainText("خدمات نقل خاصة مع سائقين محترفين، وتنقلات رجال الأعمال، وخيارات نقل فاخرة مصممة لتلبية احتياجات عملائك.");
+    await expect(section.locator("article")).toHaveCount(5);
+    await expect(section.getByRole("heading", { level: 3 })).toHaveText(["حجوزات الفنادق", "خدمات النقل بسائق", "نقل المجموعات", "الطيران", "تأجير الشقق"]);
+    await expect(section.getByRole("link", { name: "استكشف الخدمات" })).toHaveAttribute("href", "/transportation");
     await expect(section.getByText("قريبًا", { exact: true })).toHaveCount(0);
     await noOverflow(page);
   });
 
   for (const locale of ["en", "ar"] as const) for (const [width, columns] of [[1440, 3], [820, 2], [390, 1]] as const) {
-    test(`${locale}: six balanced service cards in ${columns} columns at ${width}px`, async ({ page }) => {
+    test(`${locale}: five balanced service cards in ${columns} columns at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 1000 });
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.addInitScript(value => localStorage.setItem("royal-vacation.locale", value), locale);
       await visit(page, "/");
       const section = page.locator('section[aria-labelledby="services-title"]');
       const cards = section.locator("article");
-      await expect(cards).toHaveCount(6);
+      await expect(cards).toHaveCount(5);
       for (const card of await cards.all()) await card.scrollIntoViewIfNeeded();
       await expect.poll(() => cards.locator("img").evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
       const boxes = await cards.evaluateAll(elements => elements.map(element => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
-      expect(new Set(boxes.map(box => Math.round(box.y))).size).toBe(6 / columns);
+      expect(new Set(boxes.map(box => Math.round(box.y))).size).toBe(Math.ceil(5 / columns));
+      // A shorter last row sits in the middle of the section.
+      const last = boxes.filter(box => Math.abs(box.y - boxes[4].y) < 1);
+      const grid = (await section.locator("article").first().locator("..").boundingBox())!;
+      expect(Math.abs((Math.min(...last.map(box => box.x)) - grid.x) - (grid.x + grid.width - Math.max(...last.map(box => box.x + box.width))))).toBeLessThanOrEqual(2);
       expect(boxes.filter(box => Math.abs(box.y - boxes[0].y) < 1)).toHaveLength(columns);
       for (const box of boxes) {
         expect(Math.abs(box.width - boxes[0].width)).toBeLessThanOrEqual(1);

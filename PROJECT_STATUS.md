@@ -1,3 +1,8 @@
+# Home "Our Products & Services": Chauffeur Services — 2026-12-14 (approved for staging release)
+- Signed-in home only: "Airport Transfers" and "Private Transportation" are one card, "Chauffeur Services" (steering-wheel icon, `/images/services/private-chauffeur.jpg`), "Explore services" → `/transportation`. Order: hotels, chauffeur, group, flights, apartments.
+- Five-card grid: 3 + 2 centred (desktop), 2 + 2 + 1 centred (tablet), one column (phone), equal card sizes.
+- Unchanged: Transportation page and its airport-transfer and private-chauffeur enquiries, List Your Car, the public landing page cards.
+
 # Bank transfer UI, home hotel loading and preload warnings — 2026-12-14 (approved for staging release)
 - Bank transfer: test labels, badges and the acknowledgement box are gone. The backend flow is still a simulation (contract of 2026-12-13), so one notice remains: "Payments aren't live yet. Don't send real money." (`src/features/finance/not-live-notice.tsx`; remove it only when the backend confirms go-live). Payloads are unchanged; `accept_price=1` is now sent from the "Send receipt" click.
 - Both screens redesigned: account cards, customer price band, numbered steps, draft card with booking and order references, copy feedback, receipt upload (tap or drop, preview, replace, remove; no upload percentage, fetch can't report it). A placeholder IBAN such as "non" is hidden.
