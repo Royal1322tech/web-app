@@ -28,6 +28,8 @@ function snapshot(): Locale {
     return fallback;
   }
 }
+/** The chosen language before React renders. */
+export const storedLocale = (): Locale => snapshot();
 const LocaleContext = createContext<Locale>("en");
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const locale = useSyncExternalStore(subscribe, snapshot, () => "en" as const);

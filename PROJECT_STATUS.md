@@ -1,3 +1,13 @@
+# Bank transfer UI, home hotel loading and preload warnings — 2026-12-14 (approved for staging release)
+- Bank transfer: test labels, badges and the acknowledgement box are gone. The backend flow is still a simulation (contract of 2026-12-13), so one notice remains: "Payments aren't live yet. Don't send real money." (`src/features/finance/not-live-notice.tsx`; remove it only when the backend confirms go-live). Payloads are unchanged; `accept_price=1` is now sent from the "Send receipt" click.
+- Both screens redesigned: account cards, customer price band, numbered steps, draft card with booking and order references, copy feedback, receipt upload (tap or drop, preview, replace, remove; no upload percentage, fetch can't report it). A placeholder IBAN such as "non" is hidden.
+- Preload warnings: the HTML script preloaded route CSS without `crossorigin` while Vite loads it with `crossorigin`, so each file was fetched twice. Fixed in `vite.config.ts`: 44 warnings per signed-in home visit → 0 (also 0 on search, welcome and sign-in).
+- Home `/topRated`: asked at app boot beside `/me` (public, no token, stored sign-in only), shared with the section, reused for 5 minutes (`src/features/hotels/lib/top-rated-request.ts`).
+- Lab medians of 5 runs, production build, MOCKED API (/me 500 ms, /topRated 2000 ms, simulated). Mobile (390 px, 1.6 Mbps/150 ms, 4x CPU): request start 3.69 → 2.44 s, first card 5.87 → 4.63 s, LCP 3.70 → 3.27 s, CLS 0 → 0, 799 → 708 kB. Desktop: request start 1.34 → 0.56 s, first card 3.45 → 2.67 s, LCP 1.36 s unchanged.
+- Not measured: the real `/topRated` reply time (it uses supplier calls). Staging preflight alone takes 0.3–0.7 s with `Access-Control-Max-Age: 0` (backend).
+- Still open for real money: the screen shows the customer price, but the transfer request is created for the agency price, so it doesn't say how much to transfer.
+- Checks: TypeScript, ESLint and production build pass; full browser suite (mocked) 1256 passed, 25 skipped, 0 failed. Live staging verification is the owner's manual step.
+
 # Offline Deals (Royal-contracted stays) — 2026-12-14 (approved for staging release)
 - Contract: the owner's Offline Deals handover (staging `/api/v1`, not re-verified from the frontend). Code in `src/features/offline`; API notes at the top of `api/b2b-offline.ts`.
 - Search and map accept `source:offline` beside unchanged supplier results (`hid` stays null, so no rooms, favourites or supplier booking). Partial results are stated from `source_status`.

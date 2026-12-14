@@ -30,6 +30,8 @@ function parsePreferences(raw: string): Preferences {
     };
   } catch { return defaults; }
 }
+/** The stored preferences before React renders. */
+export const readTravelPreferences = () => parsePreferences(snapshot());
 export function useTravelPreferences() {
   const raw = useSyncExternalStore(subscribe, snapshot, () => fallback);
   const preferences = useMemo(() => parsePreferences(raw), [raw]);

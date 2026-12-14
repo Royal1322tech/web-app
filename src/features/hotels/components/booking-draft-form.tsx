@@ -8,6 +8,7 @@ import { useLocale } from "@/features/localization/locale-provider";
 import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
 import { BankAccountChoice, chosenAccount } from "@/features/finance/bank-account-choice";
 import { BankTransferPanel } from "@/features/finance/bank-transfer-panel";
+import { NotLiveNotice } from "@/features/finance/not-live-notice";
 import { useBankAccounts } from "@/features/finance/use-bank-accounts";
 import { SpecialRequestsField } from "@/features/bookings/special-requests-field";
 import { combineSpecialRequests, emptySpecialRequests, type SpecialRequestsValue } from "@/features/bookings/special-request-presets";
@@ -148,7 +149,12 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
   }, [stage, created]);
 
   if (created) {
-    const reference = <p className={styles.draftReference}>{t("Booking number", "رقم الحجز")}: <bdi dir="ltr">{created.booking_no}</bdi>{created.order_no && <> · {t("Order", "الطلب")}: <bdi dir="ltr">{created.order_no}</bdi></>}</p>;
+    const reference = (
+      <dl className={styles.draftReference}>
+        <div><dt>{t("Booking number", "رقم الحجز")}</dt><dd><bdi dir="ltr">{created.booking_no}</bdi></dd></div>
+        {created.order_no && <div><dt>{t("Order reference", "مرجع الطلب")}</dt><dd><bdi dir="ltr">{created.order_no}</bdi></dd></div>}
+      </dl>
+    );
     const viewBooking = <Link className="button button--outline" to={`/bookings/${encodeURIComponent(created.booking_id)}`}>{t("View booking", "عرض الحجز")}</Link>;
     const result = stage === 5;
     return (
@@ -156,13 +162,13 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
         <p className={styles.stepEyebrow}>{result ? t("05 · RESULT", "٠٥ · النتيجة") : t("04 · PAYMENT DETAILS", "٠٤ · بيانات الدفع")}</p>
         {/* Result: the backend's status (below) is the outcome; the draft notice would contradict it. */}
         <section className={styles.draftDone} data-draft-state="created" aria-labelledby={`${formId}-done`} hidden={result}>
-          {/* Compact: the confirmation panel below states that nothing is confirmed or charged yet. */}
           <span className={styles.draftDoneIcon} aria-hidden="true"><Icon name="check" /></span>
           <div className={styles.draftDoneText}>
             <h3 id={`${formId}-done`} ref={successRef} tabIndex={-1}>{t("Booking Draft Created", "تم إنشاء مسودة الحجز")}</h3>
-            {reference}
+            <p>{t("The hotel booking isn't confirmed yet.", "حجز الفندق لم يتأكد بعد.")}</p>
           </div>
           {viewBooking}
+          {reference}
         </section>
         {transferAccount !== null ? (
           <BankTransferPanel
@@ -440,15 +446,15 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
           <div><dt>{t("Contact", "التواصل")}</dt><dd><bdi dir="ltr">{[contactValue.email, contactValue.phone].filter(Boolean).join(" · ") || t("Not entered yet", "لم يُدخل بعد")}</bdi></dd></div>
         </dl>
         <p className={styles.stepEyebrow}>{t("PAYMENT METHOD", "طريقة الدفع")}</p>
-        <section className={bankStyles.method} aria-labelledby={`${formId}-method`} data-payment-method="bank-test">
+        <section className={bankStyles.method} aria-labelledby={`${formId}-method`} data-payment-method="bank-transfer">
           <div className={bankStyles.methodHead}>
             <span className={bankStyles.methodIcon} aria-hidden="true"><Icon name="building" /></span>
             <div>
-              <h4 id={`${formId}-method`}>{t("Bank Transfer — Test", "تحويل بنكي — تجريبي")}</h4>
+              <h4 id={`${formId}-method`}>{t("Bank Transfer", "تحويل بنكي")}</h4>
               <p>{t("Transfer to Royal's account and upload the receipt for review.", "حوّل إلى حساب رويال وارفع الإيصال للمراجعة.")}</p>
             </div>
-            <span className={bankStyles.testNotice}>{t("Test only: no real money", "للتجربة فقط: بدون أموال حقيقية")}</span>
           </div>
+          <NotLiveNotice />
           {usd
             ? <BankAccountChoice state={bankAccounts.state} selectedId={accountId} onSelect={setAccountId} onRetry={bankAccounts.retry} name={`${formId}-bank-account`} disabled={busy} />
             : <p className={bankStyles.state} data-confirm-blocked="currency">{t("Bank transfer is available for USD bookings only.", "التحويل البنكي متاح لحجوزات الدولار الأمريكي فقط.")}</p>}

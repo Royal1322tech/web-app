@@ -65,7 +65,7 @@ function BookingDetail({ booking, refetch }: { booking: BookingDetail; refetch: 
   // Reading the booking again after a cancellation reaches a final state keeps its status the backend's.
   const cancellation = useBookingCancellation(booking.booking_id, !isDraft, refetch);
   const { request } = cancellation;
-  // A test bank transfer started for this booking in this browser is followed here.
+  // A bank transfer started for this booking in this browser is followed here.
   const session = useB2BSession();
   const [transferRecord] = useState(() => (session.status === "active" ? readTransferRecord(`${session.identity.company.id}:${session.identity.user.id}`, booking.booking_id) : null));
   const [transferAccount, setTransferAccount] = useState<number | null>(transferRecord?.bankAccountId ?? null);

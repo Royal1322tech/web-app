@@ -4,6 +4,7 @@ import { RouterProvider } from "react-router-dom";
 import { router } from "./app/router";
 import { apiAuthEnabled } from "./features/auth/auth-config";
 import { b2bSession } from "./features/auth/b2b-session";
+import { apiHotelSearchEnabled } from "./features/hotels/hotel-search-config";
 import "./app/globals.css";
 import "./app/brand.css";
 import "./app/fonts.css";
@@ -11,6 +12,11 @@ import "./app/fonts.css";
 // A restored sign-in is confirmed (GET /b2b/me) while the page's code downloads, not after it.
 // The session gate calls the same idempotent start(), so this adds no request.
 if (apiAuthEnabled) void b2bSession.start();
+// Home's public top-rated list is asked for alongside that check instead of after it, for a stored
+// sign-in only. No token is sent; the section picks up the same request.
+if (apiHotelSearchEnabled && location.pathname === "/" && b2bSession.getSnapshot().status === "verifying") {
+  void import("./features/hotels/lib/top-rated-request").then((requests) => requests.prefetchHomeTopRated()).catch(() => undefined);
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

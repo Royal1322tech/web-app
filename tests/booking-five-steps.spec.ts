@@ -117,7 +117,8 @@ test.describe("five booking steps (mocked API)", () => {
     // 4. Payment details: the bank transfer is the only method.
     await expect(current(page)).toContainText("Payment Details");
     await expect(page.locator("[data-payment-method]")).toHaveCount(1);
-    await expect(page.locator("[data-payment-method=bank-test]")).toContainText("Bank Transfer — Test");
+    await expect(page.locator("[data-payment-method=bank-transfer]")).toContainText("Bank Transfer");
+    await expect(page.locator("[data-payment-not-live]")).toHaveText("Payments aren't live yet. Don't send real money.");
     await expect(page.locator("[data-bank-accounts]")).toContainText("Test Bank");
     await expect(page.locator("[data-booking-step=payment]")).not.toContainText(/wallet|InstaPay|Fawry|Card/i);
     await expect(page.locator("[data-price=agency-preview]")).toHaveCount(0);
@@ -139,7 +140,6 @@ test.describe("five booking steps (mocked API)", () => {
     // 5. Result: only after Royal approves, and only the backend's state.
     const panel = page.locator("[data-bank-transfer]");
     await panel.locator("input[type=file]").setInputFiles(PNG);
-    await panel.locator("input[type=checkbox]").check();
     await page.getByRole("button", { name: "Send receipt" }).click();
     await expect(current(page)).toContainText("Payment Details");
     await page.getByRole("button", { name: "Refresh status" }).click();

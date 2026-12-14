@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import confirmStyles from "@/features/bookings/live/booking-confirm.module.css";
 import { useLocale } from "@/features/localization/locale-provider";
 import { BankAccountChoice, chosenAccount } from "./bank-account-choice";
-import styles from "./bank-transfer.module.css";
+import { NotLiveNotice } from "./not-live-notice";
 import { useBankAccounts } from "./use-bank-accounts";
 
 /** A draft with no transfer request yet (booking page): choose the account, then ask for the details. */
@@ -20,8 +20,8 @@ export function BankTransferStart({ amount, currency, onStart }: {
   const account = chosenAccount(accounts.state, accountId);
   return (
     <section className={confirmStyles.panel} aria-labelledby={`${id}-title`} data-transfer-start>
-      <h3 id={`${id}-title`}>{t("Bank Transfer — Test", "تحويل بنكي — تجريبي")}</h3>
-      <p className={styles.testNotice}>{t("Test only. Don't transfer real money.", "للتجربة فقط. لا تحوّل أموالًا حقيقية.")}</p>
+      <h3 id={`${id}-title`}>{t("Bank Transfer", "تحويل بنكي")}</h3>
+      <NotLiveNotice />
       {payable ? (
         <>
           <BankAccountChoice state={accounts.state} selectedId={accountId} onSelect={setAccountId} onRetry={accounts.retry} name={`${id}-account`} />

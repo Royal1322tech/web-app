@@ -23,7 +23,7 @@ export function BankAccountChoice({ state, selectedId, onSelect, onRetry, name, 
   const { t } = useLocale();
   if (state.status === "idle") return null;
   if (state.status === "loading") return <p className={styles.state} role="status">{t("Loading bank accounts…", "جارٍ تحميل الحسابات البنكية…")}</p>;
-  if (state.status === "unavailable") return <p className={styles.state} role="status" data-bank-unavailable>{t("Test bank transfer is currently unavailable", "التحويل البنكي التجريبي غير متاح حاليًا")}</p>;
+  if (state.status === "unavailable") return <p className={styles.state} role="status" data-bank-unavailable>{t("Bank transfer is currently unavailable", "التحويل البنكي غير متاح حاليًا")}</p>;
   if (state.status === "error") return (
     <div className={styles.state} role="alert" data-bank-error>
       <span>{t("The bank accounts couldn't be loaded.", "تعذر تحميل الحسابات البنكية.")}</span>
@@ -37,8 +37,9 @@ export function BankAccountChoice({ state, selectedId, onSelect, onRetry, name, 
       {state.accounts.map((account) => (
         <label key={account.id} className={styles.account} data-selected={selected?.id === account.id || undefined}>
           <input type="radio" name={name} value={account.id} checked={selected?.id === account.id} onChange={() => onSelect(account.id)} />
-          <span><strong><bdi>{account.bank_name}</bdi></strong><small><bdi>{account.account_name}</bdi></small></span>
-          {selected?.id === account.id && <Icon name="check" aria-hidden="true" />}
+          <span className={styles.bankMark} aria-hidden="true"><Icon name="building" /></span>
+          <span className={styles.accountText}><strong><bdi>{account.bank_name}</bdi></strong><small><bdi>{account.account_name}</bdi></small></span>
+          {selected?.id === account.id && <Icon name="check" aria-hidden="true" className={styles.accountCheck} />}
         </label>
       ))}
     </fieldset>

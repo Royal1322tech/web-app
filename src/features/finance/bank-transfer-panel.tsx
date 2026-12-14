@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Icon } from "@/components/ui/icon";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
 import { announceFinanceChange, confirmationView, getBookingConfirmation, type BookingConfirmation, type ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
 import confirmStyles from "@/features/bookings/live/booking-confirm.module.css";
@@ -19,6 +19,7 @@ import {
   parseBankSnapshot,
   readTransferRecord,
   submitReceipt,
+  usableIban,
   writeTransferRecord,
   type Transfer,
   type TransferFailure,
@@ -26,20 +27,22 @@ import {
   type TransferStatus,
 } from "./bank-transfer";
 import { isBankTransferDisabled, markBankTransferDisabled } from "./bank-transfer-availability";
+import { NotLiveNotice } from "./not-live-notice";
+import { ReceiptUpload } from "./receipt-upload";
 import styles from "./bank-transfer.module.css";
 
 const POLL_EVERY_MS = 15_000;
 const POLL_FOR_MS = 10 * 60_000;
 type Text = [en: string, ar: string];
-/** Always read left to right, whatever the page's direction; names and dates follow their own text. */
-const latinRows = new Set(["customer-price", "reference", "account-number", "iban"]);
+/** Always read left to right, whatever the page's direction; names follow their own text. */
+const latinRows = new Set(["reference", "account-number", "iban"]);
 
 /** What gets typed into a banking app can be copied. */
 const copyRows = new Set(["reference", "account-number", "iban"]);
 
 const failureText: Record<TransferFailure | "blocked", Text> = {
   signed_out: ["Your session has ended. Sign in again.", "انتهت جلستك. سجّل الدخول مرة أخرى."],
-  disabled: ["Test bank transfer is currently unavailable", "التحويل البنكي التجريبي غير متاح حاليًا"],
+  disabled: ["Bank transfer is currently unavailable", "التحويل البنكي غير متاح حاليًا"],
   not_found: ["This transfer request isn't available.", "طلب التحويل هذا غير متاح."],
   conflict: ["This conflicts with an existing transfer request. Don't create another one; contact support.", "يتعارض هذا مع طلب تحويل موجود. لا تنشئ طلبًا آخر، وتواصل مع الدعم."],
   expired: ["This transfer offer has expired. Search again for a new price.", "انتهت صلاحية عرض التحويل. ابحث مرة أخرى للحصول على سعر جديد."],
@@ -48,7 +51,7 @@ const failureText: Record<TransferFailure | "blocked", Text> = {
   network: ["We couldn't reach the server. Nothing you entered is lost; try again.", "تعذر الوصول إلى الخادم. لم تفقد ما أدخلته؛ حاول مرة أخرى."],
   unavailable: ["The bank transfer service isn't responding right now. Try again shortly.", "خدمة التحويل البنكي لا تستجيب حاليًا. حاول مرة أخرى بعد قليل."],
   unexpected: ["Something went wrong with the bank transfer. Try again.", "حدث خطأ في التحويل البنكي. حاول مرة أخرى."],
-  blocked: ["This booking can't take a test bank transfer from this page.", "لا يمكن استخدام التحويل البنكي التجريبي لهذا الحجز من هذه الصفحة."],
+  blocked: ["This booking can't take a bank transfer from this page.", "لا يمكن استخدام التحويل البنكي لهذا الحجز من هذه الصفحة."],
 };
 
 /** Server wording is never shown: each rejected field gets our own line. */
@@ -57,15 +60,17 @@ const fieldText: Record<string, Text> = {
   amount_cents: ["The amount doesn't match the booking total.", "المبلغ لا يطابق إجمالي الحجز."],
   bank_account_id: ["This bank account can't be used.", "لا يمكن استخدام هذا الحساب البنكي."],
   booking_id: ["This booking can't be paid by bank transfer.", "لا يمكن دفع هذا الحجز بالتحويل البنكي."],
-  accept_price: ["Accept the test explanation before sending.", "وافق على توضيح التجربة قبل الإرسال."],
+  accept_price: ["The transfer terms weren't accepted. Contact support.", "لم تُقبل شروط التحويل. تواصل مع الدعم."],
 };
 
 const statusText: Record<TransferStatus, { title: Text; text: Text }> = {
   instructions: { title: ["Transfer details", "بيانات التحويل"], text: ["Transfer to this account, then upload the receipt below.", "حوّل إلى هذا الحساب، ثم ارفع الإيصال بالأسفل."] },
   pending: { title: ["Pending Admin review", "بانتظار مراجعة الإدارة"], text: ["The receipt was received. Nothing has been added to the wallet and the booking isn't confirmed.", "تم استلام الإيصال. لم يُضف أي رصيد للمحفظة ولم يتأكد الحجز."] },
-  approved: { title: ["Transfer approved", "تمت الموافقة على التحويل"], text: ["The test wallet was credited and the booking continues automatically. Approval alone doesn't mean the booking is confirmed.", "أُضيف الرصيد لمحفظة التجربة ويستمر الحجز تلقائيًا. الموافقة وحدها لا تعني تأكيد الحجز."] },
+  approved: { title: ["Transfer approved", "تمت الموافقة على التحويل"], text: ["The booking continues automatically. Approval alone doesn't mean the booking is confirmed.", "يستمر الحجز تلقائيًا. الموافقة وحدها لا تعني تأكيد الحجز."] },
   rejected: { title: ["Transfer rejected", "تم رفض التحويل"], text: ["Nothing was added to the wallet. Contact Royal Vacation before transferring again.", "لم يُضف أي رصيد للمحفظة. تواصل مع رويال فاكيشن قبل التحويل مرة أخرى."] },
 };
+
+const statusIcon: Record<TransferStatus, IconName> = { instructions: "building", pending: "clock", approved: "check", rejected: "close" };
 
 const stateText: Record<string, Text> = {
   prepared: ["Wallet amount held", "تم حجز المبلغ في المحفظة"],
@@ -86,7 +91,7 @@ const failureOf = (error: unknown): Failure => ({
 });
 
 /**
- * The test bank transfer for one booking draft: request, bank details, receipt, then the Admin review
+ * The bank transfer for one booking draft: request, bank details, receipt, then the Admin review
  * and the booking's own status. It never confirms a booking.
  */
 export function BankTransferPanel({ bookingId, amount, customerTotal, currency, bankAccountId, onRefreshRates, onViewChange }: {
@@ -114,7 +119,6 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
   const [busy, setBusy] = useState<"request" | "submit" | "status" | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState(false);
-  const [accepted, setAccepted] = useState(false);
   const [pollUntil, setPollUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const pending = useRef(false);
@@ -256,6 +260,13 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
     setFailure(null);
   }
 
+  // The "copied" mark clears itself.
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 3000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   function copy(key: string, value: string) {
     void navigator.clipboard?.writeText(value).then(() => setCopied(key), () => setCopied(null));
   }
@@ -263,7 +274,7 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const token = b2bSession.token();
-    if (!token || pending.current || !transfer || !file || !accepted || expired) return;
+    if (!token || pending.current || !transfer || !file || expired) return;
     pending.current = true;
     setBusy("submit");
     setFailure(null);
@@ -289,31 +300,43 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
   }
 
   const rows: [string, Text, string | null][] = transfer ? [
-    ["customer-price", ["Customer selling price", "سعر البيع للعميل"], customerPrice],
     ["reference", ["Reference", "المرجع"], transfer.reference],
     ["bank", ["Bank", "البنك"], bank?.bank_name ?? null],
     ["account-name", ["Account name", "اسم الحساب"], bank?.account_name ?? null],
     ["account-number", ["Account number", "رقم الحساب"], bank?.account_number ?? null],
-    ["iban", ["IBAN", "IBAN"], bank?.iban ?? null],
-    ["expires", ["Expires", "ينتهي في"], Number.isNaN(expiresAt) ? null : new Date(expiresAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })],
+    ["iban", ["IBAN", "IBAN"], usableIban(bank?.iban ?? null)],
   ] : [];
+  const expiresText = Number.isNaN(expiresAt) ? null : new Date(expiresAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
+  const copiedLabel = rows.find(([key]) => key === copied)?.[1];
 
   return (
     <section className={confirmStyles.panel} aria-labelledby={`${id}-title`} data-bank-transfer={status ?? (failure ? "failed" : "preparing")} aria-busy={!!busy}>
-      <h3 id={`${id}-title`}>{t("Bank Transfer — Test", "تحويل بنكي — تجريبي")}</h3>
-      <p className={styles.testNotice}>{t("Test only. Don't transfer real money.", "للتجربة فقط. لا تحوّل أموالًا حقيقية.")}</p>
+      <div className={styles.panelHead}>
+        <span className={styles.methodIcon} aria-hidden="true"><Icon name="building" /></span>
+        <h3 id={`${id}-title`}>{t("Bank Transfer", "تحويل بنكي")}</h3>
+      </div>
+      <NotLiveNotice />
 
       {!transfer && !failure && <p role="status">{t("Preparing the transfer request…", "جارٍ تجهيز طلب التحويل…")}</p>}
 
       {transfer && (
         <>
-          <div role="status" aria-live="polite">
-            <p><strong>{t(...statusText[transfer.status].title)}</strong></p>
-            <p className={confirmStyles.note}>{t(...statusText[transfer.status].text)}</p>
-            {transfer.status === "rejected" && transfer.rejection_reason && <p data-rejection-reason>{t("Reason", "السبب")}: <bdi>{transfer.rejection_reason}</bdi></p>}
-            {transfer.confirmation_state && stateText[transfer.confirmation_state] && <p data-continuation>{t("Booking continuation", "متابعة الحجز")}: {t(...stateText[transfer.confirmation_state])}</p>}
-            {view && <p data-booking-status={view}>{t("Booking status", "حالة الحجز")}: {view === "confirmed" ? t("Confirmed", "مؤكد") : view === "failed" ? t("Not confirmed", "غير مؤكد") : t("Not confirmed yet", "لم يتأكد بعد")}</p>}
+          <div className={styles.status} data-status={transfer.status} role="status" aria-live="polite">
+            <span className={styles.statusIcon} aria-hidden="true"><Icon name={statusIcon[transfer.status]} /></span>
+            <div>
+              <p><strong>{t(...statusText[transfer.status].title)}</strong></p>
+              <p>{t(...statusText[transfer.status].text)}</p>
+              {transfer.status === "rejected" && transfer.rejection_reason && <p data-rejection-reason>{t("Reason", "السبب")}: <bdi>{transfer.rejection_reason}</bdi></p>}
+              {transfer.confirmation_state && stateText[transfer.confirmation_state] && <p data-continuation>{t("Booking continuation", "متابعة الحجز")}: {t(...stateText[transfer.confirmation_state])}</p>}
+              {view && <p data-booking-status={view}>{t("Booking status", "حالة الحجز")}: {view === "confirmed" ? t("Confirmed", "مؤكد") : view === "failed" ? t("Not confirmed", "غير مؤكد") : t("Not confirmed yet", "لم يتأكد بعد")}</p>}
+            </div>
           </div>
+          {(customerPrice || expiresText) && (
+            <dl className={styles.amount}>
+              {customerPrice && <div data-transfer-detail="customer-price"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd><bdi dir="ltr">{customerPrice}</bdi></dd></div>}
+              {expiresText && <div data-transfer-detail="expires"><dt>{t("Expires", "ينتهي في")}</dt><dd><bdi>{expiresText}</bdi></dd></div>}
+            </dl>
+          )}
           <dl className={styles.details}>
             {rows.map(([key, label, value]) => value && (
               <div key={key} data-transfer-detail={key}>
@@ -321,14 +344,16 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
                 <dd>
                   <bdi dir={latinRows.has(key) ? "ltr" : "auto"}>{value}</bdi>
                   {copyRows.has(key) && (
-                    <button type="button" className={styles.copy} aria-label={copied === key ? t(`${label[0]} copied`, `تم نسخ ${label[1]}`) : t(`Copy ${label[0]}`, `نسخ ${label[1]}`)} onClick={() => copy(key, value)}>
+                    <button type="button" className={styles.copy} data-copied={copied === key || undefined} aria-label={copied === key ? t(`${label[0]} copied`, `تم نسخ ${label[1]}`) : t(`Copy ${label[0]}`, `نسخ ${label[1]}`)} onClick={() => copy(key, value)}>
                       <Icon name={copied === key ? "check" : "copy"} aria-hidden="true" />
+                      <span aria-hidden="true">{copied === key ? t("Copied", "تم النسخ") : t("Copy", "نسخ")}</span>
                     </button>
                   )}
                 </dd>
               </div>
             ))}
           </dl>
+          <p className="sr-only" role="status">{copiedLabel ? t(`${copiedLabel[0]} copied`, `تم نسخ ${copiedLabel[1]}`) : ""}</p>
           {!bank && <p className={confirmStyles.warning} role="alert">{t("The bank details couldn't be read. Don't send a receipt; contact support.", "تعذرت قراءة بيانات البنك. لا ترسل إيصالًا، وتواصل مع الدعم.")}</p>}
         </>
       )}
@@ -343,18 +368,10 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
       )}
 
       {status === "instructions" && !expired && bank && (
-        <form className={styles.upload} onSubmit={(event) => void send(event)} noValidate>
-          <label className={styles.file}>
-            <span>{t("Receipt image (JPEG, PNG or WebP, up to 5 MB)", "صورة الإيصال (JPEG أو PNG أو WebP، حتى 5 ميجابايت)")}</span>
-            <input type="file" accept={RECEIPT_TYPES.join(",")} disabled={busy === "submit"} aria-invalid={fileError || undefined} aria-describedby={fileError ? `${id}-file-error` : undefined} onChange={(event) => choose(event.target.files?.[0])} />
-            {fileError && <span id={`${id}-file-error`} className="field-error" role="alert">{t(...fieldText.receipt)}</span>}
-          </label>
-          <label className={styles.accept}>
-            <input type="checkbox" checked={accepted} disabled={busy === "submit"} onChange={(event) => setAccepted(event.target.checked)} />
-            <span>{t("I understand this is a test: no real money is transferred, and sending a receipt doesn't add funds or confirm the booking.", "أفهم أن هذه تجربة: لا تُحوّل أموال حقيقية، وإرسال الإيصال لا يضيف رصيدًا ولا يؤكد الحجز.")}</span>
-          </label>
-          <div className={confirmStyles.actions}>
-            <button type="submit" className="button button--primary" disabled={!file || !accepted || !!busy || wait > 0}>{busy === "submit" ? t("Sending…", "جارٍ الإرسال…") : t("Send receipt", "إرسال الإيصال")}</button>
+        <form className={styles.receiptForm} onSubmit={(event) => void send(event)} noValidate>
+          <ReceiptUpload file={file} error={fileError ? t(...fieldText.receipt) : null} disabled={busy === "submit"} sending={busy === "submit"} onChoose={choose} />
+          <div className={`${confirmStyles.actions} ${styles.sendActions}`}>
+            <button type="submit" className="button button--primary" disabled={!file || !!busy || wait > 0}>{busy === "submit" ? t("Sending…", "جارٍ الإرسال…") : t("Send receipt", "إرسال الإيصال")}</button>
           </div>
         </form>
       )}

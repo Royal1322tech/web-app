@@ -146,7 +146,11 @@
 .draftDoneIcon svg { width: 18px; height: 18px; }
 .draftDoneText { display: grid; flex: 1 1 220px; gap: 2px; min-width: 0; }
 .draftDone h3 { color: var(--success); font-size: var(--font-size-md, 16px); font-weight: var(--weight-bold, 700); line-height: 1.3; outline: none; }
-.draftDone .draftReference { color: #34485f; font-size: var(--font-size-sm); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.draftDoneText p { margin: 0; color: #34485f; font-size: var(--font-size-sm); }
+.draftReference { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; }
+.draftReference > div { flex: 1 1 200px; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface, #fff); }
+.draftReference dt { color: var(--muted); font-size: 12.5px; font-weight: var(--weight-semibold); }
+.draftReference dd { margin: 2px 0 0; color: var(--rv-navy, var(--navy)); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; user-select: all; }
 .draftDone > :global(.button) { flex: none; min-height: 44px; }
 @media (max-width: 599px) { .draftDone > :global(.button) { flex: 1 1 100%; justify-content: center; } }
 @media (max-width: 1023px) and (min-width: 600px) {
@@ -272,13 +276,17 @@
 .reviewDetails dt { color: var(--muted); font-size: 12.5px; font-weight: var(--weight-semibold); }
 .reviewDetails dd { margin: 2px 0 0; color: var(--rv-navy); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
 @media (max-width: 479px) { .reviewDetails { grid-template-columns: minmax(0, 1fr); } }
+/* The one price on the payment step: the customer's. */
 .paymentPrices { display: grid; gap: 8px; margin: 0; }
-.paymentPrices > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 14px 16px; border-radius: 12px; background: var(--subtle, #f4f7fb); }
-.paymentPrices dt { color: var(--muted); }
-.paymentPrices dd { margin: 0; font-weight: var(--weight-bold); }
-.paymentPrices dt { font-weight: var(--weight-semibold); }
-.paymentPrices > [data-price="customer-preview"] dd { color: var(--navy); font-size: 22px; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
-.paymentSteps { display: grid; gap: 6px; margin: 0; padding-inline-start: 22px; list-style: decimal; color: #34485f; font-size: var(--font-size-sm); line-height: 1.5; }
+.paymentPrices > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 16px 18px; border-radius: 14px; background: var(--rv-navy, var(--navy)); color: #fff; }
+.paymentPrices dt { color: #d3e0ee; font-weight: var(--weight-semibold); }
+.paymentPrices dd { margin: 0; color: #fff; font-size: 26px; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+/* A real sequence: the numbers are joined by a line. */
+.paymentSteps { display: grid; margin: 0; padding: 0; list-style: none; counter-reset: pay; color: #34485f; font-size: var(--font-size-sm); line-height: 1.5; }
+.paymentSteps li { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; align-items: start; padding-block-end: 14px; counter-increment: pay; }
+.paymentSteps li:last-child { padding-block-end: 0; }
+.paymentSteps li::before { content: counter(pay); display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid #b9cde0; border-radius: 50%; color: var(--royal, #0b4a8b); font-size: 12.5px; font-weight: var(--weight-bold); }
+.paymentSteps li:not(:last-child)::after { content: ""; position: absolute; inset-block: 28px 2px; inset-inline-start: 12.5px; width: 1px; background: #d5e2ee; }
 
 .bookingSidebar { position: sticky; inset-block-start: 20px; display: grid; gap: var(--space-3); min-width: 0; padding: clamp(16px, 2vw, 22px); border: 1px solid var(--border); border-block-start: 3px solid var(--gold, #b7731e); border-radius: var(--rounded-lg); background: var(--surface); box-shadow: var(--elevation-1); }
 .bookingSidebar .stepEyebrow { margin: 0; }
@@ -314,7 +322,6 @@
 .bookingFlow .price strong, .bookingFlow .compare dd:not(:has(s)) { color: var(--navy); font-size: var(--font-size-lg); font-weight: var(--weight-semibold); }
 .bookingFlow .price[data-emphasis] strong { font-size: 22px; }
 .bookingFlow .ack .money { color: var(--navy); font-weight: var(--weight-semibold); }
-.bookingMain [data-price] > dd { color: var(--navy); font-weight: var(--weight-semibold); }
 .policyStep { display: grid; gap: var(--space-3); min-width: 0; }
 .policyTitle { margin: 0; color: var(--navy); font-size: var(--font-size-lg); font-weight: var(--weight-semibold); outline: none; }
 .policyTitle:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 4px; }

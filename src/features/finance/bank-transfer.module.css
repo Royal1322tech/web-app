@@ -1,25 +1,74 @@
-.testNotice { justify-self: start; padding: 4px 10px; border: 1px solid #e3d4bf; border-radius: var(--rounded-pill); background: #fdf8f1; color: #7a4c12; font-size: var(--font-size-xs); font-weight: var(--weight-bold); }
-.details { display: grid; gap: 1px; margin: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--border); }
-.details > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; min-width: 0; padding: 10px 14px; background: var(--surface, #fff); }
+.panelHead { display: flex; align-items: center; gap: 12px; }
+.panelHead h3 { font-weight: 700; }
+.notLive { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff4e5; color: #7a4a00; font-size: 14px; font-weight: var(--weight-semibold, 600); line-height: 1.5; }
+.notLive svg { flex: none; width: 18px; height: 18px; margin-block-start: 1px; }
+.status { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.status > div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; color: #34485f; font-size: 14px; }
+.status strong { color: var(--navy); font-size: 16px; }
+.statusIcon { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #eaf2fb; color: var(--royal, #0b4a8b); }
+.statusIcon svg { width: 18px; height: 18px; }
+.status[data-status="pending"] .statusIcon { background: #fff4e5; color: #8a5200; }
+.status[data-status="approved"] .statusIcon { background: color-mix(in srgb, var(--success) 15%, white); color: var(--success); }
+.status[data-status="rejected"] .statusIcon { background: #fde8e8; color: #b42336; }
+.amount { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; min-width: 0; margin: 0; padding: 16px 18px; border-radius: 14px; background: var(--rv-navy, var(--navy)); color: #fff; }
+.amount dt { color: #d3e0ee; font-size: 13px; font-weight: 600; }
+.amount dd { margin: 2px 0 0; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+.amount [data-transfer-detail="customer-price"] dd { font-size: 26px; }
+.details { display: grid; gap: 1px; min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--border); }
+.details > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-width: 0; min-height: 56px; padding: 8px 14px; background: var(--surface, #fff); }
+.details > div[data-transfer-detail="reference"] { background: #eef4fb; }
 .details dt { color: var(--muted); font-size: 13px; font-weight: 700; }
-.details > div { align-items: center; }
-.details dd { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; color: var(--navy); font-weight: 700; }
+.details dd { display: flex; flex: 1 1 200px; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; margin: 0; color: var(--navy); font-weight: 700; }
 .details dd > bdi { min-width: 0; overflow-wrap: anywhere; user-select: all; }
-.copy { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin-block: -8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface, #fff); color: var(--royal, #0b4a8b); cursor: pointer; }
-.copy svg { width: 18px; height: 18px; }
+.copy { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-width: 88px; min-height: 44px; padding-inline: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface, #fff); color: var(--royal, #0b4a8b); font: inherit; font-size: 13px; cursor: pointer; }
+.copy svg { width: 16px; height: 16px; }
+.copy[data-copied] { border-color: var(--success); color: var(--success); }
 .copy:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.upload { display: grid; gap: var(--space-3, 12px); min-width: 0; }
-.file { display: grid; gap: 6px; min-width: 0; font-weight: 600; }
-.file input { width: 100%; min-height: 44px; font-size: 16px; }
-/* The extra selectors outrank the booking step's own label layout. */
-.upload > label.accept { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; min-height: 44px; line-height: 1.5; }
-.upload > label.accept > input { flex: none; width: 20px; height: 20px; margin-block-start: 2px; }
+@media (max-width: 479px) {
+  .details > div { flex-direction: column; align-items: stretch; }
+  .details dd { flex-basis: auto; justify-content: space-between; }
+}
+
+/* Receipt: one box to tap or drop onto, then the chosen image with its actions. */
+.receiptForm { display: grid; gap: var(--space-3, 12px); min-width: 0; padding-block-start: var(--space-3, 12px); border-block-start: 1px solid var(--border); }
+.sendActions { justify-content: flex-end; }
+.upload { position: relative; display: grid; gap: 8px; min-width: 0; }
+/* Out of sight but focusable. Both selectors outrank the pages' full-width input rules. */
+.upload > input.fileInput { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: 1px; min-width: 0; height: 1px; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 0; opacity: 0; clip-path: inset(50%); }
+.uploadTitle { margin: 0; color: var(--navy); font-weight: 700; }
+/* The extra class outranks the booking step's own label layout. */
+.upload > label.drop { display: grid; justify-items: center; gap: 10px; min-width: 0; min-height: 132px; place-content: center; padding: 20px 16px; border: 2px dashed #b9cde0; border-radius: 14px; background: #f8fafc; color: var(--navy); text-align: center; cursor: pointer; }
+.upload > label.drop:hover, .upload[data-dragging] > label.drop, .upload[data-dragging] > .chosen { border-color: var(--royal, #0b4a8b); background: #eaf2fb; }
+.upload > label.drop[data-invalid] { border-color: #b42336; }
+.upload > input:focus-visible + label.drop { outline: 3px solid var(--primary); outline-offset: 2px; }
+.upload > input:disabled + label.drop { opacity: .6; cursor: default; }
+.dropIcon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #eaf2fb; color: var(--royal, #0b4a8b); }
+.dropIcon svg { width: 22px; height: 22px; }
+.dropTouch { display: none; }
+@media (hover: none), (pointer: coarse) {
+  .dropPointer { display: none; }
+  .dropTouch { display: inline; }
+}
+.chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 14px; }
+.chosen img { flex: none; width: 72px; height: 72px; border-radius: 10px; background: var(--subtle, #eef3f7); object-fit: cover; }
+.chosenText { display: grid; flex: 1 1 140px; gap: 2px; min-width: 0; }
+.chosenText strong { color: var(--navy); overflow-wrap: anywhere; }
+.chosenText small { color: var(--muted); }
+.chosenActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.chosenActions > :global(.button) { gap: 6px; min-height: 44px; }
+.chosenActions svg { width: 16px; height: 16px; }
+@media (max-width: 599px) { .chosenActions { flex: 1 1 100%; } .chosenActions > :global(.button) { flex: 1 1 0; justify-content: center; min-width: 0; } }
+.hint { margin: 0; color: var(--muted); font-size: 13px; }
+.sending { display: grid; gap: 6px; color: #34485f; font-size: 14px; font-weight: 600; }
+.sending > span { height: 4px; border-radius: 4px; background: linear-gradient(90deg, #d5e2ee 30%, var(--royal, #0b4a8b) 50%, #d5e2ee 70%) 0 0 / 200% 100%; animation: receipt-sending 1.2s linear infinite; }
+@keyframes receipt-sending { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sending > span { animation: none; } }
 
 /* The payment step's one method, and the account choice it shares with the booking page. */
 .method { display: grid; gap: var(--space-3, 12px); min-width: 0; padding: clamp(14px, 2.4vw, 20px); border: 1px solid var(--border); border-radius: 14px; background: var(--surface, #fff); }
 .methodHead { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; min-width: 0; }
 .methodHead > div { flex: 1 1 200px; min-width: 0; }
-.methodHead h4 { margin: 0; color: var(--rv-navy, var(--navy)); font-size: 17px; }
+.methodHead h4 { margin: 0; font-weight: 700; color: var(--rv-navy, var(--navy)); font-size: 17px; }
 .methodHead p { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .methodIcon { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #eaf2fb; color: var(--royal, #0b4a8b); }
 .methodIcon svg { width: 22px; height: 22px; }
@@ -27,11 +76,13 @@
 .accounts legend { margin-block-end: 8px; padding: 0; color: var(--muted); font-size: 13px; font-weight: 700; }
 /* The extra selectors outrank the booking step's own label layout. */
 .accounts > label.account { position: relative; display: flex; flex-direction: row; align-items: center; gap: 12px; min-width: 0; min-height: 64px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
-.accounts > label.account > input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--teal, #0f6f74); }
-.account > span { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.accounts > label.account > input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--royal); }
+.bankMark { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #eaf2fb; color: var(--royal, #0b4a8b); }
+.bankMark svg { width: 20px; height: 20px; }
+.accountText { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .account strong { color: var(--rv-navy, var(--navy)); }
 .account small { color: var(--muted); }
-.account > svg { flex: none; width: 20px; height: 20px; color: var(--teal, #0f6f74); }
-.account[data-selected] { border-color: var(--teal, #0f6f74); background: color-mix(in srgb, var(--teal, #0f6f74) 7%, white); box-shadow: 0 0 0 1px var(--teal, #0f6f74); }
-.account:focus-within { outline: 3px solid color-mix(in srgb, var(--teal, #0f6f74) 35%, transparent); outline-offset: 2px; }
+.accountCheck { flex: none; width: 20px; height: 20px; color: var(--royal); }
+.account[data-selected] { border-color: var(--royal); background: color-mix(in srgb, var(--royal) 7%, white); box-shadow: 0 0 0 1px var(--royal); }
+.account:focus-within { outline: 3px solid color-mix(in srgb, var(--royal) 35%, transparent); outline-offset: 2px; }
 .state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; padding: 12px 14px; border: 1px dashed var(--border); border-radius: 12px; background: var(--subtle, #f4f7fb); color: #34485f; font-weight: 600; }

@@ -124,3 +124,23 @@ test("home carousels: repeated cards aren't keyboard stops, landmarks are distin
   const search = await new AxeBuilder({ page }).withRules(["aria-prohibited-attr", "aria-hidden-focus"]).analyze();
   expect(search.violations.map((violation) => violation.id)).toEqual([]);
 });
+
+test("signed in: the public top-rated list is asked for once, without waiting for the session check or sending a token", async ({ page }) => {
+  await apiMocks(page, true);
+  let release!: () => void;
+  const session = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("https://api.royal.test/api/v1/b2b/me", async (route) => { if (route.request().method() === "GET") await session; await route.fallback(); });
+  const top: (string | undefined)[] = [];
+  page.on("request", (request) => { if (request.url().includes("/api/v1/topRated") && request.method() === "GET") top.push(request.headers().authorization); });
+  const first = page.waitForRequest((request) => request.url().includes("/api/v1/topRated"));
+  await page.goto(API_APP + "/");
+  await first; // the session check is still unanswered here
+  release();
+  await expect(page.locator('[data-live-home="collection"] [data-live-hotel]').first()).toBeAttached();
+  await page.waitForLoadState("networkidle");
+  expect(top).toEqual([undefined]);
+  // Route styles are preloaded the way they're then loaded, so each file is fetched once.
+  const preloads = page.locator('link[rel="preload"][as="style"]');
+  expect(await preloads.count()).toBeGreaterThan(0);
+  expect(await preloads.evaluateAll((links) => links.every((link) => link.hasAttribute("crossorigin")))).toBe(true);
+});

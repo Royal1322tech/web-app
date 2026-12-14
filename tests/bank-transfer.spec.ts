@@ -1,8 +1,8 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { amountToCents, parseBankSnapshot } from "../src/features/finance/bank-transfer";
+import { amountToCents, parseBankSnapshot, usableIban } from "../src/features/finance/bank-transfer";
 
 /*
- * The TEST bank transfer against MOCKED /b2b/wallet-topups replies, on the API build (port 4176 calls
+ * The bank transfer (not live yet: no real money) against MOCKED /b2b/wallet-topups replies, on the API build (port 4176 calls
  * api.royal.test only). The feature is disabled on staging, so none of this is accepted live yet.
  */
 const APP = "http://127.0.0.1:4176";
@@ -73,7 +73,6 @@ const create = (page: Page) => button(page, "Create draft and transfer request",
 const panel = (page: Page) => page.locator("[data-bank-transfer]");
 async function sendReceipt(page: Page) {
   await panel(page).locator("input[type=file]").setInputFiles(PNG);
-  await panel(page).locator("input[type=checkbox]").check();
   await button(page, "Send receipt", "إرسال الإيصال").click();
 }
 
@@ -85,6 +84,9 @@ test("helpers: cents are computed without floating point, and a bad bank snapsho
   for (const bad of ["", "0", "1.234", "-5", "abc", null]) expect(amountToCents(bad)).toBeNull();
   expect(parseBankSnapshot(JSON.stringify(account))?.iban).toBe(account.iban);
   for (const bad of ["{", "[]", "null", "{}", null]) expect(parseBankSnapshot(bad)).toBeNull();
+  expect(usableIban(account.iban)).toBe(account.iban);
+  expect(usableIban("EG38 0019 0005 0000 0000 2631 8000 2")).toBe("EG38 0019 0005 0000 0000 2631 8000 2");
+  for (const bad of ["non", "none", "-", "N/A", "0000", "", null]) expect(usableIban(bad)).toBeNull();
 });
 
 test("bank transfer is the only method, and the account is shown without choosing", async ({ page }) => {
@@ -114,7 +116,7 @@ test("with several accounts one must be chosen", async ({ page }) => {
 test("disabled on the server: it says so, asks only once, and only an unpaid draft can be saved", async ({ page }) => {
   const calls = await mock(page, { accounts: () => ({ status: 403, json: { message: "SERVER WORDING" } }) });
   await toPayment(page);
-  await expect(page.locator("[data-bank-unavailable]")).toHaveText("Test bank transfer is currently unavailable");
+  await expect(page.locator("[data-bank-unavailable]")).toHaveText("Bank transfer is currently unavailable");
   await expect(page.locator("[data-payment-unavailable]")).toContainText("Bookings can't be paid right now.");
   await expect(page.getByText("SERVER WORDING")).toHaveCount(0);
   await button(page, "Create booking draft", "إنشاء مسودة حجز").click();
@@ -165,15 +167,41 @@ test("request → bank details → receipt → Admin review → approval is foll
   // No wallet confirmation is offered.
   await expect(page.locator("[data-confirm-view]")).toHaveCount(0);
 
+  // Production wording: no test labels and no acknowledgement box, but a clear "not live" notice.
+  await expect(panel(page)).not.toContainText(/Test only|Bank Transfer — Test/);
+  await expect(panel(page).locator("input[type=checkbox]")).toHaveCount(0);
+  await expect(panel(page).locator("[data-payment-not-live]")).toContainText("Don't send real money.");
+
   const send = button(page, "Send receipt", "إرسال الإيصال");
   await expect(send).toBeDisabled();
   await panel(page).locator("input[type=file]").setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
   await expect(panel(page).getByRole("alert")).toContainText("JPEG, PNG or WebP");
+  await expect(send).toBeDisabled();
   await panel(page).locator("input[type=file]").setInputFiles(PNG);
-  await expect(send).toBeDisabled(); // the explanation must be accepted too
-  await panel(page).locator("input[type=checkbox]").check();
-  await send.click();
+  const chosen = panel(page).locator("[data-receipt-chosen]");
+  await expect(chosen).toContainText("receipt.png");
+  await expect(chosen).toContainText("1 KB");
+  await expect(chosen.getByRole("img", { name: "Preview of the chosen receipt" })).toHaveJSProperty("naturalWidth", 1);
+  await chosen.getByRole("button", { name: "Remove" }).click();
+  await expect(chosen).toHaveCount(0);
+  await expect(send).toBeDisabled();
+  // Picking the same file again, then replacing it through the button's file chooser.
+  await panel(page).locator("input[type=file]").setInputFiles(PNG);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), chosen.getByRole("button", { name: "Replace" }).click()]);
+  await chooser.setFiles({ ...PNG, name: "second.png" });
+  await expect(chosen).toContainText("second.png");
+  // Dropping an image onto the box works too.
+  const dropped = await page.evaluateHandle(() => { const data = new DataTransfer(); data.items.add(new File([new Uint8Array(2048)], "dropped.jpg", { type: "image/jpeg" })); return data; });
+  await chosen.dispatchEvent("drop", { dataTransfer: dropped });
+  await expect(chosen).toContainText("dropped.jpg");
+  await panel(page).locator("input[type=file]").setInputFiles({ name: "huge.png", mimeType: "image/png", buffer: Buffer.alloc(5 * 1024 * 1024 + 1) });
+  await expect(panel(page).getByRole("alert")).toContainText("5 MB");
+  await expect(send).toBeDisabled();
+  await panel(page).locator("input[type=file]").setInputFiles(PNG);
+  expect(calls.submit).toHaveLength(0); // choosing, replacing or dropping a file sends nothing
+  await send.dblclick();
   await expect(panel(page)).toHaveAttribute("data-bank-transfer", "pending");
+  expect(calls.submit).toHaveLength(1);
   const sent = calls.submit[0];
   expect(sent.headers()["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
   const multipart = sent.postDataBuffer()!.toString("latin1");
@@ -215,7 +243,7 @@ test("an unanswered request is retried with the same key and payload", async ({ 
   expect(calls.draft).toHaveLength(1);
 });
 
-test("a failed upload keeps the file and the acceptance; a lost reply is checked before sending again", async ({ page }) => {
+test("a failed upload keeps the file; a lost reply is checked before sending again", async ({ page }) => {
   const calls = await mock(page, {
     submit: (_, call) => (call === 1 ? { status: 422, json: { errors: { receipt: ["SERVER WORDING"] } } } : { abort: true }),
     show: (_, call) => ({ json: request(call === 1 ? "pending" : "pending") }),
@@ -224,12 +252,23 @@ test("a failed upload keeps the file and the acceptance; a lost reply is checked
   await create(page);
   await sendReceipt(page);
   await expect(panel(page).locator("[data-transfer-failure=validation]")).toContainText("Choose a JPEG, PNG or WebP image");
-  await expect(panel(page).locator("input[type=checkbox]")).toBeChecked();
+  await expect(panel(page).locator("[data-receipt-chosen]")).toContainText("receipt.png");
   await expect(page.getByText("SERVER WORDING")).toHaveCount(0);
   await button(page, "Send receipt", "إرسال الإيصال").click();
   // The second reply is lost, but the request shows the receipt arrived: it isn't sent a third time.
   await expect(panel(page)).toHaveAttribute("data-bank-transfer", "pending");
   expect(calls.submit).toHaveLength(2);
+});
+
+test("missing or placeholder bank values are left out, never filled in", async ({ page }) => {
+  const placeholder = { ...account, iban: "non" };
+  await mock(page, { instructions: () => ({ status: 201, json: request("instructions", { bank_snapshot: JSON.stringify({ ...placeholder, account_name: "" }) }) }) });
+  await toPayment(page);
+  await create(page);
+  await expect(panel(page).locator("[data-transfer-detail=account-number]")).toContainText(account.account_number);
+  await expect(panel(page).locator("[data-transfer-detail=iban]")).toHaveCount(0);
+  await expect(panel(page).locator("[data-transfer-detail=account-name]")).toHaveCount(0);
+  await expect(panel(page)).not.toContainText("IBAN");
 });
 
 test("an expired offer asks for fresh pricing", async ({ page }) => {
@@ -250,19 +289,20 @@ test("a rejected transfer shows the reason and no other way to pay", async ({ pa
   await expect(page.locator("[data-confirm-view]")).toHaveCount(0);
 });
 
-for (const width of [320, 768, 1440]) {
+for (const width of [320, 768, 1440, 1920]) {
   test(`Arabic ${width}px: the transfer is right to left and fits`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await mock(page, { locale: "ar" });
     await toPayment(page);
     await create(page);
-    await expect(panel(page)).toContainText("تحويل بنكي — تجريبي");
+    await expect(panel(page)).toContainText("تحويل بنكي");
+    await expect(panel(page)).toHaveAttribute("data-bank-transfer", "instructions");
     await expect(panel(page)).toHaveAttribute("data-bank-transfer", "instructions");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    // The acceptance box sits beside its sentence, not on a line of its own.
-    const [box, sentence] = await Promise.all([panel(page).locator("input[type=checkbox]").boundingBox(), panel(page).locator("input[type=checkbox] + span").boundingBox()]);
-    expect(Math.abs(box!.y - sentence!.y)).toBeLessThan(10);
+    await panel(page).locator("input[type=file]").setInputFiles({ ...PNG, name: "a-very-long-receipt-file-name-".repeat(4) + ".png" });
+    await expect(panel(page).locator("[data-receipt-chosen]")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `test-results/bank-transfer-ar-${width}.png`, fullPage: true });
   });
 }

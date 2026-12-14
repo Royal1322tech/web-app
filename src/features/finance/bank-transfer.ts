@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
 
 /*
- * TEST bank transfer for a booking draft, under /api/v1/b2b/wallet-topups (permission bookings.create).
+ * Bank transfer (not live yet) for a booking draft, under /api/v1/b2b/wallet-topups (permission bookings.create).
  * No real money moves. A receipt doesn't add funds or confirm anything: Royal Admin reviews it, and on
  * approval the backend credits the test wallet and continues the booking itself. The client never
  * confirms after approval. There is no receipt download and no replacement.
@@ -11,6 +11,11 @@ import { ApiError, apiRequest } from "@/lib/api/client";
  * "unavailable", and no further call is made in this session. Not yet accepted against a live backend.
  */
 const PATH = "api/v1/b2b/wallet-topups";
+
+/** An IBAN worth showing; placeholders the bank record may hold ("non", "-") aren't. */
+export function usableIban(value: string | null): string | null {
+  return value && /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/i.test(value.replace(/\s/g, "")) ? value : null;
+}
 
 export const RECEIPT_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const RECEIPT_MAX_BYTES = 5120 * 1024;

@@ -11,7 +11,7 @@ export type BankAccountsState =
   | { status: "unavailable" }
   | { status: "error" };
 
-/** GET /bank-accounts, only once the test bank transfer is chosen. */
+/** GET /bank-accounts, only once the bank transfer is chosen. */
 export function useBankAccounts(wanted: boolean, locale: "en" | "ar"): { state: BankAccountsState; retry: () => void } {
   const [result, setResult] = useState<BankAccountsState | null>(null);
   const [attempt, setAttempt] = useState(0);

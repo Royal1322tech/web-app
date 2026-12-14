@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
 import { useLocale } from "@/features/localization/locale-provider";
 import { useTravelPreferences } from "@/features/preferences/travel-preferences";
-import { classifyB2BSearchError, isB2BSearchCurrency, toB2BHotelSearchRequest, type B2BSearchFailure } from "../api/b2b-hotel-search";
-import { fetchTopRatedHotels, topRatedQuery, type TopRatedHotel } from "../api/top-rated-hotels";
-import { findDestination } from "../data/destinations";
+import { classifyB2BSearchError, type B2BSearchFailure } from "../api/b2b-hotel-search";
+import type { TopRatedHotel } from "../api/top-rated-hotels";
+import { loadTopRated, topRatedRequestFor } from "./top-rated-request";
 
 export type TopRatedState =
   | { status: "loading" }
@@ -20,10 +20,7 @@ export function useTopRatedHotels(criteria: HotelSearchCriteria): { state: TopRa
   const { locale } = useLocale();
   const preferences = useTravelPreferences();
   const language = locale === "ar" ? "ar" : "en";
-  const currency = isB2BSearchCurrency(preferences.currency) ? preferences.currency : "USD";
-  const point = findDestination(criteria.destination)?.point;
-  const request = point ? toB2BHotelSearchRequest(criteria, point, { language, currency }) : null;
-  const query = request ? topRatedQuery(request) : "";
+  const query = topRatedRequestFor(criteria, language, preferences.currency);
   const [attempt, setAttempt] = useState(0);
   const key = `${attempt}:${query}`;
   const [settled, setSettled] = useState<{ key: string; state: TopRatedState } | null>(null);
@@ -34,7 +31,7 @@ export function useTopRatedHotels(criteria: HotelSearchCriteria): { state: TopRa
     const settle = (state: TopRatedState) => { if (!controller.signal.aborted) setSettled({ key, state }); };
     // Deferred so a mount that is immediately undone (React Strict Mode in development) sends nothing.
     const timer = setTimeout(() => {
-      fetchTopRatedHotels(query, { locale: language, signal: controller.signal })
+      loadTopRated(query, language, controller.signal)
         .then((hotels) => settle({ status: "done", hotels }))
         .catch((error: unknown) => settle({ status: "error", failure: classifyB2BSearchError(error) }));
     }, 0);
