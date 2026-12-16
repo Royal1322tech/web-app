@@ -6,35 +6,13 @@
   font-weight: 700;
 }
 
-/* Transportation hero, landing and airport-transfers enquiry, scoped beneath the global navigation. */
-.rental-hero { position: relative; isolation: isolate; min-height: 390px; border-radius: 22px; overflow: hidden; display: flex; align-items: center; background: #062747; color: white; }
-.rental-hero > img { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover; object-position: center 57%; z-index: -2; }
-.rental-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #031b32eb 0%, #031b32a6 42%, #031b3210 100%); z-index: -1; }
-[dir=rtl] .rental-hero::after { background: linear-gradient(270deg, #031b32e8, #031b3270 65%, #031b3220); }
-.rental-hero > div { padding: 48px; max-width: 680px; }
-.rental-hero p { color: #f0f5fa; line-height: 1.7; }
-.rental-hero .rental-kicker, .rental-kicker { color: #e4b86a; letter-spacing: .13em; font-size: 12px; font-weight: 600; }
-.rental-hero--compact { min-height: 220px; margin-top: 20px; }
-.rental-hero--compact > div { padding: 30px; }
+/* Transportation pages, scoped beneath the global navigation. */
 .rental-intro { padding: 38px 24px; text-align: center; max-width: 780px; margin-inline: auto; }
 .rental-intro p { color: #536579; line-height: 1.7; }
-@media (max-width: 800px) {
-  .rental-hero > div { padding: 28px; }
-  .rental-hero { min-height: 340px; }
-  .rental-hero--compact { min-height: 200px; }
-}
-@media (max-width: 430px) {
-  .rental-hero > div { padding: 22px; }
-  .rental-hero > img { object-position: 65% center; }
-}
 .rental-progress { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* Enquiry composition: numbered panels beside a summary. */
 .rental-reference-shell { --rental-navy: #082a4c; --rental-gold: #b68136; --rental-line: #e1e8ef; }
-.rental-reference-shell .rental-hero { border-radius: 14px; margin: 12px 0 0; }
-.rental-reference-shell .rental-hero--compact { min-height: 210px; }
-.rental-reference-shell .rental-hero h1 { color: white; font-size: clamp(26px, 3.2vw, 42px); font-weight: 600; line-height: 1.15; margin: 10px 0; }
-.rental-reference-shell .rental-hero:has(.rental-progress) .rental-hero-copy { padding-bottom: 80px; }
 .rental-reference-shell .rental-progress { position: absolute; inset: auto 28px 12px; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; }
 .rental-reference-shell .rental-progress li { border: 0; padding: 0; color: #f0f5fa; font-size: 13px; display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .rental-reference-shell .rental-progress span { background: #f1f5fa; color: #142c49; border: 2px solid #fff; width: 30px; height: 30px; min-height: 30px; }
@@ -87,8 +65,6 @@
   .rental-booking-layout { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 600px) {
-  .rental-reference-shell .rental-hero--compact { min-height: 210px; }
-  .rental-reference-shell .rental-hero:has(.rental-progress) { min-height: 290px; }
   .rental-reference-shell .rental-progress { inset: auto 16px 16px; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
   .rental-reference-shell .rental-progress li { font-size: 12px; gap: 6px; }
   .rental-reference-shell .rental-progress span { width: 24px; height: 24px; min-height: 24px; font-size: 12px; flex-shrink: 0; }
@@ -103,7 +79,6 @@
 @media (prefers-reduced-motion: reduce) {
   .rental-reference-shell * { scroll-behavior: auto; transition: none; animation: none; }
 }
-.rental-integrated-search { position: relative; margin: -34px 24px 0; z-index: 2; border-radius: 12px; box-shadow: 0 10px 30px #06274718; background: white; border: 1px solid #dfe7ee; overflow: hidden; }
 .rental-service-context { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
 .rental-service-context p { font-size: 13px; color: #536579; }
 .rental-enquiry-summary { padding: 14px; }
@@ -111,9 +86,6 @@
 .rental-enquiry-summary p { font-size: 14px; line-height: 1.7; color: #536579; }
 .rental-enquiry-summary hr { border: 0; border-top: 1px solid #e0e7ee; margin-block: 18px; }
 .rental-enquiry-review p { overflow-wrap: anywhere; }
-@media (max-width: 430px) {
-  .rental-integrated-search { margin: -18px 10px 0; }
-}
 .rental-reference-shell .rental-progress span { flex: 0 0 30px; }
 @media (max-width: 600px) {
   .rental-reference-shell .rental-progress span { flex-basis: 24px; }
@@ -128,17 +100,7 @@
 /* Directional icons follow the reading direction. */
 [dir=rtl] .rental-form-actions a > svg, [dir=rtl] .rental-form-actions button > svg { rotate: 180deg; }
 
-/* Transportation page: stronger hero contrast, readable fields and image-led service cards. */
-.rental-landing .rental-hero { min-height: 420px; }
-.rental-landing .rental-hero::after { background: linear-gradient(90deg, #031b32f5 0%, #031b32c7 45%, #031b3226 100%), linear-gradient(0deg, #031b32a6 0%, transparent 45%); }
-[dir=rtl] .rental-landing .rental-hero::after { background: linear-gradient(270deg, #031b32f5 0%, #031b32c7 45%, #031b3226 100%), linear-gradient(0deg, #031b32a6 0%, transparent 45%); }
-.rental-landing .rental-hero-copy { padding-block-end: 80px; }
-.rental-landing .rental-hero h1 { font-weight: var(--weight-heavy); letter-spacing: -0.02em; }
-[dir=rtl] .rental-landing .rental-hero h1 { letter-spacing: 0; }
-.rental-landing .rental-hero-copy > p:not(.rental-kicker) { font-size: var(--font-size-lg); }
-.rental-landing .rental-integrated-search { margin-block-start: -56px; border-radius: var(--rounded-xl); box-shadow: var(--elevation-3); }
-.rental-landing .rental-integrated-search label { color: var(--navy); font-weight: var(--weight-semibold); }
-.rental-landing .rental-integrated-search :is(input, select) { height: 48px; min-height: 48px; font-size: var(--font-size-base); }
+/* Transportation page: image-led service cards. */
 .rental-services { padding-block: var(--space-12) var(--space-8); }
 .rental-services .rental-intro { padding: 0 var(--space-6) var(--space-8); }
 .rental-services .rental-intro h2 { margin-block: var(--space-2); color: var(--navy); font-size: clamp(24px, 2.6vw, 32px); font-weight: var(--weight-heavy); }
@@ -159,35 +121,13 @@
   .rental-service-card:hover { transform: none; }
 }
 @media (max-width: 800px) {
-  .rental-landing .rental-hero { min-height: 320px; }
   .rental-service-cards { grid-template-columns: minmax(0, 1fr); max-width: 520px; margin-inline: auto; }
-}
-@media (max-width: 430px) {
-  .rental-landing .rental-integrated-search { margin-block-start: -40px; }
-}
-
-/* On phones the copy spans the full width, so the scrim runs top to bottom instead of from one side. */
-@media (max-width: 800px) {
-  .rental-landing .rental-hero::after, [dir=rtl] .rental-landing .rental-hero::after { background: linear-gradient(180deg, #031b32cc 0%, #031b32a0 62%, #031b3280 100%); }
-}
-
-@media (max-width: 800px) {
-  .rental-landing .rental-hero-copy { padding-block-end: 72px; }
 }
 
 /* Phones: a shorter hero with the copy at the top, the search card overlapping its base, and
    readable field labels. */
 @media (max-width: 599px) {
-  .rental-landing .rental-hero { min-height: 248px; align-items: flex-start; }
-  .rental-landing .rental-hero > .rental-hero-copy { padding: 24px 20px 64px; }
-  .rental-landing .rental-hero .rental-kicker { font-size: 11px; letter-spacing: .1em; }
-  .rental-landing .rental-hero h1 { margin-block: 8px 6px; font-size: clamp(26px, 7.4vw, 32px); }
-  .rental-landing .rental-hero-copy > p:not(.rental-kicker) { margin: 0; font-size: 15px; line-height: 1.55; }
-  .rental-landing .rental-integrated-search label { font-size: 13px; }
-  .rental-landing .rental-integrated-search :is(input, select) { padding-inline: 10px; font-size: 15px; }
 }
-.rental-landing .rental-integrated-search { scroll-margin-block-start: 96px; }
-.rental-integrated-search [data-car-search] { border: 0; box-shadow: none; background: transparent; }
 .rental-search-loading { margin: 0; padding: var(--space-6); color: var(--muted); }
 
 /* Hero feature badges (Transportation, Chauffeur Services, Book Your Car). */

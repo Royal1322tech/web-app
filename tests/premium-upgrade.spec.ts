@@ -124,13 +124,27 @@ test.describe("transportation", () => {
   test.describe("hero carousel", () => {
     const activeSrc = (page: Page) => page.locator('.rental-hero__slide[data-active="true"] img').getAttribute("src");
 
-    test("crossfades by itself with one pause control, using images distinct from the cards", async ({ page }) => {
-      await visit(page, "/transportation");
-      const hero = page.locator(".rental-hero--carousel");
-      await expect(hero.locator("a")).toHaveCount(0);
+    test("the landing page shows one still photograph with no control, never mirrored", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      for (const locale of ["en", "ar"]) {
+        await page.addInitScript((value) => localStorage.setItem("royal-vacation.locale", value), locale);
+        await visit(page, "/transportation");
+        const hero = page.locator(".transport-landing-hero");
+        await expect(hero.locator("img")).toHaveCount(1);
+        await expect(hero.locator("button")).toHaveCount(0);
+        await expect(hero.locator("a:not([data-breadcrumb] a)")).toHaveCount(0);
+        await expect(hero.locator("img")).toHaveCSS("transform", "none");
+        const box = (await hero.boundingBox())!;
+        expect([box.x, box.width]).toEqual([0, await page.evaluate(() => document.documentElement.clientWidth)]);
+        await expect(hero).toHaveCSS("border-radius", "0px");
+      }
+    });
+
+    test("crossfades by itself with one pause control", async ({ page }) => {
+      await visit(page, "/transportation/chauffeur");
+      const hero = page.locator(".rental-hero__frame");
       await expect(hero.locator("button")).toHaveCount(1);
       await expect(hero.locator(".rental-hero__slide")).toHaveCount(4);
-      await expect(hero.getByRole("heading", { level: 1 })).toHaveText("Transportation Services");
       const before = await hero.boundingBox();
       const seen = new Set<string>();
       for (let slide = 0; slide < 4; slide += 1) {
@@ -142,18 +156,16 @@ test.describe("transportation", () => {
       expect(await hero.boundingBox()).toEqual(before);
       for (const slide of await hero.locator(".rental-hero__slide").all()) expect(await slide.boundingBox()).toEqual(before);
       await expect.poll(() => hero.locator(".rental-hero__slide img").evaluateAll((images) => images.every((image) => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
-      const cards = await page.locator(".rental-service-card img").evaluateAll((images) => images.map((image) => image.getAttribute("src")));
-      for (const src of seen) expect(cards).not.toContain(src);
     });
 
     test("only the shown and next images are requested at first", async ({ page }) => {
-      await visit(page, "/transportation");
+      await visit(page, "/transportation/chauffeur");
       expect(await page.locator(".rental-hero__slide img").count()).toBeLessThanOrEqual(2);
     });
 
     test("reduced motion shows one static image and no fade", async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await visit(page, "/transportation");
+      await visit(page, "/transportation/chauffeur");
       const first = await activeSrc(page);
       await page.waitForTimeout(6000);
       expect(await activeSrc(page)).toBe(first);
@@ -162,7 +174,7 @@ test.describe("transportation", () => {
     });
 
     test("the pause control holds the picture and lets it run again, from the keyboard too", async ({ page }) => {
-      await visit(page, "/transportation");
+      await visit(page, "/transportation/chauffeur");
       const pause = page.getByRole("button", { name: "Pause image rotation" });
       await pause.focus();
       await page.keyboard.press("Enter");
@@ -176,7 +188,7 @@ test.describe("transportation", () => {
     for (const [path, pictures] of [["/transportation/chauffeur", 4], ["/contact?subject=airport-transfers", 2]] as const) {
       test(`${path} has its own set of ${pictures} photographs`, async ({ page }) => {
         await visit(page, "/transportation");
-        const landing = await page.locator(".rental-hero__slide img").first().getAttribute("src");
+        const landing = await page.locator(".transport-landing-hero img").getAttribute("src");
         await page.goto(path);
         await expect(page.locator(".rental-hero__slide")).toHaveCount(pictures);
         await expect(page.getByRole("button", { name: "Pause image rotation" })).toBeVisible();
@@ -189,7 +201,7 @@ test.describe("transportation", () => {
     }
 
     test("does not advance while the page is hidden, and resumes when visible", async ({ page }) => {
-      await visit(page, "/transportation");
+      await visit(page, "/transportation/chauffeur");
       await page.evaluate(() => {
         Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
         document.dispatchEvent(new Event("visibilitychange"));

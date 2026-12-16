@@ -1,9 +1,10 @@
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useLocale } from "@/features/localization/locale-provider";
-import { RentalHeroCarousel, type HeroBadge } from "./rental-hero-carousel";
+import { TransportLandingHero, type HeroBadge } from "./transport-landing-hero";
 import { ServiceCards, type ServiceCardData } from "./service-cards";
 import { carRentalDemoEnabled } from "./with-driver/config";
 import "./rental-flow.css";
+import "./rental-landing.css";
 
 /** The Transportation landing page: the hero and exactly two entry points. Everything else lives behind them. */
 export const transportationBadges: readonly HeroBadge[] = [
@@ -14,7 +15,8 @@ export const transportationBadges: readonly HeroBadge[] = [
 
 const chauffeur: ServiceCardData = {
   to: "/transportation/chauffeur",
-  image: "/images/transportation/chauffeur-services.webp",
+  image: "/images/rental/book-your-car-chauffeur-hero.webp",
+  icon: "userOutline",
   en: "Chauffeur Services",
   ar: "خدمات النقل بسائق",
   description: "Airport transfers and professional drivers for business, leisure and special occasions.",
@@ -27,6 +29,7 @@ const chauffeur: ServiceCardData = {
 const addYourCar: ServiceCardData = {
   to: "/transportation/add-your-car",
   image: "/images/transportation/add-your-car.webp",
+  icon: "car",
   en: "Add Your Car",
   ar: "أضف سيارتك",
   description: "Register as a travel agency or car owner and offer your vehicles through Royal Vacation.",
@@ -42,7 +45,7 @@ export function RentalLanding() {
   if (params.get("service") === "chauffeur") return <Navigate to="/contact?subject=private-chauffeur" replace />;
   return (
     <div className="rental-landing rental-reference-shell">
-      <RentalHeroCarousel
+      <TransportLandingHero
         title={t("Transportation Services", "خدمات النقل")}
         kicker={t("ROYAL VACATION · TRANSPORTATION", "رويال فاكيشن · خدمات النقل")}
         subtitle={t("Premium transportation solutions for a comfortable, reliable and seamless travel experience.", "حلول نقل متميزة لتجربة سفر مريحة وموثوقة وسلسة.")}
@@ -53,7 +56,7 @@ export function RentalLanding() {
           <h2 id="rental-services-title">{t("How can we help you travel?", "كيف يمكننا مساعدتك في السفر؟")}</h2>
           <p>{t("Choose a chauffeur service for your clients, or add your own vehicles.", "اختر خدمة نقل بسائق لعملائك، أو أضف سياراتك.")}</p>
         </div>
-        <ServiceCards services={carRentalDemoEnabled ? [chauffeur, addYourCar] : [chauffeur]} />
+        <ServiceCards services={carRentalDemoEnabled ? [chauffeur, addYourCar] : [chauffeur]} sizes="(max-width: 800px) min(92vw, 560px), 628px" fullFrame />
       </section>
     </div>
   );

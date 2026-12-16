@@ -45,13 +45,13 @@ test.describe("hero carousels", () => {
     }).toBe(true);
   });
 
-  test("Transportation rotates about every 5000ms without shifting and has only a pause control", async ({ page }) => {
-    await visit(page, "/transportation");
-    const hero = page.locator(".rental-hero--carousel");
+  test("the Transportation carousel rotates about every 5000ms without shifting and has only a pause control", async ({ page }) => {
+    await visit(page, "/transportation/chauffeur");
+    const hero = page.locator(".rental-hero__frame");
     // Measure the resting layout: the route entrance can still be on its last sub-pixel frame here.
     // Only animations on the hero or its ancestors can move it; the carousel's own slide fades are ignored.
     await page.waitForFunction(() => {
-      const heroElement = document.querySelector(".rental-hero--carousel");
+      const heroElement = document.querySelector(".rental-hero__frame");
       return !!heroElement && document.getAnimations().every((animation) => {
         const target = (animation.effect as KeyframeEffect | null)?.target;
         return animation.playState !== "running" || !(target instanceof Element && target.contains(heroElement));
@@ -66,7 +66,7 @@ test.describe("hero carousels", () => {
     await expect(hero.getByRole("button", { name: "Pause image rotation" })).toBeVisible();
   });
 
-  for (const path of ["/", "/transportation"]) {
+  for (const path of ["/", "/transportation/chauffeur"]) {
     test(`reduced motion on ${path} shows one still image and no control`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await visit(page, path);

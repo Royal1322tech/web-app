@@ -1,6 +1,5 @@
 /* Stacked slides inside a fixed frame, so nothing shifts. The incoming picture fades in over the one
    being left, which stays opaque underneath until the fade is over: no dark or blank moment. */
-.rental-hero > .rental-hero__slide { max-width: none; padding: 0; }
 .rental-hero__slide { position: absolute; inset: 0; z-index: -3; overflow: hidden; opacity: 0; transition: opacity 0s linear 800ms; }
 .rental-hero__slide[data-active="true"] { z-index: -2; opacity: 1; transition: opacity 800ms ease; }
 .rental-hero__slide img { display: block; width: 100%; height: 100%; object-fit: cover; }

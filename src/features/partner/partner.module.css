@@ -2,7 +2,7 @@
 .hero { display: grid; gap: 6px; padding: clamp(28px, 6vw, 64px) clamp(16px, 4vw, 48px) clamp(56px, 8vw, 96px); border-radius: var(--rounded-lg); background: linear-gradient(90deg, rgb(6 20 38 / 82%), rgb(6 20 38 / 35%)), url("/images/rental/partner/hero.webp") center / cover; color: #fff; }
 .page .hero h1 { margin: 0; color: #fff; font-size: clamp(24px, 4vw, 40px); font-weight: var(--weight-bold); line-height: 1.2; }
 .hero p { margin: 0; color: rgb(255 255 255 / 88%); }
-:global([dir="rtl"]) .hero { background: linear-gradient(270deg, rgb(6 20 38 / 82%), rgb(6 20 38 / 35%)), url("/images/rental/hero-open-road.jpg") center 55% / cover; }
+:global([dir="rtl"]) .hero { background: linear-gradient(270deg, rgb(6 20 38 / 82%), rgb(6 20 38 / 35%)), url("/images/rental/partner/hero.webp") center 55% / cover; }
 .container { position: relative; min-width: 0; margin: -40px clamp(0px, 2vw, 24px) 0; padding: clamp(14px, 3vw, 32px); border: 1px solid var(--border); border-radius: var(--rounded-lg); background: var(--surface); box-shadow: var(--elevation-2, var(--elevation-1)); }
 
 .wizard { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: var(--space-6); align-items: start; }

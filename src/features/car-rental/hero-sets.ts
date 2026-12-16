@@ -6,12 +6,6 @@ export interface HeroSlide { src: string; width: number; height: number; positio
 const wide = (src: string): HeroSlide => ({ src, width: 1672, height: 941 });
 
 export const heroSets = {
-  landing: [
-    { src: "/images/rental/luxury-arrival.webp", width: 1536, height: 1024, position: "center 57%" },
-    { src: "/images/rental/hero-open-road.jpg", width: 2200, height: 1467, position: "center 55%" },
-    { src: "/images/rental/hero-city-dusk.jpg", width: 2200, height: 1468, position: "center 50%" },
-    { src: "/images/rental/hero-sedan-motion.jpg", width: 2200, height: 1467, position: "center 60%" },
-  ],
   chauffeur: [
     wide("/images/transportation/heroes/chauffeur-1.webp"),
     wide("/images/transportation/heroes/chauffeur-2.webp"),

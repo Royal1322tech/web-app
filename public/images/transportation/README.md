@@ -19,3 +19,9 @@ Supplied by the owner on 2026-12-16 and re-encoded to WebP. **The licence of the
 The other hero slides reuse files already in `images/rental`, `images/services` and `images/home/cinematic`; their original licences are not recorded here.
 
 Known limits: `chauffeur-4.webp` is only 800x536 and shows a hotel name and a "VIP TRAVEL" sign; `chauffeur-1.webp` shows a car maker's emblem.
+
+# Transportation landing hero
+
+`landing-hero.webp` is artwork supplied by the owner on 2026-12-16 (licence to be confirmed). The
+headline, badges and pause button drawn into it were painted out here, because the page writes its own
+words in English and Arabic. Replace it with the original text-free export if there is one.

@@ -14,7 +14,7 @@ const INTERVAL_MS = 5000;
  * pictures change: the hero's words are never part of this. Timing and image loading live in
  * useHeroRotation; with reduced motion the first picture stays and there is nothing to pause.
  */
-export function useHeroSlides<T extends HTMLElement>(set: HeroSet, { fullFrame, sizes }: { fullFrame?: boolean; sizes: string }) {
+function useHeroSlides<T extends HTMLElement>(set: HeroSet, { fullFrame, sizes }: { fullFrame?: boolean; sizes: string }) {
   const { t } = useLocale();
   const slides: readonly HeroSlide[] = heroSets[set];
   const root = useRef<T>(null);
