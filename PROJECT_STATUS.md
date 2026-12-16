@@ -1,3 +1,10 @@
+# Ticket attachments and Company ID — 2026-12-16 (approved for staging release)
+- Report an issue (real sign-in, `src/features/support`): one optional JPEG, PNG, WebP or PDF up to 5 MiB (backend PR66). Multipart with a file, the same JSON as before without one. Replies and ticket eligibility are unchanged; the frontend-only demo ticket form is unchanged.
+- Retries: an unanswered submission (network, timeout, 5xx) locks the form, and "Try again" repeats the same key, fields and file bytes. Changing it is an explicit button. After a reload the file is gone, so the form warns and asks the user to check My Tickets first (sessionStorage holds only a user and booking ID marker).
+- Ticket details show the attachment: fetched with the Bearer token, only from the API origin, previewed or downloaded from memory. PDFs are download only.
+- My Profile → Company: the full Company ID from `/b2b/me` with a Copy button. `/me` requires `company.id`, so a reply without it is rejected as before and the "Unavailable" text is only a safeguard.
+- Tests: `tests/ticket-attachments.spec.ts`, `tests/company-id.spec.ts`; `tests/b2b-profile-edit.spec.ts` now expects the Copy button. Mocked API only: not tried against the live ticket endpoints.
+
 # Transportation redesign and partner flows — 2026-12-16 (approved for staging release)
 - Navigation: Transportation → Chauffeur Services (Airport Transfer, Book Your Car) and Add Your Car (Travel Agency, Car Owner). Airport Transfer is the same enquiry as before. Self-drive rental stays removed. `/transportation/list-your-car` redirects to `/transportation/add-your-car`.
 - Book Your Car: results, then six steps. Card, Mada and Bank transfer are simulated (owner exception recorded in `CLAUDE.md`); hotel payment is unchanged.

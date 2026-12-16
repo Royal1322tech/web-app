@@ -141,7 +141,9 @@ test.describe("profile: your details (mocked API)", () => {
     const company = page.locator("[data-profile-company]");
     await expect(company).toContainText("Read only");
     await expect(company).toContainText("Company details can be edited by your company administrator.");
-    await expect(company.getByRole("button")).toHaveCount(0);
+    // Copying the Company ID is the only action; nothing edits the company.
+    await expect(company.getByRole("button")).toHaveCount(1);
+    await expect(company.getByRole("button", { name: "Copy Company ID" })).toBeVisible();
     await expect(company.locator("input, select, textarea")).toHaveCount(0);
     for (const label of [...PROTECTED, "Display name", "Employees", "City", "Address", "Preferred language"]) await expect(company.locator("dt", { hasText: label })).toBeVisible();
     await expect(page.locator("main input[type=email], main [name=email]")).toHaveCount(0);

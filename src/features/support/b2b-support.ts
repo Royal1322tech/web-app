@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiError, apiRequest } from "@/lib/api/client";
+import { ApiError, apiBaseUrl, apiDownload, apiRequest } from "@/lib/api/client";
 
 /*
  * Support tickets (API release 2026-11-25, backend 4fddcfe). Permission bookings.view, 30 a minute.
@@ -10,6 +10,9 @@ import { ApiError, apiRequest } from "@/lib/api/client";
  * - GET  /b2b/bookings/{booking}/tickets?page=   → Laravel paginator, 20 per page
  * - POST /b2b/bookings/{booking}/tickets          Idempotency-Key required, 5 a minute.
  *        { category, subject ≤150, description ≤5000 } → 201 ticket (200 for an identical replay).
+ *        Optionally one `attachment` (JPEG, PNG, WebP or PDF, ≤5 MiB), sent as multipart (backend PR66).
+ *        Replies carry attachment: null | { filename, mime_type, size_bytes, url (from the API origin) }.
+ * - GET  /b2b/tickets/{ticket}/attachment[?download=1]  Bearer token; PDFs always download.
  *        Only for bookings with confirmed_at and status confirmed, completed or cancelled.
  * - GET  /b2b/tickets/{ticket}?page=              → { ticket, messages: paginator (50, oldest first) }
  * - POST /b2b/tickets/{ticket}/messages           Idempotency-Key (sent always), 10 a minute.
@@ -19,6 +22,11 @@ import { ApiError, apiRequest } from "@/lib/api/client";
 export const ticketStatuses = ["open", "in_progress", "waiting_for_customer", "resolved", "closed"] as const;
 export const SUBJECT_MAX = 150;
 export const BODY_MAX = 5000;
+export const ATTACHMENT_TYPES: readonly string[] = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+export const ATTACHMENT_ACCEPT = ".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf";
+export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+export const attachmentProblem = (file: { type: string; size: number }): "type" | "size" | null =>
+  !ATTACHMENT_TYPES.includes(file.type) ? "type" : file.size > ATTACHMENT_MAX_BYTES ? "size" : null;
 export const ticketAcceptsReplies = (status: string) => status !== "resolved" && status !== "closed";
 /**
  * Booking tickets are offered for confirmed bookings (by status or supplier confirmation), cancelled
@@ -32,6 +40,8 @@ export const bookingAcceptsTickets = (booking: { status: string; confirmation_st
 };
 
 const text = z.string().nullable().optional().catch(null).transform((value) => (value?.trim() ? value : null));
+const attachmentSchema = z.object({ filename: z.string().min(1), mime_type: z.string().min(1), size_bytes: z.number().int().nonnegative(), url: z.string().min(1) });
+export type TicketAttachment = z.infer<typeof attachmentSchema>;
 const ticketSchema = z.object({
   id: z.string().min(1),
   ticket_no: z.string().min(1),
@@ -41,6 +51,7 @@ const ticketSchema = z.object({
   status: z.string(),
   created_at: text,
   updated_at: text,
+  attachment: attachmentSchema.nullable().catch(null).default(null),
 });
 export type Ticket = z.infer<typeof ticketSchema>;
 const messageSchema = z.object({ id: z.string().min(1), actor_type: z.string(), body: z.string(), created_at: text });
@@ -79,14 +90,51 @@ export function getTicket(ticketId: string, messagesPage: number | null, options
   });
 }
 
-export function createTicket(bookingId: string, body: { category: string; subject: string; description: string }, idempotencyKey: string, options: Options): Promise<Ticket> {
+export interface NewTicketBody { category: string; subject: string; description: string }
+
+/** JSON without a file, as before; multipart with one (the browser sets the boundary). */
+export function createTicket(bookingId: string, body: NewTicketBody, idempotencyKey: string, options: Options, attachment?: File | null): Promise<Ticket> {
+  let payload: NewTicketBody | FormData = body;
+  if (attachment) {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(body)) form.set(name, value);
+    form.set("attachment", attachment, attachment.name);
+    payload = form;
+  }
   return apiRequest(`api/v1/b2b/bookings/${encodeURIComponent(bookingId)}/tickets`, {
     method: "POST",
-    body,
+    body: payload,
     headers: { "Idempotency-Key": idempotencyKey },
+    // A 5 MiB upload on a slow connection needs longer than the default.
+    ...(attachment ? { timeoutMs: 90000 } : {}),
     ...options,
     parse: (value) => ticketSchema.parse(value),
   });
+}
+
+/**
+ * The attachment's address on the configured API origin (not under the API base path), or null when
+ * it points anywhere else, so the token is never sent to another host.
+ */
+export function attachmentUrl(attachment: Pick<TicketAttachment, "url">, forceDownload = false): URL | null {
+  try {
+    const { origin } = apiBaseUrl();
+    const url = new URL(attachment.url, origin);
+    if (url.origin !== origin || url.username || url.password) return null;
+    if (forceDownload) url.searchParams.set("download", "1");
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+/** The file as an authenticated blob. Its type must be the one the ticket declared. */
+export async function fetchTicketAttachment(attachment: TicketAttachment, options: Options & { download?: boolean }): Promise<Blob> {
+  const url = attachmentUrl(attachment, options.download);
+  if (!url || !ATTACHMENT_TYPES.includes(attachment.mime_type)) throw new ApiError("configuration");
+  const { blob, contentType } = await apiDownload(url.href, { token: options.token, signal: options.signal, locale: options.locale, accept: attachment.mime_type });
+  if (!blob.size || contentType.split(";")[0].trim().toLowerCase() !== attachment.mime_type) throw new ApiError("invalid_response");
+  return blob;
 }
 
 export function replyToTicket(ticketId: string, message: string, idempotencyKey: string, options: Options): Promise<{ message_id: string }> {
@@ -105,7 +153,7 @@ export function supportIdempotencyKey(prefix: "ticket" | "reply"): string {
   return `${prefix}_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export type SupportFailure = "signed_out" | "forbidden" | "not_found" | "conflict" | "validation" | "rate_limited" | "network" | "unavailable";
+export type SupportFailure = "signed_out" | "forbidden" | "not_found" | "conflict" | "too_large" | "validation" | "rate_limited" | "network" | "unavailable";
 export function classifySupportError(error: unknown): SupportFailure {
   if (!(error instanceof ApiError)) return "unavailable";
   if (error.kind === "network" || error.kind === "timeout") return "network";
@@ -114,6 +162,7 @@ export function classifySupportError(error: unknown): SupportFailure {
     case 403: return "forbidden";
     case 404: return "not_found";
     case 409: return "conflict";
+    case 413: return "too_large";
     case 422: return "validation";
     case 429: return "rate_limited";
     default: return "unavailable";

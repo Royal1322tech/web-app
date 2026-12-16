@@ -69,3 +69,12 @@
   .actions > :global(.button) { flex: 1 1 100%; justify-content: center; }
   .segmented { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Company ID: a full row, so the UUID stays on one line where there is room and wraps where there isn't. */
+.facts > .companyId { grid-column: 1 / -1; }
+.companyId > dd:first-of-type { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.uuid { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; user-select: all; }
+.companyId button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.companyId button svg { width: 16px; height: 16px; }
+.facts .copyNote { color: #17603a; font-size: 13px; }
+.facts .copyError { color: #a21c2c; font-size: 13px; }

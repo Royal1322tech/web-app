@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "@/components/ui/icon";
 import type { B2BIdentity } from "@/features/auth/b2b-auth-api";
@@ -13,6 +13,33 @@ const statusLabel = (status: string, t: Translate) =>
   ({ approved: t("Approved", "معتمدة"), pending: t("Pending approval", "بانتظار الاعتماد"), suspended: t("Suspended", "موقوفة") } as Record<string, string>)[status] ?? status;
 const businessLabel = (type: string, t: Translate) =>
   ({ travel_agency: t("Travel agency", "وكالة سفر"), tour_operator: t("Tour operator", "منظم رحلات"), corporate: t("Corporate", "شركة") } as Record<string, string>)[type] ?? type.replace(/_/g, " ");
+
+/** The company's full ID from GET /me, with a copy action. Never stands in another ID. */
+function CompanyId({ id }: { id: string }) {
+  const { t } = useLocale();
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const copy = () => {
+    setCopied(null);
+    // No clipboard (an insecure context) counts as a failure, not silence.
+    Promise.resolve().then(() => navigator.clipboard.writeText(id)).then(() => setCopied(true), () => setCopied(false));
+  };
+  return (
+    <div className={styles.companyId} data-company-id>
+      <dt>{t("Company ID", "معرّف الشركة")}</dt>
+      <dd>
+        {id ? (
+          <>
+            <bdi dir="ltr" className={styles.uuid} data-company-id-value>{id}</bdi>
+            <button type="button" className="button button--outline" aria-label={t("Copy Company ID", "نسخ معرّف الشركة")} onClick={copy}><Icon name="copy" aria-hidden="true" />{t("Copy", "نسخ")}</button>
+          </>
+        ) : <span className={styles.muted}>{t("Unavailable", "غير متاح")}</span>}
+      </dd>
+      <dd role="status" className={copied === false ? styles.copyError : styles.copyNote}>
+        {copied === true ? t("Company ID copied.", "تم نسخ معرّف الشركة.") : copied === false ? t("Couldn't copy. Select the ID and copy it manually.", "تعذر النسخ. حدّد المعرّف وانسخه يدويًا.") : ""}
+      </dd>
+    </div>
+  );
+}
 
 /** Company details. Company administrators edit the supported fields; everything else is managed by Royal Vacation. */
 export function CompanyCard({ identity }: { identity: B2BIdentity }) {
@@ -45,7 +72,7 @@ export function CompanyCard({ identity }: { identity: B2BIdentity }) {
     tax: fact(t("Tax number", "الرقم الضريبي"), company.taxNo, true),
     country: fact(t("Country", "الدولة"), country),
     currency: fact(t("Account currency", "عملة الحساب"), company.currency, true),
-    id: fact(t("Company ID", "معرّف الشركة"), company.id, true),
+    id: <CompanyId key={`id-${company.id}`} id={company.id} />,
   };
 
   return (
