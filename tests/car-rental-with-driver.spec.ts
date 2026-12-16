@@ -443,3 +443,13 @@ test("Arabic is right-to-left", async ({ page }) => {
   await expect(form(page).getByLabel(/رقم الرحلة/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
+
+test("the booking hero rotates its own photographs and can be paused", async ({ page }) => {
+  await visit(page, "/transportation/with-driver");
+  const shown = () => page.locator('.rental-hero__slide[data-active="true"] img').getAttribute("src");
+  await expect(page.locator(".rental-hero__slide")).toHaveCount(3);
+  const first = await shown();
+  await expect.poll(shown, { timeout: 7000 }).not.toBe(first);
+  await page.getByRole("button", { name: "Pause image rotation" }).click();
+  await expect(page.getByRole("button", { name: "Play image rotation" })).toBeVisible();
+});

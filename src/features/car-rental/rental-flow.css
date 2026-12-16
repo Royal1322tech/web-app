@@ -171,20 +171,6 @@
   .rental-landing .rental-hero::after, [dir=rtl] .rental-landing .rental-hero::after { background: linear-gradient(180deg, #031b32cc 0%, #031b32a0 62%, #031b3280 100%); }
 }
 
-/* Hero carousel: stacked slides crossfade inside a fixed frame, so nothing shifts. */
-
-/* Outranks the older ".rental-hero > div" copy padding at every width. */
-.rental-hero > .rental-hero__slide { max-width: none; padding: 0; }
-.rental-hero__slide { position: absolute; inset: 0; z-index: -2; overflow: hidden; opacity: 0; transition: opacity 800ms ease; }
-.rental-hero__slide[data-active="true"] { opacity: 1; }
-.rental-hero__slide img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.01); }
-.rental-hero__slide[data-active="true"] img { animation: rental-drift 4.8s ease-out both; }
-.rental-hero__slide[data-motion="false"] img { animation-play-state: paused; }
-@keyframes rental-drift { from { transform: scale(1.01); } to { transform: scale(1.04); } }
-@media (prefers-reduced-motion: reduce) {
-  .rental-hero__slide { transition: none; }
-  .rental-hero__slide img { animation: none; transform: none; }
-}
 @media (max-width: 800px) {
   .rental-landing .rental-hero-copy { padding-block-end: 72px; }
 }
@@ -216,10 +202,6 @@
 .rental-reference-shell--page .rental-nav a svg { width: 18px; height: 18px; }
 .rental-reference-shell--page .rental-nav a:hover { border-color: var(--primary); background: #f3f6fd; }
 .rental-reference-shell--page .rental-nav a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-
-/* The slideshow inside the shared hero: the frame keeps the photos' ratio, so nothing is cut off. */
-.rental-hero__frame { position: absolute; inset: 0; isolation: isolate; }
-.rental-hero__frame .rental-hero__slide img { animation: none; transform: none; }
 
 /* Chauffeur Services: two equal cards across the navbar's width. */
 .rental-services--chauffeur { width: var(--page-width); margin-inline: auto; padding-block: var(--space-8); }

@@ -6,3 +6,16 @@ Supplied by the owner on 2026-12-15 and re-encoded to WebP. They illustrate the 
 |---|---|
 | `chauffeur-services.webp` | "Chauffeur Services" card |
 | `add-your-car.webp` | "Add Your Car" card |
+
+# Hero photographs
+
+Supplied by the owner on 2026-12-16 and re-encoded to WebP. **The licence of these files is still to be confirmed by the owner.**
+
+| File | Used for |
+|---|---|
+| `heroes/chauffeur-1.webp` to `heroes/chauffeur-4.webp` | Chauffeur Services hero |
+| `partner-hero.webp`, `partner-agency.webp`, `partner-owner.webp` | Add Your Car partner choice |
+
+The other hero slides reuse files already in `images/rental`, `images/services` and `images/home/cinematic`; their original licences are not recorded here.
+
+Known limits: `chauffeur-4.webp` is only 800x536 and shows a hotel name and a "VIP TRAVEL" sign; `chauffeur-1.webp` shows a car maker's emblem.

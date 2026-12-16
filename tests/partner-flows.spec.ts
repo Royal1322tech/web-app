@@ -61,6 +61,21 @@ test("Add Your Car asks for a partner type before continuing", async ({ page }) 
   await expect(page).toHaveURL(/add-your-car\/car-owner$/);
 });
 
+test("the partner choice marks the selected card and keeps tracking within reach", async ({ page }) => {
+  await visit(page, "/transportation/add-your-car");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Become a Rental Partner");
+  const cards = page.locator("[data-partner-type]");
+  const [first, second] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
+  expect(first!.width).toBeCloseTo(second!.width, 0);
+  expect(first!.height).toBeCloseTo(second!.height, 0);
+  await page.getByRole("radio", { name: "Travel Agency" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Car Owner" })).toBeChecked();
+  await expect(cards.nth(1)).toHaveCSS("background-color", "rgb(255, 248, 236)");
+  await page.getByRole("link", { name: "Track Application Status" }).click();
+  await expect(page).toHaveURL(/\/transportation\/applications$/);
+});
+
 test("the old listing address leads to the partner choice", async ({ page }) => {
   await visit(page, "/transportation");
   await page.goto("/transportation/list-your-car");

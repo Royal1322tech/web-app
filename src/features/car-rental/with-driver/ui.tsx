@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { HeroFrame } from "../hero-slides";
 import { TransportHero } from "../transport-hero";
 import { CatalogShell } from "@/features/hotels/components/catalog-shell";
 import { useLocale } from "@/features/localization/locale-provider";
@@ -64,7 +65,7 @@ export function FlowHero({ title, accent, text, parents, badges }: { title: stri
   const full = accent ? `${title} ${accent}` : title;
   return (
     <TransportHero variant="showcase" ratio={1672 / 941} data-flow-hero trail={trail} current={full} title={<>{title}{accent && <> <span>{accent}</span></>}</>} text={text}
-      media={<ResponsiveImage src="/images/rental/book-your-car-chauffeur-hero.webp" alt="" width={1672} height={941} sizes="(max-width: 820px) 100vw, 820px" eager />}>
+      media={<HeroFrame set="bookYourCar" />}>
       {badges && <ul className={styles.heroBadges}>{badges.map((badge) => <li key={badge.label}><Icon name={badge.icon} aria-hidden="true" />{badge.label}</li>)}</ul>}
     </TransportHero>
   );

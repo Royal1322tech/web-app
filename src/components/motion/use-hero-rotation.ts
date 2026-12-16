@@ -11,19 +11,20 @@ const RETRY_MS = 250;
  * reduced motion it stays on the first image. Only shown and next images are rendered, and a slide changes
  * only once the next image is decoded, so a slow connection waits instead of fading to a blank frame.
  */
-export function useHeroRotation(root: RefObject<HTMLElement | null>, { count, intervalMs }: { count: number; intervalMs: number }) {
+export function useHeroRotation(root: RefObject<HTMLElement | null>, { count, intervalMs, paused = false }: { count: number; intervalMs: number; paused?: boolean }) {
   const { canAnimate, reduced } = useMediaEnvironment(root);
   const [index, setIndex] = useState(0);
   const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set([0]));
   const [focused, setFocused] = useState(false);
   const next = (index + 1) % count;
-  const running = canAnimate && !focused;
+  const running = count > 1 && canAnimate && !focused && !paused;
 
   useEffect(() => {
     const element = root.current;
     if (!element) return;
     // Only keyboard focus on a control holds it; focus the page moves itself (route changes) doesn't.
-    const focusIn = (event: FocusEvent) => { if ((event.target as Element).matches?.(":focus-visible")) setFocused(true); };
+    // The pause control is excluded: pressing "play" from the keyboard must start the rotation again.
+    const focusIn = (event: FocusEvent) => { const target = event.target as Element; if (target.matches?.(":focus-visible") && !target.matches("[data-hero-toggle]")) setFocused(true); };
     const focusOut = (event: FocusEvent) => { if (!element.contains(event.relatedTarget as Node | null)) setFocused(false); };
     element.addEventListener("focusin", focusIn);
     element.addEventListener("focusout", focusOut);

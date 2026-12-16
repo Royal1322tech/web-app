@@ -5,6 +5,7 @@ import { Workspace } from "@/features/demo/shared";
 import { Icon } from "@/components/ui/icon";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { carRentalDemoEnabled } from "./with-driver/config";
+import { HeroFrame } from "./hero-slides";
 import { TransportHero } from "./transport-hero";
 import "./rental-flow.css";
 
@@ -14,20 +15,23 @@ export function RentalShell({
   children,
   customProgress,
   publicHeader = false,
+  airport = false,
 }: {
   title: string;
   children: ReactNode;
   customProgress?: ReactNode;
   publicHeader?: boolean;
+  /** The airport enquiry has its own rotating photographs. */
+  airport?: boolean;
 }) {
   const { t } = useLocale();
   return (
     <Workspace title={title} hideHeading showPreview={false} publicHeader={publicHeader} accountNavigation={false} hideBreadcrumb bleed>
       <div className="rental-reference-shell rental-reference-shell--page">
-        <TransportHero variant="photo" ratio={1.5} title={title} current={title}
+        <TransportHero variant="photo" ratio={airport ? 1672 / 941 : 1.5} title={title} current={title}
           trail={[{ to: "/transportation", label: t("Transportation", "خدمات النقل") }, { to: "/transportation/chauffeur", label: t("Chauffeur Services", "خدمات السائق الخاص") }]}
           text={t("A considered journey, from arrival to departure.", "رحلة مدروسة من الوصول إلى المغادرة.")}
-          media={<ResponsiveImage src="/images/rental/luxury-arrival.webp" alt="" width={1536} height={1024} sizes="(max-width: 1099px) 100vw, 720px" eager fullFrame />} />
+          media={airport ? <HeroFrame set="airport" /> : <ResponsiveImage src="/images/rental/luxury-arrival.webp" alt="" width={1536} height={1024} sizes="(max-width: 1099px) 100vw, 720px" eager fullFrame />} />
         <div className="rental-page-body">
           {customProgress}
           <nav className="rental-nav" aria-label={t("Transportation navigation", "التنقل في خدمات النقل")}>

@@ -124,11 +124,11 @@ test.describe("transportation", () => {
   test.describe("hero carousel", () => {
     const activeSrc = (page: Page) => page.locator('.rental-hero__slide[data-active="true"] img').getAttribute("src");
 
-    test("crossfades by itself with no controls, using images distinct from the cards", async ({ page }) => {
+    test("crossfades by itself with one pause control, using images distinct from the cards", async ({ page }) => {
       await visit(page, "/transportation");
       const hero = page.locator(".rental-hero--carousel");
       await expect(hero.locator("a")).toHaveCount(0);
-      await expect(hero.locator("button")).toHaveCount(0);
+      await expect(hero.locator("button")).toHaveCount(1);
       await expect(hero.locator(".rental-hero__slide")).toHaveCount(4);
       await expect(hero.getByRole("heading", { level: 1 })).toHaveText("Transportation Services");
       const before = await hero.boundingBox();
@@ -160,6 +160,33 @@ test.describe("transportation", () => {
       await expect(page.locator(".rental-hero__slide img")).toHaveCount(1);
       await expect(page.locator(".rental-hero__slide").first()).toHaveCSS("transition-duration", "0s");
     });
+
+    test("the pause control holds the picture and lets it run again, from the keyboard too", async ({ page }) => {
+      await visit(page, "/transportation");
+      const pause = page.getByRole("button", { name: "Pause image rotation" });
+      await pause.focus();
+      await page.keyboard.press("Enter");
+      const first = await activeSrc(page);
+      await page.waitForTimeout(6000);
+      expect(await activeSrc(page)).toBe(first);
+      await page.getByRole("button", { name: "Play image rotation" }).press("Enter");
+      await expect.poll(() => activeSrc(page), { timeout: 7000 }).not.toBe(first);
+    });
+
+    for (const [path, pictures] of [["/transportation/chauffeur", 4], ["/contact?subject=airport-transfers", 2]] as const) {
+      test(`${path} has its own set of ${pictures} photographs`, async ({ page }) => {
+        await visit(page, "/transportation");
+        const landing = await page.locator(".rental-hero__slide img").first().getAttribute("src");
+        await page.goto(path);
+        await expect(page.locator(".rental-hero__slide")).toHaveCount(pictures);
+        await expect(page.getByRole("button", { name: "Pause image rotation" })).toBeVisible();
+        const first = await activeSrc(page);
+        expect(first).not.toBe(landing);
+        await expect.poll(() => activeSrc(page), { timeout: 7000 }).not.toBe(first);
+        const sources = await page.locator(".rental-hero__slide img").evaluateAll((images) => images.map((image) => image.getAttribute("src")));
+        expect(new Set(sources).size).toBe(sources.length);
+      });
+    }
 
     test("does not advance while the page is hidden, and resumes when visible", async ({ page }) => {
       await visit(page, "/transportation");

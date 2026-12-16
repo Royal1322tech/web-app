@@ -1,5 +1,5 @@
 import { useLocale } from "@/features/localization/locale-provider";
-import { RentalSlideFrame } from "./rental-hero-carousel";
+import { HeroFrame } from "./hero-slides";
 import { ServiceCards, type ServiceCardData } from "./service-cards";
 import { TransportHero } from "./transport-hero";
 import { carRentalDemoEnabled } from "./with-driver/config";
@@ -31,10 +31,10 @@ export function ChauffeurServices() {
   const { t } = useLocale();
   return (
     <div className="rental-reference-shell rental-reference-shell--page">
-      <TransportHero variant="photo" ratio={1.5} title={t("Chauffeur Services", "خدمات النقل بسائق")} titleId="chauffeur-hero-title"
+      <TransportHero variant="photo" ratio={1672 / 941} title={t("Chauffeur Services", "خدمات النقل بسائق")} titleId="chauffeur-hero-title"
         current={t("Chauffeur Services", "خدمات النقل بسائق")} trail={[{ to: "/transportation", label: t("Transportation", "خدمات النقل") }]}
         text={t("Choose how your clients travel: an airport transfer, or a car with a professional driver.", "اختر كيف يسافر عملاؤك: انتقال من المطار أو سيارة مع سائق محترف.")}
-        media={<RentalSlideFrame />} />
+        media={<HeroFrame set="chauffeur" />} />
       <section className="rental-services rental-services--chauffeur" aria-labelledby="chauffeur-services-title">
         <div className="rental-intro">
           <h2 id="chauffeur-services-title">{t("Select a chauffeur service", "اختر خدمة النقل بسائق")}</h2>

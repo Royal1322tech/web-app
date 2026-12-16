@@ -1,5 +1,5 @@
 .page { display: grid; min-width: 0; padding-block-end: var(--space-6); }
-.hero { display: grid; gap: 6px; padding: clamp(28px, 6vw, 64px) clamp(16px, 4vw, 48px) clamp(56px, 8vw, 96px); border-radius: var(--rounded-lg); background: linear-gradient(90deg, rgb(6 20 38 / 82%), rgb(6 20 38 / 35%)), url("/images/rental/hero-open-road.jpg") center 55% / cover; color: #fff; }
+.hero { display: grid; gap: 6px; padding: clamp(28px, 6vw, 64px) clamp(16px, 4vw, 48px) clamp(56px, 8vw, 96px); border-radius: var(--rounded-lg); background: linear-gradient(90deg, rgb(6 20 38 / 82%), rgb(6 20 38 / 35%)), url("/images/rental/partner/hero.webp") center / cover; color: #fff; }
 .page .hero h1 { margin: 0; color: #fff; font-size: clamp(24px, 4vw, 40px); font-weight: var(--weight-bold); line-height: 1.2; }
 .hero p { margin: 0; color: rgb(255 255 255 / 88%); }
 :global([dir="rtl"]) .hero { background: linear-gradient(270deg, rgb(6 20 38 / 82%), rgb(6 20 38 / 35%)), url("/images/rental/hero-open-road.jpg") center 55% / cover; }
@@ -83,16 +83,6 @@
 .actions :global(.button) { justify-content: center; min-height: 44px; }
 .spacer { flex: 1; }
 
-.typeCards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin-block-start: var(--space-4); }
-.page .typeCard { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-5); border: 2px solid var(--border); border-radius: var(--rounded-lg); cursor: pointer; }
-.typeCard:has(input:checked) { border-color: var(--primary); background: var(--subtle); }
-.typeCard:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
-.typeHead { display: flex; align-items: center; gap: var(--space-3); color: var(--navy); font-size: var(--font-size-lg); }
-.typeHead > svg { width: 28px; height: 28px; }
-.typeHead input { width: 20px; height: 20px; margin-inline-start: auto; accent-color: var(--primary); }
-.points { display: grid; gap: var(--space-2); color: var(--navy); }
-.points > span { display: flex; gap: var(--space-2); }
-.points svg { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--success); }
 
 .done { display: grid; justify-items: center; gap: var(--space-4); max-width: 640px; margin-inline: auto; text-align: center; }
 .done h2 { margin: 0; color: var(--navy); font-size: var(--font-size-xl); }
@@ -108,7 +98,7 @@
   .stepper .stepName { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (max-width: 639px) {
-  .grid, .dl, .typeCards { grid-template-columns: minmax(0, 1fr); }
+  .grid, .dl { grid-template-columns: minmax(0, 1fr); }
   .container { margin-inline: 0; }
   .spacer { display: none; }
   .actions > :global(.button) { flex: 1 1 100%; }

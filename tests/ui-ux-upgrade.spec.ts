@@ -45,7 +45,7 @@ test.describe("hero carousels", () => {
     }).toBe(true);
   });
 
-  test("Transportation rotates about every 4000ms without shifting and has no controls", async ({ page }) => {
+  test("Transportation rotates about every 5000ms without shifting and has only a pause control", async ({ page }) => {
     await visit(page, "/transportation");
     const hero = page.locator(".rental-hero--carousel");
     // Measure the resting layout: the route entrance can still be on its last sub-pixel frame here.
@@ -59,10 +59,11 @@ test.describe("hero carousels", () => {
     });
     const before = await hero.boundingBox();
     const interval = await measureInterval(page, ".rental-hero__slide");
-    expect(interval).toBeGreaterThan(3700);
-    expect(interval).toBeLessThan(4500);
+    expect(interval).toBeGreaterThan(4700);
+    expect(interval).toBeLessThan(5600);
     expect(await hero.boundingBox()).toEqual(before);
-    await expect(hero.getByRole("button")).toHaveCount(0);
+    await expect(hero.getByRole("button")).toHaveCount(1);
+    await expect(hero.getByRole("button", { name: "Pause image rotation" })).toBeVisible();
   });
 
   for (const path of ["/", "/transportation"]) {

@@ -1,0 +1,19 @@
+/* Stacked slides inside a fixed frame, so nothing shifts. The incoming picture fades in over the one
+   being left, which stays opaque underneath until the fade is over: no dark or blank moment. */
+.rental-hero > .rental-hero__slide { max-width: none; padding: 0; }
+.rental-hero__slide { position: absolute; inset: 0; z-index: -3; overflow: hidden; opacity: 0; transition: opacity 0s linear 800ms; }
+.rental-hero__slide[data-active="true"] { z-index: -2; opacity: 1; transition: opacity 800ms ease; }
+.rental-hero__slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rental-hero__frame { position: absolute; inset: 0; isolation: isolate; }
+/* Fills the frame whatever a photograph's own shape is, over the shared hero's "show it whole" rules. */
+div.rental-hero__frame .rental-hero__slide img { height: 100%; object-fit: cover; }
+
+.hero-slides__toggle { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgb(255 255 255 / 45%); border-radius: 50%; background: rgb(4 18 42 / 55%); color: #fff; cursor: pointer; }
+.hero-slides__toggle svg { width: 18px; height: 18px; }
+.hero-slides__toggle:hover { background: rgb(4 18 42 / 78%); }
+.hero-slides__toggle:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rental-hero__slide, .rental-hero__slide[data-active="true"] { transition: none; }
+}
+@media print { .hero-slides__toggle { display: none; } }
