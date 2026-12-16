@@ -4,7 +4,7 @@ import { useLocale } from "@/features/localization/locale-provider";
 export default function TransportationChauffeurPage() {
   const { t } = useLocale();
   return (
-    <CatalogShell title={t("Chauffeur Services", "خدمات النقل بسائق")} showPreview={false}>
+    <CatalogShell title={t("Chauffeur Services", "خدمات النقل بسائق")} showPreview={false} hideBreadcrumb bleed>
       <ChauffeurServices />
     </CatalogShell>
   );

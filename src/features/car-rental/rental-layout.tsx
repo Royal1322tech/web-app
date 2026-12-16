@@ -3,10 +3,12 @@ import { Link } from "react-router-dom";
 import { useLocale } from "@/features/localization/locale-provider";
 import { Workspace } from "@/features/demo/shared";
 import { Icon } from "@/components/ui/icon";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { carRentalDemoEnabled } from "./with-driver/config";
+import { TransportHero } from "./transport-hero";
 import "./rental-flow.css";
 
-/** The frame of the Transportation enquiry pages: hero, local links and the page content. */
+/** The frame of the Transportation enquiry pages: hero, progress, local links and the page content. */
 export function RentalShell({
   title,
   children,
@@ -20,22 +22,20 @@ export function RentalShell({
 }) {
   const { t } = useLocale();
   return (
-    <Workspace title={title} hideHeading showPreview={false} publicHeader={publicHeader} accountNavigation={false}>
-      <div className="rental-reference-shell">
-        <section className="rental-hero rental-hero--compact">
-          <img src="/images/rental/luxury-arrival.webp" alt="" width="1536" height="1024" />
-          <div className="rental-hero-copy">
-            <p className="rental-kicker">{t("ROYAL VACATION · THE ROAD AHEAD", "رويال فاكيشن · رحلتك القادمة")}</p>
-            <h1>{title}</h1>
-            <p>{t("A considered journey, from arrival to departure.", "رحلة مدروسة من الوصول إلى المغادرة.")}</p>
-          </div>
+    <Workspace title={title} hideHeading showPreview={false} publicHeader={publicHeader} accountNavigation={false} hideBreadcrumb bleed>
+      <div className="rental-reference-shell rental-reference-shell--page">
+        <TransportHero variant="photo" ratio={1.5} title={title} current={title}
+          trail={[{ to: "/transportation", label: t("Transportation", "خدمات النقل") }, { to: "/transportation/chauffeur", label: t("Chauffeur Services", "خدمات السائق الخاص") }]}
+          text={t("A considered journey, from arrival to departure.", "رحلة مدروسة من الوصول إلى المغادرة.")}
+          media={<ResponsiveImage src="/images/rental/luxury-arrival.webp" alt="" width={1536} height={1024} sizes="(max-width: 1099px) 100vw, 720px" eager fullFrame />} />
+        <div className="rental-page-body">
           {customProgress}
-        </section>
-        <nav className="rental-nav" aria-label={t("Transportation navigation", "التنقل في خدمات النقل")}>
-          <Link to="/transportation">{t("Transportation", "خدمات النقل")}</Link>
-          {carRentalDemoEnabled && <Link to="/transportation/with-driver/bookings">{t("Driver requests", "طلبات السائق")}</Link>}
-        </nav>
-        {children}
+          <nav className="rental-nav" aria-label={t("Transportation navigation", "التنقل في خدمات النقل")}>
+            <Link to="/transportation"><Icon name="car" aria-hidden="true" />{t("Transportation", "خدمات النقل")}</Link>
+            {carRentalDemoEnabled && <Link to="/transportation/with-driver/bookings"><Icon name="document" aria-hidden="true" />{t("Driver requests", "طلبات السائق")}</Link>}
+          </nav>
+          {children}
+        </div>
       </div>
     </Workspace>
   );

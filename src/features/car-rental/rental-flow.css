@@ -208,3 +208,38 @@
 .rental-hero-badges { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: var(--space-4) 0 0; padding: 0; list-style: none; color: #f0f5fa; font-size: var(--font-size-md); }
 .rental-hero-badges li { display: inline-flex; align-items: center; gap: var(--space-2); }
 .rental-hero-badges svg { flex: none; width: 20px; height: 20px; color: #e4b86a; }
+
+/* Pages with the shared full-width hero: the content below keeps the navbar's width. */
+.rental-reference-shell--page .rental-page-body { width: var(--page-width); margin: 20px auto 32px; }
+.rental-reference-shell--page .rental-nav { gap: 10px; margin: 16px 0; padding: 0; border: 0; }
+.rental-reference-shell--page .rental-nav a { gap: 8px; min-height: 44px; padding: 0 18px; border: 1px solid #cfdcf2; border-radius: 999px; background: #fff; color: #02143c; text-decoration: none; }
+.rental-reference-shell--page .rental-nav a svg { width: 18px; height: 18px; }
+.rental-reference-shell--page .rental-nav a:hover { border-color: var(--primary); background: #f3f6fd; }
+.rental-reference-shell--page .rental-nav a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* The slideshow inside the shared hero: the frame keeps the photos' ratio, so nothing is cut off. */
+.rental-hero__frame { position: absolute; inset: 0; isolation: isolate; }
+.rental-hero__frame .rental-hero__slide img { animation: none; transform: none; }
+
+/* Chauffeur Services: two equal cards across the navbar's width. */
+.rental-services--chauffeur { width: var(--page-width); margin-inline: auto; padding-block: var(--space-8); }
+.rental-services--chauffeur .rental-intro { max-width: none; padding: 0 0 var(--space-6); }
+.rental-services--chauffeur .rental-intro h2 { margin-block: 0 var(--space-2); }
+.rental-services--chauffeur .rental-intro p { margin: 0; }
+.rental-services--chauffeur .rental-service-cards { max-width: none; }
+.rental-services--chauffeur .rental-service-cards--one { max-width: 640px; }
+.rental-services--chauffeur .rental-service-card__body { padding: var(--space-6); }
+.rental-services--chauffeur .rental-service-card strong { font-size: clamp(20px, 2vw, 24px); }
+.rental-services--chauffeur .rental-service-card small { font-size: var(--font-size-base); }
+.rental-services--chauffeur .rental-service-card__action { align-self: flex-start; justify-content: center; min-height: 48px; margin-block-start: auto; padding: 0 22px; border-radius: 12px; background: var(--primary); color: #fff; }
+.rental-services--chauffeur .rental-service-card:hover .rental-service-card__action { background: var(--primary-hover); }
+.rental-services--chauffeur .rental-service-card:active { transform: translateY(0); box-shadow: var(--elevation-1); }
+.rental-services--chauffeur .rental-service-card:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+@media (max-width: 800px) {
+  .rental-services--chauffeur { padding-block: var(--space-6); }
+  .rental-services--chauffeur .rental-service-cards { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
+  .rental-services--chauffeur .rental-service-card__body { padding: var(--space-5); }
+  .rental-services--chauffeur .rental-service-card__action { align-self: stretch; }
+}
+/* The full-width hero starts where the other Transportation pages start it. */
+.workspace:has(> .rental-reference-shell--page) { padding-block: 0; }

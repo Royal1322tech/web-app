@@ -1,0 +1,49 @@
+.hero { display: grid; width: 100%; background: #0a2247; color: #fff; }
+.hero > * { grid-area: 1 / 1; min-width: 0; }
+.media { position: relative; justify-self: end; align-self: end; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%); mask-image: linear-gradient(90deg, transparent, #000 40%); }
+:global([dir="rtl"]) .media { -webkit-mask-image: linear-gradient(270deg, transparent, #000 40%); mask-image: linear-gradient(270deg, transparent, #000 40%); }
+.media img { display: block; width: 100%; height: auto; }
+.photo .media { height: clamp(300px, 30vw, 480px); aspect-ratio: var(--hero-ratio, 1.5); max-width: 100%; }
+.showcase .media { height: clamp(320px, 30vw, 460px); aspect-ratio: var(--hero-ratio, 1.78); max-width: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%); mask-image: linear-gradient(90deg, transparent, #000 30%); }
+/* In Arabic the picture sits on the left, unflipped: a short fade keeps the vehicle's rear and the driver clear. */
+:global([dir="rtl"]) .showcase .media { -webkit-mask-image: linear-gradient(270deg, transparent, #000 13%); mask-image: linear-gradient(270deg, transparent, #000 13%); }
+.media img, .photo .media img, .showcase .media img { height: 100%; object-fit: contain; }
+
+.copy { position: relative; text-shadow: 0 1px 10px rgb(4 18 42 / 75%); justify-self: start; align-self: center; display: grid; justify-items: start; gap: 8px; max-width: min(100%, 600px); margin-inline-start: var(--page-inset); padding-block: 16px; }
+.accent { padding-inline-start: 22px; border-inline-start: 3px solid var(--gold); }
+.copy h1 { margin: 0; color: #fff; font-family: Georgia, "Times New Roman", "Noto Sans Arabic", serif; font-size: clamp(28px, 3.2vw, 46px); font-weight: 700; line-height: 1.2; }
+.copy h1 span { color: var(--gold); }
+.eyebrow { margin: 0; color: var(--gold); font-size: clamp(17px, 1.6vw, 22px); font-weight: var(--weight-bold); }
+.copy .text { max-width: 46ch; margin: 0; color: #eef3fb; font-size: var(--font-size-base); line-height: 1.6; }
+
+/* The shared breadcrumb, in light ink on the hero. */
+.hero .copy [data-breadcrumb] { max-width: 100%; margin: 0; }
+/* A long trail wraps instead of clipping the current page. */
+.hero .copy [data-breadcrumb] ol { flex-wrap: wrap; }
+.hero .copy [data-breadcrumb] [aria-current] { max-width: 100%; white-space: normal; }
+.hero .copy [data-breadcrumb] :is(a, span, li) { color: #e3ecfc; }
+.hero .copy [data-breadcrumb] [aria-current] { color: #fff; }
+.hero .copy [data-breadcrumb] a:hover { background: rgb(255 255 255 / 14%); color: #fff; }
+.hero .copy [data-breadcrumb] a:focus-visible { outline-color: #fff; }
+.hero .copy [data-breadcrumb] svg { color: #c3d0ea; }
+.hero .copy .eyebrow a { color: var(--gold); text-decoration: none; }
+.hero .copy .eyebrow a:is(:hover, :focus-visible) { color: var(--light-gold); text-decoration: underline; }
+.hero .copy .eyebrow a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+@media (max-width: 1099px) {
+  .hero > * { grid-area: auto; }
+  .copy { justify-self: stretch; max-width: none; margin-inline: var(--page-gutter); }
+  .accent { padding-inline-start: 14px; }
+  .media, .photo .media, .showcase .media, :global([dir="rtl"]) .media, :global([dir="rtl"]) .showcase .media { justify-self: center; width: 100%; height: auto; -webkit-mask-image: none; mask-image: none; }
+  .media img, .photo .media img, .showcase .media img { height: auto; }
+  /* Tablets: the whole photograph at a moderate height, fading into the navy at both sides. */
+  .showcase .media { max-width: 720px; }
+  .photo .media { max-width: 600px; }
+}
+@media (min-width: 601px) and (max-width: 1099px) {
+  .photo .media, :global([dir="rtl"]) .photo .media { -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+}
+@media (min-width: 721px) and (max-width: 1099px) {
+  .showcase .media, :global([dir="rtl"]) .showcase .media { -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+}
+@media print { .hero { display: none; } }

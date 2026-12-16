@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { TransportHero } from "../transport-hero";
 import { CatalogShell } from "@/features/hotels/components/catalog-shell";
 import { useLocale } from "@/features/localization/locale-provider";
 import { useTravelPreferences } from "@/features/preferences/travel-preferences";
@@ -59,19 +60,13 @@ export function Stepper({ current }: { current: FlowStep }) {
 /** The photo banner of every Book Your Car screen. The picture is shown whole, at its own aspect ratio. */
 export function FlowHero({ title, accent, text, parents, badges }: { title: string; accent?: string; text?: string; parents?: readonly { to: string; label: string }[]; badges?: readonly { icon: IconName; label: string }[] }) {
   const { t } = useLocale();
-  const links = [...flowTrail(t).slice(0, 2), ...(parents ?? [])];
+  const trail = [...flowTrail(t).slice(0, 2), ...(parents ?? [])];
+  const full = accent ? `${title} ${accent}` : title;
   return (
-    <div className={styles.hero} data-flow-hero>
-      <ResponsiveImage className={styles.heroImage} src="/images/rental/book-your-car-hero.webp" alt="" width={2400} height={596} sizes="(max-width: 767px) 100vw, 64vw" eager />
-      <div className={styles.heroCopy}>
-        <nav className={styles.crumbs} aria-label={t("Breadcrumb", "مسار التنقل")}>
-          <ol>{links.map((link) => <li key={link.to}><Link to={link.to}>{link.label}</Link></li>)}</ol>
-        </nav>
-        <h1>{title}{accent && <> <span>{accent}</span></>}</h1>
-        {text && <p>{text}</p>}
-        {badges && <ul className={styles.heroBadges}>{badges.map((badge) => <li key={badge.label}><Icon name={badge.icon} aria-hidden="true" />{badge.label}</li>)}</ul>}
-      </div>
-    </div>
+    <TransportHero variant="showcase" ratio={1672 / 941} data-flow-hero trail={trail} current={full} title={<>{title}{accent && <> <span>{accent}</span></>}</>} text={text}
+      media={<ResponsiveImage src="/images/rental/book-your-car-chauffeur-hero.webp" alt="" width={1672} height={941} sizes="(max-width: 820px) 100vw, 820px" eager />}>
+      {badges && <ul className={styles.heroBadges}>{badges.map((badge) => <li key={badge.label}><Icon name={badge.icon} aria-hidden="true" />{badge.label}</li>)}</ul>}
+    </TransportHero>
   );
 }
 
@@ -116,11 +111,11 @@ export function Facts({ vehicle }: { vehicle: Vehicle }) {
   );
 }
 
-export function Counter({ id, label, value, min, max, onChange, error }: { id: string; label: string; value: number; min: number; max: number; onChange: (value: number) => void; error?: string }) {
+export function Counter({ id, label, icon, value, min, max, onChange, error }: { icon?: IconName; id: string; label: string; value: number; min: number; max: number; onChange: (value: number) => void; error?: string }) {
   const { t } = useLocale();
   return (
     <div className={styles.counter}>
-      <span className={styles.field} id={`${id}-label`}>{label}</span>
+      <span className={`${styles.field} ${styles.counterLabel}`} id={`${id}-label`}>{icon && <Icon name={icon} aria-hidden="true" />}{label}</span>
       <div className={styles.counterRow} role="group" aria-labelledby={`${id}-label`} aria-describedby={error ? `${id}-error` : undefined}>
         <button type="button" aria-label={t(`Decrease ${label}`, `تقليل ${label}`)} disabled={value <= min} onClick={() => onChange(value - 1)}><Icon name="minus" aria-hidden="true" /></button>
         <output id={id} aria-live="polite">{value}</output>

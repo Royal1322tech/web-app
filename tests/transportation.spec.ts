@@ -154,3 +154,15 @@ for (const locale of ["en", "ar"] as const) {
     }
   });
 }
+
+test("an airport transfer enquiry highlights Transportation; the general contact page highlights Contact Us", async ({ page }) => {
+  await visit(page, "/transportation/chauffeur");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await page.locator(".rental-service-card").first().click();
+  await expect(page).toHaveURL(/subject=airport-transfers/);
+  await expect(nav.getByRole("link", { name: "Transportation" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Contact Us" })).not.toHaveAttribute("aria-current", "page");
+  await nav.getByRole("link", { name: "Contact Us" }).click();
+  await expect(nav.getByRole("link", { name: "Contact Us" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Transportation" })).not.toHaveAttribute("aria-current", "page");
+});

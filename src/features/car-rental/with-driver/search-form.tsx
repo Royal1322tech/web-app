@@ -102,6 +102,7 @@ export function SearchForm({ initial, onSearch, category, onCategory }: { initia
       </div>
 
       <div className={styles.fields}>
+          <div className={styles.formRow}>
           <label className={styles.field}><Label icon="globe" text={t("Country", "الدولة")} />
             <select {...props("country")} value={c.country} onChange={(event) => { const next = countries.find((item) => item.id === event.target.value)!; patch({ country: next.id, city: next.cities[0].id, toCity: undefined, pickup: { label: "" }, dropoff: undefined }); }}>
               {countries.map((item) => <option key={item.id} value={item.id}>{item.name[lang]}</option>)}
@@ -122,6 +123,8 @@ export function SearchForm({ initial, onSearch, category, onCategory }: { initia
             </label>
           )}
 
+          </div>
+
           {c.service === "airport" && (
             <fieldset className={`${styles.field} full ${styles.full}`} style={{ border: 0, padding: 0, margin: 0 }}>
               <legend>{t("Direction", "الاتجاه")}</legend>
@@ -134,6 +137,7 @@ export function SearchForm({ initial, onSearch, category, onCategory }: { initia
             </fieldset>
           )}
 
+          <div className={styles.formRow}>
           <div>
             <label className={styles.field} htmlFor={`${id}-pickup`}><Label icon="pin" text={c.service === "airport" ? t("Hotel or address", "الفندق أو العنوان") : t("Pick-up location", "موقع الاستلام")} /></label>
             <div className={styles.withAction}>
@@ -157,7 +161,9 @@ export function SearchForm({ initial, onSearch, category, onCategory }: { initia
               <input className="input" {...props("flightNumber")} value={c.flightNumber ?? ""} onChange={(event) => patch({ flightNumber: event.target.value })} maxLength={10} dir="ltr" autoComplete="off" placeholder="MS 123" />{msg("flightNumber")}
             </label>
           )}
+          </div>
 
+          <div className={styles.formRow}>
           <label className={styles.field}><Label icon="calendar" text={t("Date", "التاريخ")} />
             <input type="date" className="input" {...props("date")} min={localToday()} value={c.date} onChange={(event) => patch({ date: event.target.value })} />{msg("date")}
           </label>
@@ -179,8 +185,11 @@ export function SearchForm({ initial, onSearch, category, onCategory }: { initia
               </select>{msg("dayType")}
             </label>
           )}
-          <div><Counter id={`${id}-passengers`} label={t("Passengers", "الركاب")} value={c.passengers} min={1} max={16} onChange={(passengers) => patch({ passengers })} error={err("passengers")} /></div>
-          <div><Counter id={`${id}-luggage`} label={t("Luggage", "الحقائب")} value={c.luggage} min={0} max={10} onChange={(luggage) => patch({ luggage })} error={err("luggage")} /></div>
+          </div>
+
+          <div className={styles.formRow}>
+          <div><Counter id={`${id}-passengers`} label={t("Passengers", "الركاب")} icon="users" value={c.passengers} min={1} max={16} onChange={(passengers) => patch({ passengers })} error={err("passengers")} /></div>
+          <div><Counter id={`${id}-luggage`} label={t("Luggage", "الحقائب")} icon="luggage" value={c.luggage} min={0} max={10} onChange={(luggage) => patch({ luggage })} error={err("luggage")} /></div>
           <label className={styles.field}><Label icon="car" text={t("Vehicle type", "نوع السيارة")} />
             <select value={category} onChange={(event) => onCategory(event.target.value as VehicleCategory | "")}>
               <option value="">{t("All Vehicles", "كل السيارات")}</option>
@@ -188,6 +197,7 @@ export function SearchForm({ initial, onSearch, category, onCategory }: { initia
             </select>
           </label>
           <button type="submit" className={`button button--primary ${styles.searchButton}`}><Icon name="search" aria-hidden="true" />{t("Search Cars", "البحث عن سيارات")}</button>
+          </div>
       </div>
 
       {points.length > 0 && city && (

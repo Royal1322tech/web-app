@@ -1,4 +1,5 @@
 import { carRentalDemoEnabled } from "@/features/car-rental/with-driver/config";
+import { isTransportEnquiry } from "@/features/car-rental/chauffeur-subjects";
 import { favouritesVisible } from "@/app/hidden-features";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -19,7 +20,7 @@ import styles from "./site-header.module.css";
 export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
   const { t } = useLocale();
   const notificationsLabel = useNotificationsLabel();
-  const { pathname, key: navigationKey } = useLocation();
+  const { pathname, search, key: navigationKey } = useLocation();
   const navigate = useNavigate();
   const { demoSessionActive, signOut } = useDemo();
   const b2b = useB2BSession();
@@ -71,7 +72,9 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean }) {
       window.removeEventListener("resize", lock);
     };
   }, [menuOpen, bottomNav]);
-  const active = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
+  // A Transportation enquiry lives on /contact but is highlighted as Transportation.
+  const section = isTransportEnquiry(pathname, search) ? "/transportation" : pathname;
+  const active = (href: string) => section === href || (href !== "/" && section.startsWith(href + "/"));
   return (
     <header ref={header} className={`${styles.header} ${standalone ? styles.standalone : ""} ${menuOpen ? styles.expanded : ""} ${bottomNav ? styles.withBottomNav : ""}`} data-bottom-nav-header={bottomNav || undefined}>
       <Link to="/" aria-label={t("Royal Vacation home", "رويال فاكيشن الرئيسية")} className={styles.brand}>

@@ -1,28 +1,26 @@
 /* Passenger & Trip Enquiry (airport transfers, chauffeur). Scoped to this page only. */
 
-/* Hero steps: readable on the dark photo; active, done and upcoming are clearly different. */
+/* Steps below the hero: done, current and upcoming are clearly different. */
 .chauffeur-enquiry .rental-reference-shell .rental-progress {
-  inset: auto clamp(14px, 2.5vw, 28px) 14px;
-  gap: clamp(6px, 1.4vw, 14px);
-}
-.chauffeur-enquiry .rental-reference-shell .rental-progress li {
-  min-width: 0;
-  padding: 6px 10px 6px 6px;
-  border-radius: 999px;
-  background: rgb(2 20 60 / 0.55);
-  color: #e8eef6;
-  font-weight: 600;
-  backdrop-filter: blur(4px);
-}
-[dir="rtl"] .chauffeur-enquiry .rental-reference-shell .rental-progress li { padding: 6px 6px 6px 10px; }
-.chauffeur-enquiry .rental-reference-shell .rental-progress li[aria-current] {
+  position: static;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #e0e7ef;
+  border-radius: 14px;
   background: #fff;
-  color: #02143c;
-  font-weight: 800;
-  box-shadow: 0 6px 18px rgb(2 20 60 / 0.3);
+  box-shadow: 0 5px 20px rgb(6 39 71 / 6%);
+  list-style: none;
 }
-.chauffeur-enquiry .rental-reference-shell .rental-progress li[aria-current] span { background: #b7731e; border-color: #b7731e; color: #fff; }
-.chauffeur-enquiry .rental-reference-shell .rental-progress li:has(~ li[aria-current]) span { background: #fff; color: #02143c; }
+.chauffeur-enquiry .rental-reference-shell .rental-progress li { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; min-height: 48px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: #4f5d6b; font-size: 13.5px; font-weight: 600; line-height: 1.35; text-align: start; }
+.chauffeur-enquiry .rental-reference-shell .rental-progress li > span:first-child { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; min-height: 30px; border: 2px solid #c9d5e6; border-radius: 50%; background: #fff; color: #4f5d6b; font-size: 13px; }
+.chauffeur-enquiry .rental-reference-shell .rental-progress li > span:first-child svg { width: 16px; height: 16px; }
+.chauffeur-enquiry .rental-reference-shell .rental-progress li[data-state="done"] { color: #02143c; }
+.chauffeur-enquiry .rental-reference-shell .rental-progress li[data-state="done"] > span:first-child { border-color: #1c7a4d; background: #e6f4ec; color: #1c7a4d; }
+.chauffeur-enquiry .rental-reference-shell .rental-progress li[aria-current] { background: #fdf2e4; color: #02143c; font-weight: 800; }
+.chauffeur-enquiry .rental-reference-shell .rental-progress li[aria-current] > span:first-child { border-color: #a8620a; background: #a8620a; color: #fff; }
 
 /* Form: one rhythm for sections, labels, fields and buttons. */
 .chauffeur-enquiry .rental-form-section { padding: clamp(16px, 2.2vw, 22px); }
@@ -95,8 +93,8 @@
 
 /* Narrow screens: steps become a compact two-row grid; fields stack. */
 @media (max-width: 767px) {
-  .chauffeur-enquiry .rental-reference-shell .rental-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .chauffeur-enquiry .rental-reference-shell .rental-progress li { font-size: 12px; }
+  .chauffeur-enquiry .rental-reference-shell .rental-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }
+  .chauffeur-enquiry .rental-reference-shell .rental-progress li { gap: 8px; padding: 6px; font-size: 12.5px; }
 }
 @media (max-width: 599px) {
   .chauffeur-enquiry .rental-form-fields { grid-template-columns: minmax(0, 1fr); }
@@ -107,3 +105,17 @@
   .chauffeur-enquiry .rental-reference-shell :is(input:not([type=checkbox]):not([type=hidden]), textarea),
   .chauffeur-enquiry .rv-date-picker__trigger { font-size: 16px; }
 }
+
+/* The explanation: a quiet information box. */
+.chauffeur-enquiry .rental-service-context { flex-wrap: nowrap; align-items: center; gap: 12px; margin: 0 0 16px; padding: 14px 16px; border: 1px solid #cfdcf2; border-radius: 12px; background: #eef4fd; }
+.chauffeur-enquiry .rental-service-context > svg { flex: none; width: 22px; height: 22px; color: #1d4f91; }
+.chauffeur-enquiry .rental-service-context p { margin: 0; color: #24405f; font-size: 14px; line-height: 1.6; }
+@media (max-width: 599px) { .chauffeur-enquiry .rental-service-context { flex-wrap: wrap; } }
+
+/* Sections and the summary card. */
+.chauffeur-enquiry .rental-form-section:last-of-type { border-bottom: 0; }
+.chauffeur-enquiry .rental-section-number { display: none; }
+.chauffeur-enquiry .rental-numbered-heading > svg { display: block; width: 36px; height: 36px; flex-basis: 36px; padding: 7px; border-radius: 10px; }
+.chauffeur-enquiry .rental-enquiry-summary > img { height: auto; aspect-ratio: 3 / 2; object-fit: contain; border-radius: 10px; }
+.chauffeur-enquiry .rental-enquiry-summary h2 { color: #02143c; font-weight: 800; }
+.chauffeur-enquiry .rental-enquiry-summary h3 { color: #02143c; }

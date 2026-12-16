@@ -3,7 +3,7 @@ import { Link, Navigate } from "react-router-dom";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
 import { AvailabilityCalendar } from "./calendar";
-import { citySuggestions, currencyOptions, options } from "./data";
+import { citySuggestions, options, priceCurrencyOptions } from "./data";
 import { isCompany, ownerDrives, ownerSteps } from "./owner";
 import { OwnerConfirmation, OwnerShell, OwnerWizard } from "./owner-design";
 import styles from "./owner.module.css";
@@ -178,7 +178,7 @@ function listingSteps(owner: FlowData): StepDef[] {
         { key: "calendar", title: bi("Availability Calendar", "تقويم الإتاحة"), items: ["availability", "extra", "list:blocks", "list:periods"] },
       ],
       fields: (v) => [
-        { id: "currency", type: "select", label: bi("Price currency", "عملة الأسعار"), options: currencyOptions, hint: bi("Your prices are kept in this currency. Nothing is converted.", "تُحفظ أسعارك بهذه العملة دون أي تحويل.") },
+        { id: "currency", type: "select", label: bi("Price currency", "عملة الأسعار"), options: priceCurrencyOptions, check: (value, _values, t) => priceCurrencyOptions.some((option) => option.value === value) ? undefined : t("Make a selection.", "اختر قيمة."), hint: bi("Your prices are kept in this currency. Nothing is converted.", "تُحفظ أسعارك بهذه العملة دون أي تحويل.") },
         money("daily", ["Daily Price", "السعر اليومي"], { unit: v.currency }),
         money("weekly", ["Weekly Price", "السعر الأسبوعي"], { unit: v.currency }),
         money("monthly", ["Monthly Price", "السعر الشهري"], { unit: v.currency }),
@@ -250,7 +250,7 @@ export function VehicleListing() {
   );
   if (listing.submittedId) return (
     <OwnerShell heroText={t("Your car's application and its status.", "طلب سيارتك وحالته.")}>
-      <OwnerConfirmation progressTitle={progressTitle} names={[...steps.map((step) => step.short ?? step.title), finalStep]} title={t("Application Submitted Successfully!", "تم إرسال طلبك بنجاح!")} text={t("Your car has been submitted.", "تم إرسال سيارتك.")}>
+      <OwnerConfirmation progressTitle={progressTitle} names={[...steps.map((step) => step.short ?? step.title), finalStep]} title={t("Application Submitted Successfully!", "تم إرسال طلبك بنجاح!")} text={t("Your car listing is saved as a demo application.", "طلب إدراج سيارتك محفوظ كطلب تجريبي.")}>
         <div className={styles.track}><ApplicationTimeline icons={["send", "search", "check", "car"]} /></div>
         <p className={styles.notice} role="note" data-simulated><Icon name="info" aria-hidden="true" /><span>{t("This is a simulated submission kept in this browser tab. Nothing was sent to Royal Vacation, and it has not been received or reviewed.", "هذا إرسال تجريبي محفوظ في تبويب المتصفح فقط. لم يُرسل أي شيء إلى رويال فاكيشن، ولم يتم استلامه أو مراجعته.")}</span></p>
         {application && (

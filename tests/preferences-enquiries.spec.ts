@@ -34,7 +34,8 @@ for (const width of [320,375,390,430,768,1024,1440]) {
     await expect(panel.getByLabel('اختر الجنسية',{exact:true})).toHaveValue('EG');
     await panel.getByRole('radio',{name:'EGP',exact:true}).focus();
     await page.keyboard.press('ArrowDown');
-    await expect(panel.getByRole('radio',{name:'EUR',exact:true})).toBeChecked();
+    await expect(panel.getByRole('radio',{name:'SAR',exact:true})).toBeChecked();
+    await expect(panel.getByRole('radio',{name:/^[A-Z]{3}$/})).toHaveCount(3);
     await expect(page.locator('html')).toHaveAttribute('dir','rtl');
     const rtlBox = await panel.boundingBox();
     expect(rtlBox!.x).toBeGreaterThanOrEqual(0);

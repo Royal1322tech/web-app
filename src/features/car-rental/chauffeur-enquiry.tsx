@@ -12,7 +12,6 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { useLocalToday } from "@/lib/stay-dates";
 import "./chauffeur-enquiry.css";
 
-export const chauffeurSubjects = ["airport-transfers", "car-with-driver", "private-chauffeur", "vip-transport"];
 const schema = z.object({
   name: z.string().trim().min(2).max(100), email: z.email(), phone: z.string().refine(value => !value || /^\+?[\d\s()-]{7,20}$/.test(value)), agency: z.string().max(160),
   pickup: z.string().trim().min(2), destination: z.string().trim().min(2),
@@ -47,9 +46,10 @@ export function ChauffeurEnquiryPage() {
       <button type="button" aria-label={t(`More ${en.toLowerCase()}`, `زيادة ${ar}`)} disabled={Number.isFinite(current) && current >= 5000} onClick={() => set((Number.isFinite(current) ? current : minimum - 1) + 1)}><Icon name="plus" /></button>
     </div>{error(key)}</div>;
   };
-  const progress = <ol className="booking-progress rental-progress" aria-label={t("Enquiry progress", "خطوات الاستفسار")}>{[["Service Selection", "اختيار الخدمة"], ["Passenger Details", "بيانات الراكب"], ["Review Enquiry", "مراجعة الاستفسار"], ["Ready to Send", "جاهز للإرسال"]].map(([en, ar], index) => <li key={en} aria-current={index === (stage === "details" ? 1 : stage === "review" ? 2 : 3) ? "step" : undefined}><span>{index + 1}</span>{t(en, ar)}</li>)}</ol>;
+  const currentStep = stage === "details" ? 1 : stage === "review" ? 2 : 3;
+  const progress = <ol className="booking-progress rental-progress" aria-label={t("Enquiry progress", "خطوات الاستفسار")}>{[["Service Selection", "اختيار الخدمة"], ["Passenger Details", "بيانات الراكب"], ["Review Enquiry", "مراجعة الاستفسار"], ["Ready to Send", "جاهز للإرسال"]].map(([en, ar], index) => <li key={en} data-state={index < currentStep ? "done" : index === currentStep ? "current" : "upcoming"} aria-current={index === currentStep ? "step" : undefined}><span aria-hidden="true">{index < currentStep ? <Icon name="check" /> : index + 1}</span>{t(en, ar)}{index < currentStep && <span className="sr-only">{t("completed", "مكتملة")}</span>}</li>)}</ol>;
   return <div className="chauffeur-enquiry"><RentalShell publicHeader={!demoSessionActive} customProgress={progress} title={stage === "details" ? t("Passenger & Trip Enquiry", "استفسار الراكب والرحلة") : stage === "review" ? t("Review Your Enquiry", "راجع استفسارك") : t("Enquiry Ready", "الاستفسار جاهز")}>
-    <div className="rental-service-context"><span className="rental-service-badge">{service}</span><p>{t("This is an enquiry. Our team will reply with vehicle availability and a price for your trip.", "هذا استفسار. سيرد فريقنا بتوفر السيارات وسعر رحلتك.")}</p></div>
+    <div className="rental-service-context"><Icon name="info" aria-hidden="true" /><span className="rental-service-badge">{service}</span><p>{t("This is an enquiry. Our team will reply with vehicle availability and a price for your trip.", "هذا استفسار. سيرد فريقنا بتوفر السيارات وسعر رحلتك.")}</p></div>
     <div className="rental-booking-layout">
       <div className="rental-panel rental-passenger-form">
         <form hidden={stage !== "details"} noValidate onSubmit={handleSubmit(() => setStage("review"))}>

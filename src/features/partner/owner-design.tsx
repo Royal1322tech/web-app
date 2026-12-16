@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Icon } from "@/components/ui/icon";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { CatalogShell } from "@/features/hotels/components/catalog-shell";
+import { TransportHero } from "@/features/car-rental/transport-hero";
 import { useLocale } from "@/features/localization/locale-provider";
 import { FieldView, ListEditor } from "./fields";
 import styles from "./owner.module.css";
@@ -18,17 +19,10 @@ export function OwnerShell({ heroText, children }: { heroText: string; children:
     <CatalogShell title={current} trail={[]} hideBreadcrumb bleed>
       {/* The partner `page` class carries the shared form styles. */}
       <div className={`${partnerStyles.page} ${styles.design}`} data-owner-design>
-        <header className={styles.hero} data-partner-hero>
-          <ResponsiveImage className={styles.heroImage} src="/images/partner/list-your-car-hero.webp" alt="" width={2400} height={448} sizes="(max-width: 899px) 100vw, 60vw" eager />
-          <div className={styles.heroCopy}>
-            <nav className={styles.crumbs} aria-label={t("Breadcrumb", "مسار التنقل")}>
-              <Link to="/transportation">{t("Transportation", "خدمات النقل")}</Link><span aria-hidden="true">/</span><span aria-current="page">{current}</span>
-            </nav>
-            <p className={styles.eyebrow}><Link to="/transportation/add-your-car">{t("Add Your Car", "أضف سيارتك")}</Link></p>
-            <h1>{t("List Your Vehicle on Royal Vacation", "اعرض سيارتك على رويال فاكيشن")}</h1>
-            <p>{heroText}</p>
-          </div>
-        </header>
+        <TransportHero variant="showcase" ratio={1672 / 941} accentLine data-partner-hero trail={[{ to: "/transportation", label: t("Transportation", "خدمات النقل") }]} current={current}
+          eyebrow={<Link to="/transportation/add-your-car">{t("Add Your Car", "أضف سيارتك")}</Link>}
+          title={t("List Your Vehicle on Royal Vacation", "اعرض سيارتك على رويال فاكيشن")} text={heroText}
+          media={<ResponsiveImage src="/images/partner/car-owner-hero.webp" alt="" width={1672} height={941} sizes="(max-width: 820px) 100vw, 820px" eager />} />
         <div className={styles.panel}>{children}</div>
       </div>
     </CatalogShell>

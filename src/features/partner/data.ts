@@ -1,7 +1,7 @@
 import { getCountries, getCountryCallingCode } from "libphonenumber-js";
 import { countries } from "@/features/agency-registration/data/countries";
 import { citiesForCountry, locationCountries } from "@/features/agency-registration/data/locations";
-import { preferenceCurrencies } from "@/features/preferences/travel-preferences";
+import { preferenceCurrencies, selectableCurrencies } from "@/features/preferences/travel-preferences";
 import { bi, type Bi, type Option } from "./types";
 
 /*
@@ -17,5 +17,9 @@ export const countryChoices = (locale: "en" | "ar") => countries.map(({ value, l
 export const citySuggestions = (country: string): Bi[] => citiesForCountry(country).map((city) => city.name);
 export const dialOptions = [...new Set(getCountries().map((code) => `+${getCountryCallingCode(code)}`))].sort((a, b) => Number(a) - Number(b));
 
-export const currencyOptions: Option[] = preferenceCurrencies.map((code) => ({ value: code, label: bi(code, code) }));
+const currencyList = (codes: readonly string[]): Option[] => codes.map((code) => ({ value: code, label: bi(code, code) }));
+/** Bank account currencies (a separate business requirement from the display currencies). */
+export const currencyOptions = currencyList(preferenceCurrencies);
+/** Vehicle pricing currencies: the approved display currencies only. */
+export const priceCurrencyOptions = currencyList(selectableCurrencies);
 export const options = (...items: [string, string, string][]): Option[] => items.map(([value, en, ar]) => ({ value, label: bi(en, ar) }));

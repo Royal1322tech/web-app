@@ -15,13 +15,13 @@ export interface ServiceCardData {
 }
 
 /** Equal-size image cards: a balanced pair on wide screens, one column on phones. */
-export function ServiceCards({ services }: { services: readonly ServiceCardData[] }) {
+export function ServiceCards({ services, fullFrame }: { services: readonly ServiceCardData[]; fullFrame?: boolean }) {
   const { t } = useLocale();
   return (
     <div className={services.length === 1 ? "rental-service-cards rental-service-cards--one" : "rental-service-cards"}>
       {services.map((service) => (
         <Link key={service.to} to={service.to} className="rental-service-card">
-          <ResponsiveImage src={service.image} alt="" width={640} height={360} sizes="(max-width: 800px) min(92vw, 520px), 470px" />
+          <ResponsiveImage src={service.image} alt="" width={640} height={360} sizes="(max-width: 800px) min(92vw, 520px), 470px" fullFrame={fullFrame} />
           <span className="rental-service-card__body">
             <strong>{t(service.en, service.ar)}</strong>
             <small>{t(service.description, service.descriptionAr)}</small>

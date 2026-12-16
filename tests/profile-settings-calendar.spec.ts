@@ -200,22 +200,37 @@ test.describe("account settings (mocked API)", () => {
     await page.locator("#settings-nationality").fill("Saudi");
     await page.getByRole("option", { name: /Saudi Arabia/ }).click();
     await page.locator("#settings-currency").click();
-    await page.locator("#settings-currency").fill("Euro");
-    await page.getByRole("option", { name: /EUR/ }).click();
-    await expect(settings.locator("[data-currency-fallback]")).toContainText("USD");
+    // Only the approved currencies are offered.
+    await expect(page.getByRole("option")).toHaveText([/EGP/, /SAR/, /USD/]);
+    await page.getByRole("option", { name: /SAR/ }).click();
     await expect(settings.getByRole("status").filter({ hasText: "Saved on this device" })).toBeVisible();
 
     // The header shows the same preferences; a reload keeps them.
     await expect(page.locator("header")).toContainText("Saudi Arabia");
-    await expect(page.locator("header")).toContainText("EUR");
+    await expect(page.locator("header")).toContainText("SAR");
     await page.reload();
     await expect(page.locator("#settings-nationality")).toHaveValue(/Saudi Arabia/);
 
-    // Unsupported currencies are never sent to hotel search: EUR searches in USD, residency follows nationality.
+    // Hotel search sends the chosen currency, and residency follows nationality.
     await page.goto(`${APP}/search?destination=dubai&nationality=SA&checkIn=2030-12-06&checkOut=2030-12-09&rooms=${encodeURIComponent('[{"adults":2,"childAges":[]}]')}`);
     await expect.poll(() => searches.length).toBeGreaterThan(0);
-    expect(searches.at(-1)!.postDataJSON()).toMatchObject({ currency: "USD", residency: "sa" });
+    expect(searches.at(-1)!.postDataJSON()).toMatchObject({ currency: "SAR", residency: "sa" });
   });
+
+  // Regression: the header showed "Saudi Arabia EUR" from a stored, no longer approved currency.
+  for (const legacy of ["EUR", "AED", "KWD"]) {
+    test(`a stored ${legacy} preference reads as USD everywhere`, async ({ page }) => {
+      await page.addInitScript((currency) => localStorage.setItem("royal-vacation.travel-preferences", JSON.stringify({ currency, nationality: "SA" })), legacy);
+      const { searches } = await signedIn(page);
+      await page.goto(`${APP}/account/settings`);
+      await expect(page.locator("header")).toContainText("USD");
+      await expect(page.locator("header")).not.toContainText(legacy);
+      await expect(page.locator("#settings-currency")).toHaveValue(/USD/);
+      await page.goto(`${APP}/search?destination=dubai&nationality=SA&checkIn=2030-12-06&checkOut=2030-12-09&rooms=${encodeURIComponent('[{"adults":2,"childAges":[]}]')}`);
+      await expect.poll(() => searches.length).toBeGreaterThan(0);
+      expect(searches.at(-1)!.postDataJSON()).toMatchObject({ currency: "USD" });
+    });
+  }
 
   for (const [locale, width] of [["ar", 375], ["en", 768], ["en", 1280], ["ar", 1920]] as const) {
     test(`${locale} ${width}px: settings and profile fit without sideways scroll`, async ({ page }) => {

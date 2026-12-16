@@ -30,6 +30,8 @@ export function Workspace({
   accountNavigation = true,
   breadcrumb,
   trail,
+  hideBreadcrumb,
+  bleed,
   children,
 }: {
   title: string;
@@ -42,6 +44,9 @@ export function Workspace({
   /** Short navigation label when the page title is a longer headline. */
   breadcrumb?: string;
   trail?: readonly { to: string; label: string }[];
+  /** Passed to CatalogShell for a page with its own full-width hero. */
+  hideBreadcrumb?: boolean;
+  bleed?: boolean;
   children: ReactNode;
 }) {
   const { t } = useLocale();
@@ -61,7 +66,7 @@ export function Workspace({
     : { to: "/profile", label: t("My Profile", "ملفي الشخصي") };
   const mobileBack = accountPage && !hideHeading;
   return (
-    <CatalogShell title={breadcrumb ?? title} trail={trail} workspace={!publicHeader && accountNavigation} showPreview={showPreview} publicHeader={publicHeader}>
+    <CatalogShell title={breadcrumb ?? title} trail={trail} workspace={!publicHeader && accountNavigation} showPreview={showPreview} publicHeader={publicHeader} hideBreadcrumb={hideBreadcrumb} bleed={bleed}>
       <title>{`${breadcrumb ?? title} | Royal Vacation`}</title>
       <div className="workspace" data-workspace-mobile={mobileBack || undefined}>
         {mobileBack && parent && <Link to={parent.to} className="workspace-back" aria-label={t(`Back to ${parent.label}`, `العودة إلى ${parent.label}`)} title={t(`Back to ${parent.label}`, `العودة إلى ${parent.label}`)} data-workspace-back><Icon name="back" aria-hidden="true" /></Link>}

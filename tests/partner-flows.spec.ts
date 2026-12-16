@@ -114,6 +114,7 @@ async function agencyToReview(page: Page) {
   await next(page);
   await step(page, 5);
   await fill(page, { accountHolder: "Sample Travel Co", bankName: "Sample Bank", accountNumber: "1234567890", iban: "EG380019000500000000263180002" });
+  expect(await page.locator("#pf-accountCurrency option:not([value=''])").count()).toBe(6);
   await select(page, { accountCurrency: "EGP" });
   await next(page);
   await step(page, 6);
@@ -201,6 +202,8 @@ async function ownerAndListing(page: Page) {
   await fill(page, { deliveryFee: "100" });
   await next(page);
   await step(page, 4);
+  // Vehicle prices take the approved currencies only (the bank account keeps its own, wider list).
+  expect(await page.locator("#pf-currency option:not([value=''])").evaluateAll((all) => all.map((option) => (option as HTMLOptionElement).value))).toEqual(["EGP", "SAR", "USD"]);
   await select(page, { currency: "SAR" });
   await fill(page, { daily: "200", weekly: "1200", monthly: "4000", minDays: "5", maxDays: "2", securityDeposit: "500", extraKmFee: "2", lateFee: "50" });
   await check(page, "availability");

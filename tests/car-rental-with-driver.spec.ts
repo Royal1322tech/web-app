@@ -306,7 +306,7 @@ test("passenger details are never written to browser storage and are gone after 
   await expect(page.locator("[data-state=empty]")).toBeVisible();
 });
 
-const currencyPrices = [["USD", "136", "150"], ["EGP", "6,600", "6,900"], ["SAR", "520", "560"], ["AED", "500", "550"], ["EUR", "128", "138"], ["KWD", "44.000", "46.000"]] as const;
+const currencyPrices = [["USD", "136", "150"], ["EGP", "6,600", "6,900"], ["SAR", "520", "560"], ["AED", "136", "150"], ["EUR", "136", "150"], ["KWD", "136", "150"]] as const; // the last three are no longer offered: read as USD
 /** Changing the preference the way the header does: stored, then announced. No reload. */
 const setCurrency = (page: Page, currency: string) => page.evaluate((value) => { localStorage.setItem("royal-vacation.travel-preferences", JSON.stringify({ currency: value, nationality: "EG" })); window.dispatchEvent(new Event("rv-preferences")); }, currency);
 const digits = (text: string) => text.replace(/[^0-9.,]/g, "").replace(/^\.|\.00$/g, "");

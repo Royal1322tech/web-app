@@ -18,7 +18,10 @@ const recordField = (id: string): FieldDef => ({ id, type: "file", tile: true, i
 
 export const ownerSteps: StepDef[] = [
   { title: bi("Owner Information", "بيانات المالك"), icon: "userOutline", description: bi("Tell us who owns the vehicle.", "عرّفنا بمالك السيارة."), fields: (v) => [
-    { id: "ownerType", type: "radio", label: bi("Owner Type", "نوع المالك"), options: options(["individual", "Individual", "فرد"], ["company", "Company / Showroom", "شركة / معرض"]) },
+    { id: "ownerType", type: "radio", label: bi("Owner Type", "نوع المالك"), options: [
+      { value: "individual", label: bi("Individual", "فرد"), hint: bi("You register in your own name", "تسجّل باسمك الشخصي") },
+      { value: "company", label: bi("Company / Showroom", "شركة / معرض"), hint: bi("You register a business", "تسجّل نشاطًا تجاريًا") },
+    ] },
     ...(isCompany(v) ? [{ id: "companyName", type: "text", label: bi("Company / Showroom Name", "اسم الشركة / المعرض"), autoComplete: "organization" } as FieldDef] : []),
     { id: "fullName", private: true, type: "text", label: isCompany(v) ? bi("Owner Full Name", "اسم المالك بالكامل") : bi("Full Name", "الاسم الكامل"), autoComplete: "name" },
     { id: "email", private: true, type: "email", label: bi("Email Address", "البريد الإلكتروني"), autoComplete: "email" },

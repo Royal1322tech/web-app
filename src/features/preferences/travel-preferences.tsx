@@ -7,8 +7,10 @@ import { countries } from "@/features/agency-registration/data/countries";
 import styles from "./travel-preferences.module.css";
 
 const currencies = ["AED", "EGP", "EUR", "KWD", "SAR", "USD"] as const;
-/** Display currencies offered as a preference (hotel search sends only the ones its API supports). */
+/** Every currency a partner price or bank account can be entered in, and the simulated tariffs cover. */
 export const preferenceCurrencies = currencies;
+/** The approved display currencies: the only ones a visitor can choose. Anything else stored reads as USD. */
+export const selectableCurrencies = ["EGP", "SAR", "USD"] as const satisfies readonly (typeof currencies[number])[];
 export type PreferenceCurrency = typeof currencies[number];
 export type NationalityCode = (typeof countries)[number]["value"];
 type Preferences = { currency: PreferenceCurrency; nationality: NationalityCode };
@@ -25,7 +27,7 @@ function parsePreferences(raw: string): Preferences {
     const value = JSON.parse(raw) as { currency?: string; nationality?: string };
     const legacyNationality = value.nationality === "Egypt" ? "EG" : value.nationality === "Saudi Arabia" ? "SA" : value.nationality;
     return {
-      currency: currencies.includes(value.currency as Preferences["currency"]) ? value.currency as Preferences["currency"] : "USD",
+      currency: selectableCurrencies.find(code => code === value.currency) ?? "USD",
       nationality: countries.some(country => country.value === legacyNationality) ? legacyNationality as NationalityCode : defaults.nationality,
     };
   } catch { return defaults; }
@@ -63,7 +65,7 @@ export function PreferenceFields() {
     </fieldset>
     <fieldset className={styles.group}><legend>{t("Currency", "العملة")}</legend>
       <div className={styles.currencies}>
-        {currencies.map(value => <label className={styles.option} key={value}>
+        {selectableCurrencies.map(value => <label className={styles.option} key={value}>
           <input type="radio" name={id + "-currency"} value={value} checked={currency === value} onChange={() => update({ currency: value })} />
           <Flag code={currencyFlags[value]} /><bdi>{value}</bdi>
           {currency === value && <Icon name="check" className={styles.check} />}

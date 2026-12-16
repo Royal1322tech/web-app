@@ -5,9 +5,8 @@ import { Icon } from "@/components/ui/icon";
 import { SearchableSelect, type SearchableOption } from "@/components/ui/searchable-select";
 import { countries } from "@/features/agency-registration/data/countries";
 import { Workspace } from "@/features/demo/shared";
-import { b2bSearchCurrencies } from "@/features/hotels/api/b2b-hotel-search";
 import { useLocale } from "@/features/localization/locale-provider";
-import { preferenceCurrencies, useTravelPreferences, type NationalityCode, type PreferenceCurrency } from "@/features/preferences/travel-preferences";
+import { selectableCurrencies, useTravelPreferences, type NationalityCode, type PreferenceCurrency } from "@/features/preferences/travel-preferences";
 import styles from "./account.module.css";
 
 export { flagEmoji };
@@ -42,14 +41,13 @@ export function AccountSettingsPage() {
   const currencyOptions = useMemo<SearchableOption[]>(() => {
     const names = new Intl.DisplayNames([lang], { type: "currency" });
     const other = new Intl.DisplayNames([lang === "ar" ? "en" : "ar"], { type: "currency" });
-    return preferenceCurrencies.map((code) => ({
+    return selectableCurrencies.map((code) => ({
       value: code,
       label: `${flagEmoji(currencyRegion[code])} ${code} · ${names.of(code) ?? code} (${currencySymbol(code, lang)})`,
       keywords: `${code} ${names.of(code) ?? ""} ${other.of(code) ?? ""}`,
     }));
   }, [lang]);
 
-  const searchable = (b2bSearchCurrencies as readonly string[]).includes(currency);
   const savedNote = (key: typeof saved) => saved === key && (
     <p className={styles.saved} role="status"><Icon name="check" aria-hidden="true" />{t("Saved on this device", "تم الحفظ على هذا الجهاز")}</p>
   );
@@ -91,7 +89,7 @@ export function AccountSettingsPage() {
 
         <section className={`workspace-card ${styles.card}`} aria-labelledby="settings-currency-title">
           <h2 id="settings-currency-title" className={styles.cardTitle}><Icon name="tag" aria-hidden="true" />{t("Currency", "العملة")}</h2>
-          <p className={styles.cardIntro}>{t("Used for hotel search prices where the hotel service supports it (USD, EGP or SAR); other choices search in USD. Booking drafts and confirmations are always in USD.", "تُستخدم لأسعار البحث عن الفنادق عندما تدعمها خدمة الفنادق (USD أو EGP أو SAR)؛ وتُبحث الخيارات الأخرى بالدولار الأمريكي. مسودات الحجز وتأكيده دائمًا بالدولار الأمريكي.")}</p>
+          <p className={styles.cardIntro}>{t("Used for hotel search prices (USD, EGP or SAR). Booking drafts and confirmations are always in USD.", "تُستخدم لأسعار البحث عن الفنادق (USD أو EGP أو SAR). مسودات الحجز وتأكيده دائمًا بالدولار الأمريكي.")}</p>
           <SearchableSelect
             id="settings-currency"
             label={t("Currency", "العملة")}
@@ -102,7 +100,6 @@ export function AccountSettingsPage() {
             resultsMessage={(count) => t(`${count} currencies`, `${count} عملات`)}
             onChange={(value) => { if (value && value !== currency) { update({ currency: value as PreferenceCurrency }); setSaved("currency"); } }}
           />
-          {!searchable && <p className={styles.cardIntro} data-currency-fallback>{t(`Hotel search prices will be shown in USD: ${currency} isn't offered by the hotel service.`, `ستظهر أسعار البحث بالدولار الأمريكي: عملة ${currency} غير متاحة في خدمة الفنادق.`)}</p>}
           {savedNote("currency")}
         </section>
 

@@ -1,17 +1,25 @@
+# Transportation UI refinement and new hero photos — 2026-12-16 (approved for staging release)
+- Shared hero (`src/features/car-rental/transport-hero.tsx`) on Chauffeur Services, Airport Transfer enquiry, Book Your Car and Car Owner: full width, square corners, whole picture (never cropped or mirrored), shared breadcrumb, no strip or card overlap under it. The Transportation landing is unchanged.
+- New owner-supplied photos (1672×941 WebP): `rental/book-your-car-chauffeur-hero.webp` (with driver) and `partner/car-owner-hero.webp`. They replace the two screenshot crops. The Car Owner hero keeps its gold rule.
+- Chauffeur Services: two equal cards across the page width. Airport enquiry: steps below the hero, pill links, information box; Transportation (not Contact Us) is highlighted in the navigation.
+- Book Your Car: search rows that fill their width, full-width pick-up field, one control style. Car Owner: page-width panel, clearer progress, owner-type cards and radios.
+- Colours: Car Owner and Travel Agency use the brand tokens (royal for actions, steps, selection and progress; neutral surfaces; gold only as a small accent). Status colours (errors, availability) are unchanged.
+- Currency: only EGP, SAR and USD for the display preference and the owner's vehicle price; a stored AED, EUR or KWD preference reads as USD, and an old listing draft with one must choose again. Bank account currencies and mock tariffs are unchanged; nothing is converted.
+- Everything stays simulated. Screenshots: `~/royal-design-refs/transportation-refinement/` (`before/`, `after/`, `final/`).
+
 # Car Owner redesign — 2026-12-16 (approved for staging release)
 - References: seven exported screens in `~/royal-design-refs/car-owner/` (listing steps 1–7). Owner registration has no reference; it uses the same frame and keeps all its fields.
 - Presentation only: validation, draft rules, masking, simulated submission, legal declaration and Add Another Car are unchanged. Wizard logic is shared (`useWizard`); Travel Agency keeps its old look.
 - Kept instead of the references: text inputs for brand, model, colour, seats and doors; free-text cancellation, insurance, damage and late policies (no invented presets); four required photo sides plus six extras; a currency selector; three separate declarations.
 - Not taken: "(Self-Drive)" wording, the 24–48 hour review time, "received and under review" (nothing is sent), a sample car photo before upload, Terms/Privacy links (the pages are not final).
-- Assets: `public/images/partner/list-your-car-hero.webp` is the text-free part of the first screenshot (replace with an original export).
-- Application tracking pages are unchanged (no reference). The hero photo is mirrored in Arabic.
+- Application tracking pages are unchanged (no reference).
 
 # Book Your Car redesign — 2026-12-16 (approved for staging release)
 - References: eight exported screens in `~/royal-design-refs/book-your-car/`. The service stays a car **with a chauffeur**; prices, packages and booking steps are unchanged.
 - Screens: landing, results, car details, trip details, passengers, summary, payment, confirmation. The six steps are kept; the reference's Extras & Insurance step is not built.
 - Not taken from the references: self-drive items (licence, insurance, deposit, daily rates, paid extras), ratings, "popular" badge, favourites, card fields, wallet, Network PG, "confirmed/paid/email sent" wording, modify/cancel/invoice.
 - Added from the references: vehicle type field (preselects the results filter), "View all vehicles", list/grid switch, hourly "From" price on fleet cards (from the existing tariff).
-- Assets: no standalone hero was supplied; `public/images/rental/book-your-car-hero.webp` is the text-free part of the landing screenshot (replace with an original export). Vehicle photos are the project's own. The serif title uses a system serif.
+- Assets: vehicle photos are the project's own. The serif title uses a system serif.
 - Shared change: `CatalogShell` has an optional `bleed` prop (off by default).
 
 # Ticket attachments and Company ID — 2026-12-16 (approved for staging release)
