@@ -8,31 +8,56 @@ test.use({ baseURL: "http://127.0.0.1:4179" });
 const selfDrive = /self.?drive|car rental|rental records|تأجير السيارات|قيادة ذاتية|بدون سائق/i;
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
-test("car with driver is the search, beside airport transfers, categories and List your car", async ({ page }) => {
+test("Transportation offers exactly two entry points: Chauffeur Services and Add Your Car", async ({ page }) => {
   await visit(page, "/transportation");
   await expect(page).toHaveTitle(/^Transportation/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Transportation for your clients");
-  const search = page.locator("#car-search");
-  await expect(search.locator("[data-car-search]")).toBeVisible();
-  // No tabs to choose between and no self-drive fields.
-  await expect(search.getByRole("navigation")).toHaveCount(0);
-  await expect(search.getByLabel("Return date")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Transportation Services");
+  // The old search, tabs, map, service cards, categories and List your car banner are gone from this page.
+  await expect(page.locator("[data-car-search], #car-search, [data-car-rental-driver]")).toHaveCount(0);
   const cards = page.locator(".rental-service-card");
-  await expect(cards.locator("strong")).toHaveText(["Car with Driver", "Airport Transfers"]);
-  await expect(cards.nth(0)).toHaveAttribute("href", "/transportation#car-search");
-  await expect(cards.nth(1)).toHaveAttribute("href", "/contact?subject=airport-transfers");
-
-  const driver = page.locator("[data-car-rental-driver]");
-  for (const [name, ride] of [["Hourly Rental", "hourly"], ["Half / Full Day", "half_full_day"], ["Point to Point", "point_to_point"], ["Airport Transfer", "airport"], ["Intercity Transfer", "intercity"]])
-    await expect(driver.locator(`a[href="/transportation?ride=${ride}#car-search"]`)).toContainText(name);
-  await expect(driver.locator("section[aria-labelledby=cwd-cats] li")).toHaveCount(6);
-  await expect(driver.getByRole("link", { name: "List your car" })).toHaveAttribute("href", "/transportation/list-your-car");
+  await expect(cards.locator("strong")).toHaveText(["Chauffeur Services", "Add Your Car"]);
+  await expect(cards.nth(0)).toHaveAttribute("href", "/transportation/chauffeur");
+  await expect(cards.nth(1)).toHaveAttribute("href", "/transportation/add-your-car");
   await expect(page.locator("main")).not.toContainText(selfDrive);
   await expect(page.locator('a[href*="/car-rental"]')).toHaveCount(0);
+});
 
-  // A service card opens the search with that service selected.
-  await driver.getByRole("link", { name: /Intercity Transfer/ }).click();
-  await expect(search.getByRole("radio", { name: /Intercity/ })).toBeChecked();
+test("Chauffeur Services offers Airport Transfer and Book Your Car", async ({ page }) => {
+  await visit(page, "/transportation/chauffeur");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chauffeur Services");
+  const cards = page.locator(".rental-service-card");
+  await expect(cards.locator("strong")).toHaveText(["Airport Transfer", "Book Your Car"]);
+  // The airport transfer enquiry is the existing one, reached from here.
+  await expect(cards.nth(0)).toHaveAttribute("href", "/contact?subject=airport-transfers");
+  await expect(cards.nth(1)).toHaveAttribute("href", "/transportation/with-driver");
+  await cards.nth(1).click();
+  await expect(page).toHaveURL(/\/transportation\/with-driver$/);
+});
+
+test("Book Your Car holds the search, the rental packages and the fleet categories", async ({ page }) => {
+  await visit(page, "/transportation/with-driver");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Car Rental with Chauffeur");
+  const search = page.locator("#car-search");
+  await expect(search.locator("[data-car-search]")).toBeVisible();
+  // No self-drive fields.
+  await expect(search.getByLabel("Return date")).toHaveCount(0);
+  const driver = page.locator("[data-car-rental-driver]");
+  await expect(driver.locator("section[aria-labelledby=byc-packages] li")).toHaveCount(6);
+  await expect(driver.locator("[data-package=full]")).toHaveAttribute("href", "/transportation/with-driver?ride=half_full_day&day=full#car-search");
+  // The two packages with no matching service open the existing enquiry.
+  for (const id of ["multi", "custom"]) await expect(driver.locator(`[data-package=${id}]`)).toHaveAttribute("href", "/contact?subject=car-with-driver");
+  const fleet = driver.locator("section[aria-labelledby=byc-fleet] img");
+  await expect(fleet).toHaveCount(6);
+  for (const [index, id] of ["economy", "luxury", "suv", "family", "van", "minibus"].entries()) {
+    await expect(fleet.nth(index)).toHaveAttribute("src", `/images/rental/categories/${id}.webp`);
+    await fleet.nth(index).scrollIntoViewIfNeeded();
+    await expect.poll(() => fleet.nth(index).evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  }
+  // The page's own title is "Car Rental with Chauffeur", so only the self-drive wording is checked here.
+  await expect(page.locator("main")).not.toContainText(/self.?drive|rental records|قيادة ذاتية|بدون سائق/i);
+  // A package opens the search with that service selected.
+  await driver.locator("[data-package=full]").click();
+  await expect(search.getByRole("radio", { name: /Half \/ Full Day/ })).toBeChecked();
 });
 
 test("old Car Rental addresses arrive at the matching Transportation page", async ({ page }) => {
@@ -40,9 +65,9 @@ test("old Car Rental addresses arrive at the matching Transportation page", asyn
   for (const [from, to] of [
     ["/car-rental", "/transportation"],
     ["/car-rental?type=with-driver&ride=intercity", "/transportation?type=with-driver&ride=intercity"],
-    ["/car-rental/with-driver", "/transportation"],
+    ["/car-rental/with-driver", "/transportation/with-driver"],
     ["/car-rental/with-driver/bookings", "/transportation/with-driver/bookings"],
-    ["/car-rental/list-your-car", "/transportation/list-your-car"],
+    ["/car-rental/list-your-car", "/transportation/add-your-car"],
   ]) {
     await page.goto(from);
     await expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).search).toBe(to);
@@ -96,7 +121,7 @@ test("account menus lead to the transportation requests", async ({ page }) => {
 
 test("the search button is the Royal Blue primary button and the page is accessible", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await visit(page, "/transportation");
+  await visit(page, "/transportation/with-driver");
   await expect(page.locator("#car-search").getByRole("button", { name: /Search/ })).toHaveCSS("background-color", "rgb(14, 77, 146)");
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
 });

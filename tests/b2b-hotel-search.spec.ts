@@ -935,15 +935,21 @@ test.describe("B2B hotel search: responsive layout (mocked API)", () => {
 
 test.describe("Transportation services", () => {
   for (const width of [320, 768, 1440]) {
-    test(`${width}px: without car with driver, Airport Transfers alone is centred within the page`, async ({ page }) => {
+    test(`${width}px: without car with driver, Airport Transfer alone is offered, centred, inside Chauffeur Services`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await signedIn(page, () => preview({ total: 0 }));
       await page.goto(APP + "/transportation");
       const cards = page.locator(".rental-service-card");
-      await expect(cards.locator("strong")).toHaveText(["Airport Transfers"]);
-      const box = (await cards.boundingBox())!;
-      expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(12);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+      const centred = async (title: string) => {
+        await expect(cards.locator("strong")).toHaveText([title]);
+        const box = (await cards.boundingBox())!;
+        expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(12);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+      };
+      await centred("Chauffeur Services");
+      await cards.click();
+      await expect(page).toHaveURL(/\/transportation\/chauffeur$/);
+      await centred("Airport Transfer");
       await cards.click();
       await expect(page).toHaveURL(/\/contact\?subject=airport-transfers$/);
     });

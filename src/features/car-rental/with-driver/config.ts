@@ -1,6 +1,6 @@
 /**
  * Car with driver and "List your car": vehicles, prices and booking requests are temporary data kept in the
- * browser, until a backend exists. VITE_ENABLE_CAR_RENTAL_DEMO=true (set for staging) adds them to the
+ * page, until a backend exists. VITE_ENABLE_CAR_RENTAL_DEMO=true (set for staging) adds them to the
  * Transportation module. Nothing here is ever sent to a booking, wallet,
  * payment or accounting endpoint.
  */

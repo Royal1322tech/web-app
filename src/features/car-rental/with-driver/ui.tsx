@@ -4,6 +4,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { CatalogShell } from "@/features/hotels/components/catalog-shell";
 import { useLocale } from "@/features/localization/locale-provider";
+import { useTravelPreferences } from "@/features/preferences/travel-preferences";
 import { cancellationPolicy } from "./mock-data";
 import { cityOf, countryOf } from "./validation";
 import type { Bilingual, Quote, SearchCriteria, Vehicle, VehicleFeature } from "./types";
@@ -12,8 +13,18 @@ import styles from "./with-driver.module.css";
 export { styles };
 export const TripMap = lazy(() => import("./trip-map"));
 
-export const usd = (cents: number, locale: string) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { style: "currency", currency: "USD" }).format(cents / 100);
-export function useText() { const { t, locale } = useLocale(); return { t, locale, bi: (value: Bilingual) => (locale === "ar" ? value.ar : value.en), money: (cents: number) => usd(cents, locale) }; }
+/** Mock amounts are whole units of their own currency (see mock-tariffs.ts): formatted, never converted. */
+export const formatPrice = (amount: number, currency: string, locale: string) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { style: "currency", currency }).format(amount);
+export function useText() {
+  const { t, locale } = useLocale();
+  const { currency } = useTravelPreferences();
+  return { t, locale, currency, bi: (value: Bilingual) => (locale === "ar" ? value.ar : value.en), money: (amount: number, inCurrency: string) => formatPrice(amount, inCurrency, locale) };
+}
+
+/** Marks what is simulated. The text is read out and also lets tests tell simulated wording from the rest of the page. */
+export function SimulatedNote({ children }: { children: ReactNode }) {
+  return <p className={styles.demoNotice} role="note" data-simulated><Icon name="info" aria-hidden="true" /><span>{children}</span></p>;
+}
 
 export function Notice() {
   const { t } = useLocale();
@@ -24,17 +35,30 @@ export function Shell({ title, children, trail, hideBreadcrumb }: { title: strin
   return <CatalogShell title={title} trail={trail} hideBreadcrumb={hideBreadcrumb}><div className={styles.page} data-car-rental-driver>{children}</div></CatalogShell>;
 }
 
-const stepNames: [string, string][] = [["Vehicle", "السيارة"], ["Trip details", "تفاصيل الرحلة"], ["Review", "المراجعة"], ["Payment", "الدفع"], ["Request saved", "حفظ الطلب"]];
-/** Same states as the hotel booking steps: current = primary, done = success with a tick, upcoming = neutral. */
-export function Stepper({ current }: { current: 1 | 2 | 3 | 4 | 5 }) {
+const stepNames: [string, string][] = [["Select Vehicle & Package", "اختيار السيارة والباقة"], ["Trip Details & Additional Stops", "تفاصيل الرحلة والتوقفات"], ["Passenger Details", "بيانات الركاب"], ["Booking Summary", "ملخص الحجز"], ["Payment", "الدفع"], ["Confirmation", "التأكيد"]];
+export type FlowStep = 1 | 2 | 3 | 4 | 5 | 6;
+/** The six booking steps: done = success with a tick, current = primary, upcoming = neutral. */
+export function Stepper({ current }: { current: FlowStep }) {
   const { t } = useLocale();
   return (
-    <ol className={styles.steps} aria-label={t("Booking progress", "خطوات الحجز")}>
+    <ol className={styles.steps} aria-label={t("Booking progress", "خطوات الحجز")} data-flow-steps>
       {stepNames.map(([en, ar], index) => {
         const state = index + 1 < current ? "done" : index + 1 === current ? "current" : "upcoming";
         return <li key={en} data-state={state} aria-current={state === "current" ? "step" : undefined}><span className={styles.stepMark} aria-hidden="true">{state === "done" ? <Icon name="check" /> : index + 1}</span><span>{t(en, ar)}</span></li>;
       })}
     </ol>
+  );
+}
+
+/** The banner above every step of the booking flow. It is decorative: each page keeps its own heading. */
+export function FlowHero({ title, text }: { title: string; text?: string }) {
+  const { t } = useLocale();
+  return (
+    <div className={styles.flowHero} data-flow-hero>
+      <p className={styles.flowHeroKicker}>{t("Chauffeur Service", "خدمة السائق الخاص")}</p>
+      <p className={styles.flowHeroTitle}>{title}</p>
+      {text && <p className={styles.flowHeroStep}>{text}</p>}
+    </div>
   );
 }
 
@@ -129,9 +153,9 @@ export function PriceSummary({ quote, title }: { quote: Quote; title?: string })
   return (
     <section className={styles.card} aria-label={title ?? t("Price summary", "ملخص السعر")} data-price-summary>
       <h2>{title ?? t("Price summary", "ملخص السعر")}</h2>
-      <dl className={styles.dl}>{quote.lines.map((line) => <div key={line.label.en}><dt>{bi(line.label)}</dt><dd className={styles.money}>{money(line.cents)}</dd></div>)}</dl>
-      <dl><div className={styles.total}><dt>{t("Indicative total (customer price)", "الإجمالي الاسترشادي (سعر العميل)")}</dt><dd data-total-price>{money(quote.totalCents)}</dd></div></dl>
-      <p className={styles.muted}>{t("Indicative price, shown in US dollars.", "سعر استرشادي معروض بالدولار الأمريكي.")}</p>
+      <dl className={styles.dl}>{quote.lines.map((line) => <div key={line.label.en}><dt>{bi(line.label)}</dt><dd className={styles.money}>{money(line.amount, quote.currency)}</dd></div>)}</dl>
+      <dl><div className={styles.total}><dt>{t("Indicative total (customer price)", "الإجمالي الاسترشادي (سعر العميل)")}</dt><dd data-total-price>{money(quote.total, quote.currency)}</dd></div></dl>
+      <p className={styles.muted} data-simulated>{t(`Simulated price in ${quote.currency}, set separately for each currency. No currency conversion is applied.`, `سعر تجريبي بعملة ${quote.currency} محدد لكل عملة على حدة. لا يتم تحويل العملات.`)}</p>
     </section>
   );
 }
@@ -148,7 +172,7 @@ export function MiniVehicle({ vehicle, quote }: { vehicle: Vehicle; quote?: Quot
       <VehicleMedia vehicle={vehicle} sizes="360px" />
       <h3>{bi(vehicle.name)}</h3>
       <Facts vehicle={vehicle} />
-      {quote && <p className={styles.money}>{money(quote.totalCents)}</p>}
+      {quote && <p className={styles.money}>{money(quote.total, quote.currency)}</p>}
     </section>
   );
 }
@@ -172,5 +196,13 @@ export function useFocusOnMount<T extends HTMLElement>() {
   useEffect(() => { ref.current?.focus(); }, []);
   return ref;
 }
+
+/** Transportation > Chauffeur Services > Book Your Car. */
+export const flowTrail = (t: (en: string, ar: string) => string) => [
+  { to: "/transportation", label: t("Transportation", "خدمات النقل") },
+  { to: "/transportation/chauffeur", label: t("Chauffeur Services", "خدمات السائق الخاص") },
+  { to: "/transportation/with-driver", label: t("Book Your Car", "احجز سيارتك") },
+];
+export const FLOW_START = "/transportation/with-driver";
 
 export function BackToSearch() { const { t } = useLocale(); return <Link className="button button--outline" to="/transportation/with-driver/search">{t("Check other vehicles", "تحقق من سيارات أخرى")}</Link>; }

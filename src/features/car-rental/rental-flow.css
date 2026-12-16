@@ -135,7 +135,7 @@
 .rental-landing .rental-hero-copy { padding-block-end: 80px; }
 .rental-landing .rental-hero h1 { font-weight: var(--weight-heavy); letter-spacing: -0.02em; }
 [dir=rtl] .rental-landing .rental-hero h1 { letter-spacing: 0; }
-.rental-landing .rental-hero-copy > p:last-child { font-size: var(--font-size-lg); }
+.rental-landing .rental-hero-copy > p:not(.rental-kicker) { font-size: var(--font-size-lg); }
 .rental-landing .rental-integrated-search { margin-block-start: -56px; border-radius: var(--rounded-xl); box-shadow: var(--elevation-3); }
 .rental-landing .rental-integrated-search label { color: var(--navy); font-weight: var(--weight-semibold); }
 .rental-landing .rental-integrated-search :is(input, select) { height: 48px; min-height: 48px; font-size: var(--font-size-base); }
@@ -196,10 +196,15 @@
   .rental-landing .rental-hero > .rental-hero-copy { padding: 24px 20px 64px; }
   .rental-landing .rental-hero .rental-kicker { font-size: 11px; letter-spacing: .1em; }
   .rental-landing .rental-hero h1 { margin-block: 8px 6px; font-size: clamp(26px, 7.4vw, 32px); }
-  .rental-landing .rental-hero-copy > p:last-child { margin: 0; font-size: 15px; line-height: 1.55; }
+  .rental-landing .rental-hero-copy > p:not(.rental-kicker) { margin: 0; font-size: 15px; line-height: 1.55; }
   .rental-landing .rental-integrated-search label { font-size: 13px; }
   .rental-landing .rental-integrated-search :is(input, select) { padding-inline: 10px; font-size: 15px; }
 }
 .rental-landing .rental-integrated-search { scroll-margin-block-start: 96px; }
 .rental-integrated-search [data-car-search] { border: 0; box-shadow: none; background: transparent; }
 .rental-search-loading { margin: 0; padding: var(--space-6); color: var(--muted); }
+
+/* Hero feature badges (Transportation, Chauffeur Services, Book Your Car). */
+.rental-hero-badges { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: var(--space-4) 0 0; padding: 0; list-style: none; color: #f0f5fa; font-size: var(--font-size-md); }
+.rental-hero-badges li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.rental-hero-badges svg { flex: none; width: 20px; height: 20px; color: #e4b86a; }

@@ -1,3 +1,20 @@
+# Transportation redesign and partner flows — 2026-12-16 (approved for staging release)
+- Navigation: Transportation → Chauffeur Services (Airport Transfer, Book Your Car) and Add Your Car (Travel Agency, Car Owner). Airport Transfer is the same enquiry as before. Self-drive rental stays removed. `/transportation/list-your-car` redirects to `/transportation/add-your-car`.
+- Book Your Car: results, then six steps. Card, Mada and Bank transfer are simulated (owner exception recorded in `CLAUDE.md`); hotel payment is unchanged.
+- Mock prices: `with-driver/mock-tariffs.ts` has a separate hand-written table per currency (AED, EGP, EUR, KWD, SAR, USD). No conversion, not supplier or commercial prices. A saved request keeps the currency it was made in.
+- Partner flows (`src/features/partner`): local mocks only, nothing is sent. Countries, cities and calling codes come from the project's existing datasets; any country can be chosen. Egypt still requires the criminal record certificate for the owner and every driver.
+- Privacy: booking state is memory only (a reload starts the flow over). Partner "Save as Draft" never stores names, contacts, addresses, plates, documents, identity, licence or bank details. Submitted application summaries (company or vehicle name, date, category, city) stay in the tab's sessionStorage.
+- Flag: `VITE_ENABLE_CAR_RENTAL_DEMO=true` in `.env.production` is what staging builds with. CI deploys to staging only; there is no production deploy. Turn the flag off before any production build.
+- Unused but kept: `public/images/rental/partner/` (listed in `docs/car-rental-image-credits.md`).
+
+## Open business decisions
+- Commercial prices for the 4-hour and 8-hour packages. They were 5 and 10 hours before this redesign, and the mock figures were kept from then (so 4 h half day costs more than 4 hourly hours in some tables).
+- Included mileage, extra hour, extra kilometre and waiting charges.
+- Final legal texts: terms, partner agreement, privacy, and the owner's legal declaration.
+
+## Needs a backend before anything is real
+Availability, prices and booking; payment; partner registration, file upload, contact verification, review and approval; application status; vehicle publication. The Admin review and Company/Showroom dashboards are not built (out of scope).
+
 # Home "Our Products & Services": Chauffeur Services — 2026-12-14 (approved for staging release)
 - Signed-in home only: "Airport Transfers" and "Private Transportation" are one card, "Chauffeur Services" (steering-wheel icon, `/images/services/private-chauffeur.jpg`), "Explore services" → `/transportation`. Order: hotels, chauffeur, group, flights, apartments.
 - Five-card grid: 3 + 2 centred (desktop), 2 + 2 + 1 centred (tablet), one column (phone), equal card sizes.

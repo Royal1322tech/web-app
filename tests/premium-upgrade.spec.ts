@@ -33,7 +33,7 @@ test.describe("home services", () => {
     }
     const chauffeur = cards.filter({ has: page.getByRole("heading", { name: "Chauffeur Services", exact: true }) });
     await expect(chauffeur).toContainText("Professional chauffeur services for airport transfers, private journeys, executive travel and intercity transportation.");
-    await expect(chauffeur.getByRole("link", { name: "Explore services" })).toHaveAttribute("href", "/transportation");
+    await expect(chauffeur.getByRole("link", { name: "Explore services" })).toHaveAttribute("href", "/transportation/chauffeur");
     await expect(chauffeur.locator("img")).toHaveAttribute("src", /private-chauffeur/);
     await expect(cards.filter({ hasText: "Hotel Reservations" }).getByRole("link")).toHaveAttribute("href", "/search");
     await expect(cards.filter({ hasText: "Group Transportation" }).getByRole("link")).toHaveAttribute("href", "/group-quotation");
@@ -46,7 +46,7 @@ test.describe("home services", () => {
     await expect(section.getByRole("heading", { name: "الطيران", exact: true })).toBeVisible();
     await expect(section.locator("article")).toHaveCount(5);
     await expect(section.getByRole("heading", { level: 3 })).toHaveText(["حجوزات الفنادق", "خدمات النقل بسائق", "نقل المجموعات", "الطيران", "تأجير الشقق"]);
-    await expect(section.getByRole("link", { name: "استكشف الخدمات" })).toHaveAttribute("href", "/transportation");
+    await expect(section.getByRole("link", { name: "استكشف الخدمات" })).toHaveAttribute("href", "/transportation/chauffeur");
     await expect(section.getByText("قريبًا", { exact: true })).toHaveCount(0);
     await noOverflow(page);
   });
@@ -90,7 +90,7 @@ test.describe("transportation", () => {
     await visit(page, "/");
     await page.locator("#hotel-search").getByRole("link", { name: "Transportation", exact: true }).click();
     await expect(page).toHaveURL(/\/transportation$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Transportation for your clients");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Transportation Services");
     await visit(page, "/search");
     await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Transportation", exact: true }).click();
     await expect(page).toHaveURL(/\/transportation$/);
@@ -102,8 +102,11 @@ test.describe("transportation", () => {
     await expect(page.locator("main")).not.toContainText(/self.?drive|car rental/i);
     const cards = page.locator(".rental-service-card");
     // This build has no car with driver; Private Chauffeur opens the same enquiry as Airport Transfers.
-    await expect(cards.locator("strong")).toHaveText(["Airport Transfers"]);
+    await expect(cards.locator("strong")).toHaveText(["Chauffeur Services"]);
     await cards.click();
+    await expect(page).toHaveURL(/\/transportation\/chauffeur$/);
+    await expect(page.locator(".rental-service-card strong")).toHaveText(["Airport Transfer"]);
+    await page.locator('.rental-service-card[href="/contact?subject=airport-transfers"]').click();
     await expect(page).toHaveURL(/\/contact\?subject=airport-transfers$/);
     await expect(page.locator(".rental-service-badge").first()).toHaveText("Airport Transfers");
     await page.getByRole("button", { name: "Review enquiry" }).click();
@@ -127,7 +130,7 @@ test.describe("transportation", () => {
       await expect(hero.locator("a")).toHaveCount(0);
       await expect(hero.locator("button")).toHaveCount(0);
       await expect(hero.locator(".rental-hero__slide")).toHaveCount(4);
-      await expect(hero.getByRole("heading", { level: 1 })).toHaveText("Transportation for your clients");
+      await expect(hero.getByRole("heading", { level: 1 })).toHaveText("Transportation Services");
       const before = await hero.boundingBox();
       const seen = new Set<string>();
       for (let slide = 0; slide < 4; slide += 1) {

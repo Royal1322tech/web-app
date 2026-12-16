@@ -129,23 +129,31 @@ function LegacyCarRental() {
   return <Navigate to={to} replace />;
 }
 const withDriverRoutes: RouteObject[] = carRentalDemoEnabled ? [
-  { path: "transportation/with-driver", element: <Navigate to="/transportation" replace /> },
+  { path: "transportation/with-driver", lazy: driver(() => import("@/features/car-rental/with-driver/book-your-car"), "BookYourCar") },
   { path: "transportation/with-driver/search", lazy: driver(driverSearch, "CarWithDriverResults") },
   { path: "transportation/with-driver/vehicles/:id", lazy: driver(driverSearch, "CarWithDriverDetails") },
   { path: "transportation/with-driver/booking", lazy: driver(driverBooking, "CarWithDriverBooking") },
+  { path: "transportation/with-driver/passengers", lazy: driver(driverBooking, "CarWithDriverPassengers") },
   { path: "transportation/with-driver/review", lazy: driver(driverBooking, "CarWithDriverReview") },
   { path: "transportation/with-driver/payment", lazy: driver(driverBooking, "CarWithDriverPayment") },
   { path: "transportation/with-driver/confirmation", lazy: driver(driverBooking, "CarWithDriverConfirmation") },
   { path: "transportation/with-driver/bookings", lazy: driver(driverBooking, "CarWithDriverBookings") },
   { path: "transportation/with-driver/bookings/:id", lazy: driver(driverBooking, "CarWithDriverBookingDetails") },
   { path: "transportation/with-driver/bookings/:id/voucher", lazy: driver(driverBooking, "CarWithDriverVoucher") },
-  { path: "transportation/list-your-car", lazy: driver(() => import("@/features/car-rental/with-driver/list-car/page"), "ListYourCar") },
+  { path: "transportation/add-your-car", lazy: driver(() => import("@/features/partner/partner-type"), "PartnerType") },
+  { path: "transportation/add-your-car/travel-agency", lazy: driver(() => import("@/features/partner/agency"), "AgencyRegistration") },
+  { path: "transportation/add-your-car/car-owner", lazy: driver(() => import("@/features/partner/owner"), "OwnerRegistration") },
+  { path: "transportation/add-your-car/car-owner/vehicle", lazy: driver(() => import("@/features/partner/listing"), "VehicleListing") },
+  { path: "transportation/applications", lazy: driver(() => import("@/features/partner/applications"), "Applications") },
+  { path: "transportation/applications/:id", lazy: driver(() => import("@/features/partner/applications"), "ApplicationDetails") },
+  { path: "transportation/list-your-car", element: <Navigate to="/transportation/add-your-car" replace /> },
 ] : [];
 const transportationRoutes: RouteObject[] = [
   {
     path: "transportation",
     lazy: page(() => import("@/pages/transportation"), "Transportation", "خدمات النقل"),
   },
+  { path: "transportation/chauffeur", lazy: page(() => import("@/pages/transportation-chauffeur"), "Chauffeur Services", "خدمات النقل بسائق") },
   ...withDriverRoutes,
   { path: "car-rental/*", Component: LegacyCarRental },
 ];

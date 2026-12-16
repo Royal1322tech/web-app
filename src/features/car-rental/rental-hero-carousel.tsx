@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { useHeroRotation } from "@/components/motion/use-hero-rotation";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { useLocale } from "@/features/localization/locale-provider";
 
@@ -15,7 +16,8 @@ const slides = [
  * Transportation hero with a decorative background that crossfades every few seconds and holds still on
  * hover or focus. Timing and image loading live in useHeroRotation.
  */
-export function RentalHeroCarousel({ title }: { title: string }) {
+export interface HeroBadge { icon: IconName; en: string; ar: string }
+export function RentalHeroCarousel({ title, kicker, subtitle, badges }: { title: string; kicker?: string; subtitle?: string; badges?: readonly HeroBadge[] }) {
   const { t } = useLocale();
   const root = useRef<HTMLElement>(null);
   const { index, running, isLoaded } = useHeroRotation(root, { count: slides.length, intervalMs: INTERVAL_MS });
@@ -30,9 +32,10 @@ export function RentalHeroCarousel({ title }: { title: string }) {
         </div>
       ))}
       <div className="rental-hero-copy">
-        <p className="rental-kicker">{t("ROYAL VACATION · THE ROAD AHEAD", "رويال فاكيشن · رحلتك القادمة")}</p>
+        <p className="rental-kicker">{kicker ?? t("ROYAL VACATION · THE ROAD AHEAD", "رويال فاكيشن · رحلتك القادمة")}</p>
         <h1 id="rental-hero-title">{title}</h1>
-        <p>{t("A considered journey, from arrival to departure.", "رحلة مدروسة من الوصول إلى المغادرة.")}</p>
+        <p>{subtitle ?? t("A considered journey, from arrival to departure.", "رحلة مدروسة من الوصول إلى المغادرة.")}</p>
+        {badges && <ul className="rental-hero-badges">{badges.map((badge) => <li key={badge.en}><Icon name={badge.icon} aria-hidden="true" />{t(badge.en, badge.ar)}</li>)}</ul>}
       </div>
     </section>
   );

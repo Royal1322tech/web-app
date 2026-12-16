@@ -337,3 +337,48 @@
 .trustDark { margin: 0; color: var(--navy); }
 .trustDark svg { color: var(--primary); }
 a.serviceCard { text-decoration: none; }
+
+/* Book Your Car: reassurance strip under the fleet. */
+.trustStrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--space-4); margin: var(--space-6) 0 0; padding: var(--space-5); list-style: none; border: 1px solid var(--border); border-radius: var(--rounded-xl); background: var(--surface); }
+.trustStrip li { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.trustStrip svg { flex: none; width: 28px; height: 28px; color: var(--primary); }
+.trustStrip span { display: grid; min-width: 0; }
+.trustStrip strong { color: var(--navy); font-weight: var(--weight-bold); }
+.trustStrip small { color: var(--muted); }
+
+/* Six rental packages: 6 across on wide screens, 3 on tablets, 2 on phones. Declared after the breakpoints above. */
+.serviceCards.packages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 600px) { .serviceCards.packages { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .serviceCards.packages { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* Six-step booking flow */
+.steps { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.flowHero { position: relative; isolation: isolate; display: grid; align-content: center; gap: 4px; min-height: 180px; overflow: hidden; padding: clamp(20px, 4vw, 36px) clamp(16px, 3vw, 32px); border-radius: var(--rounded-lg); background: #0a1a33; color: #fff; }
+.flowHero::before { content: ""; position: absolute; inset: 0; z-index: -2; background: url("/images/rental/luxury-arrival.webp") center 62% / cover; }
+.flowHero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(8 20 40 / 94%) 30%, rgb(8 20 40 / 62%) 60%, rgb(8 20 40 / 18%)); }
+:global([dir="rtl"]) .flowHero::before { transform: scaleX(-1); }
+:global([dir="rtl"]) .flowHero::after { transform: scaleX(-1); }
+.flowHeroKicker { margin: 0; color: #e0bd6a; font-weight: var(--weight-semibold); }
+.flowHeroTitle { margin: 0; font-size: clamp(22px, 3.4vw, 34px); font-weight: var(--weight-bold); line-height: 1.2; }
+.flowHeroStep { max-width: 46ch; margin: 0; color: rgb(255 255 255 / 88%); }
+.packageList { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.packageList legend { margin-block-end: var(--space-2); padding: 0; color: var(--navy); font-size: var(--font-size-lg); font-weight: var(--weight-bold); }
+.page .package { display: flex; flex-direction: row; align-items: flex-start; gap: var(--space-3); min-height: 56px; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--rounded-md); background: var(--surface); color: var(--navy); cursor: pointer; }
+.package input { flex: none; width: 18px; height: 18px; margin-top: 3px; accent-color: var(--primary); }
+.page .package:has(input:checked) { border-color: var(--primary); background: var(--subtle); }
+.package:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.package strong { display: block; font-weight: var(--weight-semibold); }
+.package small { display: block; color: var(--muted); font-size: var(--font-size-sm); }
+.package a { margin-inline-start: auto; align-self: center; white-space: nowrap; font-weight: var(--weight-semibold); }
+.stopRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: end; }
+.iconButton { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid var(--border); border-radius: var(--rounded-md); background: var(--surface); color: var(--navy); cursor: pointer; }
+.iconButton:hover { border-color: var(--error); color: var(--error); }
+.iconButton svg { width: 18px; height: 18px; }
+.counterNote { justify-self: end; color: var(--muted); font-size: var(--font-size-sm); }
+.personRow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: var(--space-3); align-items: end; }
+.confirmMark { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--success); color: #fff; }
+@media (max-width: 899px) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .personRow { grid-template-columns: minmax(0, 1fr); } .stopRow { grid-template-columns: minmax(0, 1fr) auto; } }
+.cardHeading { margin: 0; color: var(--navy); font-size: var(--font-size-xl); font-weight: var(--weight-bold); line-height: 1.25; }
+.bannerTitle { margin: 0; color: var(--navy); font-size: var(--font-size-xl); font-weight: var(--weight-bold); }
+.phoneRow { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--space-2); }

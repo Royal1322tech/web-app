@@ -169,8 +169,8 @@ export function SearchForm({ initial, onSearch }: { initial: SearchCriteria; onS
           {c.service === "half_full_day" && (
             <label className={`${styles.field} ${styles.third}`}>{t("Duration", "المدة")}
               <select {...props("dayType")} value={c.dayType ?? "full"} onChange={(event) => patch({ dayType: event.target.value as "half" | "full" })}>
-                <option value="half">{t("Half day (5 hours)", "نصف يوم (5 ساعات)")}</option>
-                <option value="full">{t("Full day (10 hours)", "يوم كامل (10 ساعات)")}</option>
+                <option value="half">{t("Half day (4 hours)", "نصف يوم (4 ساعات)")}</option>
+                <option value="full">{t("Full day (8 hours)", "يوم كامل (8 ساعات)")}</option>
               </select>{msg("dayType")}
             </label>
           )}

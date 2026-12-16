@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { localToday } from "@/features/home/schemas/hotel-search.schema";
 import { countries } from "./mock-data";
-import { serviceTypes, type BookingContact, type SearchCriteria, type Vehicle } from "./types";
+import { serviceTypes, type AdditionalPassenger, type BookingContact, type SearchCriteria, type Vehicle } from "./types";
 
 type T = (en: string, ar: string) => string;
 export type Errors = Record<string, string>;
@@ -55,24 +55,37 @@ export function normalizeCriteria(c: SearchCriteria): SearchCriteria {
   }
 }
 
-export const emptyContact = (): BookingContact => ({ fullName: "", email: "", dial: "+20", phone: "", company: "", requests: "" });
+export const emptyContact = (): BookingContact => ({ fullName: "", email: "", dial: "+20", phone: "", nationality: "", company: "", requests: "" });
 
 const contactSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   email: z.string().trim().max(254).pipe(z.email()),
   phone: z.string().trim().regex(/^\d{6,14}$/),
+  nationality: z.string().trim().min(2).max(3),
   company: z.string().trim().max(120),
-  requests: z.string().max(300),
+  requests: z.string().max(500),
 });
 
-export function validateBooking(contact: BookingContact, passengers: number, luggage: number, vehicle: Vehicle, t: T): Errors {
+export function validateBooking(contact: BookingContact, passengers: number, luggage: number, vehicle: Vehicle, t: T, additional: AdditionalPassenger[] = []): Errors {
   const e: Errors = {};
   const parsed = contactSchema.safeParse({ ...contact, phone: contact.phone.replace(/[\s()-]/g, "") });
   if (!parsed.success) for (const issue of parsed.error.issues) {
     const key = String(issue.path[0]);
-    e[key] = key === "fullName" ? t("Enter your full name.", "أدخل اسمك الكامل.") : key === "email" ? t("Enter a valid email address.", "أدخل بريدًا إلكترونيًا صحيحًا.") : key === "phone" ? t("Enter a valid phone number (digits only, 6 to 14).", "أدخل رقم هاتف صحيحًا (أرقام فقط، من 6 إلى 14).") : key === "requests" ? t("Use 300 characters or fewer.", "استخدم 300 حرف أو أقل.") : t("Check this field.", "تحقق من هذا الحقل.");
+    e[key] = key === "fullName" ? t("Enter your full name.", "أدخل اسمك الكامل.") : key === "email" ? t("Enter a valid email address.", "أدخل بريدًا إلكترونيًا صحيحًا.") : key === "nationality" ? t("Select the nationality.", "اختر الجنسية.") : key === "phone" ? t("Enter a valid phone number (digits only, 6 to 14).", "أدخل رقم هاتف صحيحًا (أرقام فقط، من 6 إلى 14).") : key === "requests" ? t("Use 500 characters or fewer.", "استخدم 500 حرف أو أقل.") : t("Check this field.", "تحقق من هذا الحقل.");
   }
+  additional.forEach((person, index) => {
+    if (person.name.trim().length < 2) e[`extra-${index}-name`] = t("Enter the passenger's full name.", "أدخل الاسم الكامل للراكب.");
+    if (!person.nationality) e[`extra-${index}-nationality`] = t("Select the nationality.", "اختر الجنسية.");
+  });
   if (passengers < 1 || passengers > vehicle.seats) e.passengers = t(`This vehicle seats up to ${vehicle.seats} passengers.`, `تتسع هذه السيارة حتى ${vehicle.seats} ركاب.`);
   if (luggage < 0 || luggage > vehicle.bags) e.luggage = t(`This vehicle carries up to ${vehicle.bags} bags.`, `تتسع هذه السيارة حتى ${vehicle.bags} حقائب.`);
+  return e;
+}
+
+/** Step 2: the additional stops and the trip notes. Stops are free text: no coordinates are invented for them. */
+export function validateTrip(stops: string[], tripRequests: string, t: T): Errors {
+  const e: Errors = {};
+  stops.forEach((stop, index) => { if (stop.trim().length < 2) e[`stop-${index}`] = t("Enter the stop, or remove it.", "أدخل نقطة التوقف أو احذفها."); });
+  if (tripRequests.length > 500) e.tripRequests = t("Special requests: up to 500 characters.", "الطلبات الخاصة: حتى 500 حرف.");
   return e;
 }

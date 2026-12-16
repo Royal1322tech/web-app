@@ -1,3 +1,4 @@
+import type { PreferenceCurrency } from "@/features/preferences/travel-preferences";
 import { carRentalDemoEnabled } from "./config";
 import { quoteFor } from "./pricing";
 import { cancellationPolicy, vehicles as inventory } from "./mock-data";
@@ -9,12 +10,12 @@ import type { BookingDraft, CancellationPolicyInfo, DemoBooking, Quote, SearchCr
  * interface (no endpoint exists yet, and none is assumed). See docs/CAR_RENTAL_DEMO.md.
  */
 export interface CarRentalService {
-  searchVehicles(criteria: SearchCriteria, signal?: AbortSignal): Promise<VehicleResult[]>;
+  searchVehicles(criteria: SearchCriteria, currency: PreferenceCurrency, signal?: AbortSignal): Promise<VehicleResult[]>;
   getVehicle(id: string): Promise<Vehicle | null>;
-  similarVehicles(id: string, criteria: SearchCriteria): Promise<VehicleResult[]>;
-  quote(vehicleId: string, criteria: SearchCriteria): Promise<Quote | null>;
+  similarVehicles(id: string, criteria: SearchCriteria, currency: PreferenceCurrency): Promise<VehicleResult[]>;
+  quote(vehicleId: string, criteria: SearchCriteria, currency: PreferenceCurrency): Promise<Quote | null>;
   cancellationPolicy(vehicleId: string): Promise<CancellationPolicyInfo>;
-  /** Keeps a booking request on this device. It takes no payment and sends nothing anywhere. */
+  /** Makes a booking request that is kept in memory only. It takes no payment and sends nothing anywhere. */
   saveRequest(input: { criteria: SearchCriteria; draft: BookingDraft; quote: Quote }): Promise<DemoBooking>;
 }
 
@@ -39,18 +40,18 @@ function timeline(at: string): TimelineEvent[] {
 }
 
 const demoService: CarRentalService = {
-  async searchVehicles(criteria, signal) {
+  async searchVehicles(criteria, currency, signal) {
     await wait(delay(), signal);
     if (failNext()) throw new Error("Demo search failure");
-    return inventory.filter((vehicle) => fits(vehicle, criteria)).map((vehicle) => ({ vehicle, quote: quoteFor(vehicle, criteria) }));
+    return inventory.filter((vehicle) => fits(vehicle, criteria)).map((vehicle) => ({ vehicle, quote: quoteFor(vehicle, criteria, currency) }));
   },
   async getVehicle(id) { return inventory.find((vehicle) => vehicle.id === id) ?? null; },
-  async similarVehicles(id, criteria) {
-    return inventory.filter((vehicle) => vehicle.id !== id && fits(vehicle, criteria)).slice(0, 4).map((vehicle) => ({ vehicle, quote: quoteFor(vehicle, criteria) }));
+  async similarVehicles(id, criteria, currency) {
+    return inventory.filter((vehicle) => vehicle.id !== id && fits(vehicle, criteria)).slice(0, 4).map((vehicle) => ({ vehicle, quote: quoteFor(vehicle, criteria, currency) }));
   },
-  async quote(vehicleId, criteria) {
+  async quote(vehicleId, criteria, currency) {
     const vehicle = inventory.find((item) => item.id === vehicleId);
-    return vehicle ? quoteFor(vehicle, criteria) : null;
+    return vehicle ? quoteFor(vehicle, criteria, currency) : null;
   },
   async cancellationPolicy() { return cancellationPolicy; },
   async saveRequest({ criteria, draft, quote }) {

@@ -34,7 +34,8 @@ Browser tests use the production preview on port 4173. Set `PLAYWRIGHT_BASE_URL`
 | `/`                          | Welcome when signed out; homepage, hotel search, deals, partner benefits, collections, footer after demo sign-in         |
 | `/transportation`            | Car with driver search and requests (temporary data, behind a build flag), airport transfer enquiry, vehicle categories and "List your car" |
 | `/transportation/with-driver/*` | Vehicles, booking details, review, request summary and saved requests |
-| `/transportation/list-your-car` | Partner application (nothing is sent yet) |
+| `/transportation/add-your-car/*` | Travel agency and car owner registration, car listing (simulated; nothing is sent) |
+| `/transportation/applications` | Local status of simulated partner applications |
 | `/car-rental/*`              | Old addresses; they redirect to Transportation (self-drive rental was discontinued) |
 | `/search`                    | Sample results, filters, sorting, comparison, rooms and rate details         |
 | `/hotels/:hotelId`           | Gallery, facts, stay form, date prices and interactive map                   |

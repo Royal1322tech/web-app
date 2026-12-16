@@ -11,11 +11,11 @@ for (const width of [375, 1440])
     await page.locator("#hotel-search").getByRole("link", { name: "Transportation", exact: true }).click();
     await expect(page).toHaveURL(/\/transportation$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Transportation for your clients",
+      "Transportation Services",
     );
     await expect(
       page.getByText(
-        "Prepare an enquiry for airport transfers.",
+        "Choose a chauffeur service for your clients, or add your own vehicles.",
         { exact: true },
       ),
     ).toBeVisible();
@@ -38,7 +38,7 @@ for (const width of [375, 1440])
     await selectLanguage(page, "ar");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "خدمات النقل لعملائك",
+      "خدمات النقل",
     );
     expect(
       await page.evaluate(
