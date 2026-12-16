@@ -223,7 +223,10 @@ test.describe("Contact Us receipt", () => {
       const box = (await receipt.boundingBox())!, ref = (await receipt.locator("[data-contact-reference]").boundingBox())!;
       expect(ref.x).toBeGreaterThanOrEqual(box.x);
       expect(ref.x + ref.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
-      for (const action of await receipt.locator("a, button").all()) expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // boundingBox subtracts 32-bit coordinates, so a 44px control caught at a fractional position (the
+      // button's hover lift transition) can read 43.99994. The 0.001 slack covers only that: the smallest
+      // real shortfall is one layout unit (1/64px = 0.0156), which still fails.
+      for (const action of await receipt.locator("a, button").all()) expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44 - 0.001);
     }
     await home.focus();
     await page.keyboard.press("Enter");
