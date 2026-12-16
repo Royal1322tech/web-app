@@ -14,6 +14,7 @@ export function CatalogShell({
   publicHeader = false,
   trail = [],
   hideBreadcrumb = false,
+  bleed = false,
   children,
 }: {
   title: string;
@@ -26,6 +27,8 @@ export function CatalogShell({
   trail?: readonly { to: string; label: string }[];
   /** For a page that places the breadcrumb itself, such as on its hero image. */
   hideBreadcrumb?: boolean;
+  /** The page runs edge to edge and sizes its own sections (a full-width hero). */
+  bleed?: boolean;
   children: ReactNode;
 }) {
   const { t } = useLocale();
@@ -36,7 +39,7 @@ export function CatalogShell({
         {t("Skip to content", "انتقل إلى المحتوى")}
       </a>
       {publicHeader ? <PublicLandingHeader /> : <SiteHeader standalone />}
-      <main id="catalog-main">
+      <main id="catalog-main" className={bleed ? styles.bleed : undefined}>
         {!hideBreadcrumb && <Breadcrumb
           label={t("Breadcrumb", "مسار التنقل")}
           homeLabel={t("Home", "الرئيسية")}

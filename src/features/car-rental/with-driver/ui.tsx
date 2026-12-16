@@ -31,8 +31,14 @@ export function Notice() {
   return <p className={styles.demoNotice} role="note" data-car-notice><Icon name="info" aria-hidden="true" /><span>{t("Prices are indicative. Contact our team to complete a booking.", "الأسعار استرشادية. تواصل مع فريقنا لإتمام الحجز.")}</span></p>;
 }
 
-export function Shell({ title, children, trail, hideBreadcrumb }: { title: string; children: ReactNode; trail?: readonly { to: string; label: string }[]; hideBreadcrumb?: boolean }) {
-  return <CatalogShell title={title} trail={trail} hideBreadcrumb={hideBreadcrumb}><div className={styles.page} data-car-rental-driver>{children}</div></CatalogShell>;
+/** With a hero, the page runs edge to edge under the header and the hero carries the breadcrumb and the h1. */
+export function Shell({ title, children, trail, hideBreadcrumb, hero }: { title: string; children: ReactNode; trail?: readonly { to: string; label: string }[]; hideBreadcrumb?: boolean; hero?: ReactNode }) {
+  return (
+    <CatalogShell title={title} trail={trail} hideBreadcrumb={hideBreadcrumb || !!hero} bleed={!!hero}>
+      {hero}
+      <div className={hero ? `${styles.page} ${styles.contained}` : styles.page} data-car-rental-driver>{children}</div>
+    </CatalogShell>
+  );
 }
 
 const stepNames: [string, string][] = [["Select Vehicle & Package", "اختيار السيارة والباقة"], ["Trip Details & Additional Stops", "تفاصيل الرحلة والتوقفات"], ["Passenger Details", "بيانات الركاب"], ["Booking Summary", "ملخص الحجز"], ["Payment", "الدفع"], ["Confirmation", "التأكيد"]];
@@ -50,14 +56,21 @@ export function Stepper({ current }: { current: FlowStep }) {
   );
 }
 
-/** The banner above every step of the booking flow. It is decorative: each page keeps its own heading. */
-export function FlowHero({ title, text }: { title: string; text?: string }) {
+/** The photo banner of every Book Your Car screen. The picture is shown whole, at its own aspect ratio. */
+export function FlowHero({ title, accent, text, parents, badges }: { title: string; accent?: string; text?: string; parents?: readonly { to: string; label: string }[]; badges?: readonly { icon: IconName; label: string }[] }) {
   const { t } = useLocale();
+  const links = [...flowTrail(t).slice(0, 2), ...(parents ?? [])];
   return (
-    <div className={styles.flowHero} data-flow-hero>
-      <p className={styles.flowHeroKicker}>{t("Chauffeur Service", "خدمة السائق الخاص")}</p>
-      <p className={styles.flowHeroTitle}>{title}</p>
-      {text && <p className={styles.flowHeroStep}>{text}</p>}
+    <div className={styles.hero} data-flow-hero>
+      <ResponsiveImage className={styles.heroImage} src="/images/rental/book-your-car-hero.webp" alt="" width={2400} height={596} sizes="(max-width: 767px) 100vw, 64vw" eager />
+      <div className={styles.heroCopy}>
+        <nav className={styles.crumbs} aria-label={t("Breadcrumb", "مسار التنقل")}>
+          <ol>{links.map((link) => <li key={link.to}><Link to={link.to}>{link.label}</Link></li>)}</ol>
+        </nav>
+        <h1>{title}{accent && <> <span>{accent}</span></>}</h1>
+        {text && <p>{text}</p>}
+        {badges && <ul className={styles.heroBadges}>{badges.map((badge) => <li key={badge.label}><Icon name={badge.icon} aria-hidden="true" />{badge.label}</li>)}</ul>}
+      </div>
     </div>
   );
 }
@@ -165,14 +178,34 @@ export function PolicyBox() {
   return <div className={styles.policy} data-cancellation-policy><strong><Icon name="shield" aria-hidden="true" />{bi(cancellationPolicy.title)}</strong><p>{bi(cancellationPolicy.text)}</p></div>;
 }
 
-export function MiniVehicle({ vehicle, quote }: { vehicle: Vehicle; quote?: Quote }) {
-  const { t, bi, money } = useText();
+export function VehicleRow({ vehicle }: { vehicle: Vehicle }) {
+  const { bi } = useText();
   return (
-    <section className={`${styles.card} ${styles.miniVehicle}`} aria-label={t("Selected vehicle", "السيارة المختارة")}>
-      <VehicleMedia vehicle={vehicle} sizes="360px" />
-      <h3>{bi(vehicle.name)}</h3>
-      <Facts vehicle={vehicle} />
-      {quote && <p className={styles.money}>{money(quote.total, quote.currency)}</p>}
+    <div className={styles.vehicleRow}>
+      <VehicleMedia vehicle={vehicle} sizes="180px" />
+      <div><h3>{bi(vehicle.name)}</h3><p className={styles.muted}>{bi(categoryName[vehicle.category])}</p></div>
+    </div>
+  );
+}
+
+/** The side card of the booking steps: vehicle, trip and the customer price. */
+export function BookingSummary({ vehicle, criteria, quote, title }: { vehicle: Vehicle; criteria: SearchCriteria; quote: Quote | null; title?: string }) {
+  const { t, bi, money, locale } = useText();
+  const heading = title ?? t("Booking Summary", "ملخص الحجز");
+  return (
+    <section className={`${styles.card} ${styles.summaryCard}`} aria-label={heading} data-price-summary>
+      <h2>{heading}</h2>
+      <VehicleRow vehicle={vehicle} />
+      <ul className={styles.tripList}>
+        <li><Icon name="pin" aria-hidden="true" /><span>{t("Pick-up", "الاستلام")}: <bdi>{criteria.pickup.label}</bdi></span></li>
+        {criteria.dropoff?.label && <li><Icon name="pin" aria-hidden="true" /><span>{t("Drop-off", "التوصيل")}: <bdi>{criteria.dropoff.label}</bdi></span></li>}
+        <li><Icon name="calendar" aria-hidden="true" /><span>{dateLabel(criteria.date, criteria.time, locale)}</span></li>
+      </ul>
+      {quote && <>
+        <dl className={styles.dl}>{quote.lines.map((line) => <div key={line.label.en}><dt>{bi(line.label)}</dt><dd className={styles.money}>{money(line.amount, quote.currency)}</dd></div>)}</dl>
+        <dl className={styles.totalBox}><div><dt>{t("Total (customer price)", "الإجمالي (سعر العميل)")}</dt><dd data-total-price>{money(quote.total, quote.currency)}</dd></div></dl>
+        <p className={styles.muted} data-simulated>{t(`Simulated price in ${quote.currency}. No currency conversion is applied.`, `سعر تجريبي بعملة ${quote.currency} دون تحويل عملات.`)}</p>
+      </>}
     </section>
   );
 }

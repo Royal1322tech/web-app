@@ -16,7 +16,7 @@ async function search(page: Page, service = /Hourly/, extra?: (page: Page) => Pr
   await form(page).getByLabel("Date").fill("2030-06-15");
   await form(page).getByLabel("Time").fill("10:00");
   await extra?.(page);
-  await form(page).getByRole("button", { name: "Search vehicles" }).click();
+  await form(page).getByRole("button", { name: "Search Cars" }).click();
 }
 
 test("each service shows only its own fields and validates", async ({ page }) => {
@@ -24,7 +24,7 @@ test("each service shows only its own fields and validates", async ({ page }) =>
   // The price notice belongs to results and review, not the landing page.
   await expect(page.locator("[data-car-notice]")).toHaveCount(0);
   const f = form(page);
-  await f.getByRole("button", { name: "Search vehicles" }).click();
+  await f.getByRole("button", { name: "Search Cars" }).click();
   await expect(f.getByRole("alert").first()).toBeVisible();
   await expect(f.getByText("Select the pick-up date.")).toBeVisible();
 
@@ -41,7 +41,7 @@ test("each service shows only its own fields and validates", async ({ page }) =>
   await expect(f.getByLabel("Drop-off location")).toHaveCount(0);
   await f.getByRole("radio", { name: /Intercity/ }).click();
   await expect(f.getByLabel("To city")).toBeVisible();
-  await f.getByRole("button", { name: "Search vehicles" }).click();
+  await f.getByRole("button", { name: "Search Cars" }).click();
   await expect(f.getByText("Select the destination city.")).toBeVisible();
   await expect(f.getByText("Enter the drop-off location.")).toBeVisible();
 });
@@ -58,7 +58,7 @@ test("search, filter, sort, choose a vehicle and gallery", async ({ page }) => {
   await search(page);
   await expect(page).toHaveURL(/\/transportation\/with-driver\/search$/);
   await expect(page.locator("[data-search-summary]")).toContainText("Nile Ritz-Carlton");
-  await expect(page.locator("[data-results-count]")).toContainText("6 vehicles");
+  await expect(page.locator("[data-results-count]")).toContainText("6 Cars");
   const prices = async () => (await page.locator("[data-vehicle-card] strong").allTextContents()).map((p) => Number(p.replace(/[^0-9.]/g, "")));
   const asc = await prices();
   expect([...asc].sort((a, b) => a - b)).toEqual(asc);
@@ -66,13 +66,13 @@ test("search, filter, sort, choose a vehicle and gallery", async ({ page }) => {
   const desc = await prices();
   expect([...desc].sort((a, b) => b - a)).toEqual(desc);
   await page.getByLabel("Minimum passengers").selectOption("7");
-  await expect(page.locator("[data-results-count]")).toContainText("3 vehicles");
+  await expect(page.locator("[data-results-count]")).toContainText("3 Cars");
   await page.getByRole("checkbox", { name: "Child seat on request" }).check();
   await expect(page.locator("[data-vehicle-card]")).toHaveCount(1);
   await page.getByRole("checkbox", { name: "Wi-Fi" }).check();
   await expect(page.locator("[data-state=empty]")).toBeVisible();
-  await page.getByRole("button", { name: "Reset filters" }).first().click();
-  await page.locator("[data-vehicle-card=luxury-sedan]").getByRole("button", { name: "Select vehicle" }).click();
+  await page.getByRole("button", { name: "Reset all" }).first().click();
+  await page.locator("[data-vehicle-card=luxury-sedan]").getByRole("button", { name: "Select Car" }).click();
   await expect(page).toHaveURL(/vehicles\/luxury-sedan/);
   await expect(page.locator("[data-inclusions]")).toContainText("Meet & greet");
   const gallery = page.locator("[data-gallery]");
@@ -117,7 +117,7 @@ test("no invented ratings or reviews; vehicles without data show no inclusions",
   await search(page);
   await expect(page.locator("[data-vehicle-card=minibus] img")).toHaveAttribute("src", "/images/rental/categories/minibus.webp");
   await expect(page.locator("[data-car-notice]")).toHaveCount(0);
-  await page.locator("[data-vehicle-card=minibus]").getByRole("button", { name: "Select vehicle" }).click();
+  await page.locator("[data-vehicle-card=minibus]").getByRole("button", { name: "Select Car" }).click();
   await expect(page.locator("[data-rating]")).toHaveCount(0);
   await expect(page.locator("[data-inclusions]")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Reviews" })).toHaveCount(0);
@@ -139,7 +139,7 @@ test("error state and retry", async ({ page }) => {
 
 async function toBooking(page: Page) {
   await search(page);
-  await page.locator("[data-vehicle-card=premium-suv]").getByRole("button", { name: "Select vehicle" }).click();
+  await page.locator("[data-vehicle-card=premium-suv]").getByRole("button", { name: "Select Car" }).click();
   await page.getByRole("button", { name: "Continue to Trip Details" }).click();
   await expect(page).toHaveURL(/transportation\/with-driver\/booking$/);
 }
@@ -171,7 +171,7 @@ const plainText = (page: Page) => page.locator("main").evaluate((main) => { cons
 test("the six booking steps are shown in order, and the details page lets you pick a package", async ({ page }) => {
   await search(page);
   await expect(page.locator("[data-flow-hero]")).toContainText("Chauffeur Service");
-  await page.locator("[data-vehicle-card=premium-suv]").getByRole("button", { name: "Select vehicle" }).click();
+  await page.locator("[data-vehicle-card=premium-suv]").getByRole("button", { name: "Select Car" }).click();
   const steps = page.locator("[data-flow-steps] li");
   await expect(steps).toHaveText(["1Select Vehicle & Package", "2Trip Details & Additional Stops", "3Passenger Details", "4Booking Summary", "5Payment", "6Confirmation"]);
   await expect(steps.first()).toHaveAttribute("aria-current", "step");
@@ -197,7 +197,7 @@ test("the six booking steps are shown in order, and the details page lets you pi
 
 test("a transfer has one fixed-fare package and no package choice", async ({ page }) => {
   await search(page, /Point to Point/, async (p) => { await form(p).getByLabel("Drop-off location").fill("Cairo Tower"); });
-  await page.locator("[data-vehicle-card]").first().getByRole("button", { name: "Select vehicle" }).click();
+  await page.locator("[data-vehicle-card]").first().getByRole("button", { name: "Select Car" }).click();
   await expect(page.locator("[data-package-picker]").getByRole("radio")).toHaveCount(1);
   await expect(page.locator("[data-package-enquiry]")).toHaveCount(0);
 });
@@ -319,7 +319,7 @@ test("each currency has its own mock prices, and packages follow them", async ({
     await expect.poll(async () => digits(await card.innerText())).toBe(hourly);
   }
   await setCurrency(page, "SAR");
-  await page.locator("[data-vehicle-card=premium-suv]").getByRole("button", { name: "Select vehicle" }).click();
+  await page.locator("[data-vehicle-card=premium-suv]").getByRole("button", { name: "Select Car" }).click();
   const total = page.locator("[data-total-price]");
   await expect.poll(async () => digits(await total.innerText())).toBe("520");
   await page.locator("[data-package-option=half]").check();
@@ -333,7 +333,7 @@ test("one price is shown from the package to the confirmation, and a saved reque
   await visit(page, "/transportation/with-driver");
   await setCurrency(page, "SAR");
   await search(page);
-  await page.locator("[data-vehicle-card=premium-suv]").getByRole("button", { name: "Select vehicle" }).click();
+  await page.locator("[data-vehicle-card=premium-suv]").getByRole("button", { name: "Select Car" }).click();
   const total = page.locator("[data-total-price]").first();
   const expected = await total.innerText();
   expect(digits(expected)).toBe("520");

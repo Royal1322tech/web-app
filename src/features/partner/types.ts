@@ -1,3 +1,5 @@
+import type { IconName } from "@/components/ui/icon";
+
 /* Declarative model of the partner forms: each wizard step lists its fields and repeatable lists. */
 export interface Bi { en: string; ar: string }
 export const bi = (en: string, ar: string): Bi => ({ en, ar });
@@ -5,7 +7,7 @@ export type Values = Record<string, string>;
 export type Errors = Record<string, string>;
 export type Translate = (en: string, ar: string) => string;
 
-export interface Option { value: string; label: Bi }
+export interface Option { value: string; label: Bi; hint?: Bi }
 export type FieldType = "heading" | "note" | "text" | "email" | "phone" | "number" | "date" | "textarea" | "country" | "select" | "radio" | "checkbox" | "checks" | "file";
 export interface FieldDef {
   id: string;
@@ -29,6 +31,14 @@ export interface FieldDef {
   /** File fields: documents allow PDF, images allow photos only. */
   accept?: "documents" | "images";
   maxFiles?: number;
+  /* Presentation only (Car Owner design). */
+  icon?: IconName;
+  /** File fields drawn as upload tiles. */
+  tile?: boolean;
+  /** Checkboxes drawn as a switch. */
+  toggle?: boolean;
+  /** Text shown inside the input, before the value: the chosen currency. */
+  unit?: string;
   check?: (value: string, values: Values, t: Translate) => string | undefined;
 }
 export interface ListDef {
@@ -51,6 +61,8 @@ export interface FlowData {
   reached: number;
   submittedId?: string;
 }
+/** A titled card of the Car Owner design: field ids, `list:key` or `extra`. */
+export interface Group { key: string; title?: Bi; icon?: IconName; note?: Bi; items: string[] }
 export interface StepContext { data: FlowData; t: Translate }
 export interface StepDef {
   title: Bi;
@@ -61,6 +73,14 @@ export interface StepDef {
   validate?: (context: StepContext) => Errors;
   /** Review rows for answers that `extra` collects. */
   summary?: (data: FlowData, locale: "en" | "ar") => { label: Bi; value: string }[];
+  /* Presentation only (Car Owner design): heading, hero line, cards, side column and review thumbnails. */
+  icon?: IconName;
+  short?: Bi;
+  description?: Bi;
+  heroText?: Bi;
+  groups?: Group[];
+  aside?: (context: StepContext) => React.ReactNode;
+  media?: (data: FlowData) => React.ReactNode;
 }
 
 export type FlowKey = "agency" | "owner" | "listing";

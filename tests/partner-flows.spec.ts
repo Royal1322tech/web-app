@@ -174,7 +174,7 @@ test("a car owner outside Egypt needs a licence but no Egyptian certificate", as
 
 async function ownerAndListing(page: Page) {
   await ownerToCar(page);
-  await expect(page.locator("[data-progress]")).toHaveText(L("Step 1 of 7", "الخطوة 1 من 7"));
+  await expect(page.locator("[data-progress]")).toHaveText(L("1 of 7", "1 من 7"));
   await fits(page, "listing-1");
   await fill(page, { brand: "Sample", model: "Sedan", year: "2019", color: "White", seats: "5", doors: "4", luggage: "3", plate: "ABC 123", vin: "WVWZZZ1JZXW000001", odometer: "25000" });
   await select(page, { category: "sedan", transmission: "automatic", fuel: "petrol" });
@@ -230,12 +230,12 @@ async function ownerAndListing(page: Page) {
   await expect(review).toContainText("Sample Driver");
   await expect(review).not.toContainText("29001011234567");
   await expect(review).not.toContainText("EG380019000500000000263180002");
-  await button(page, "Submit for Review", "إرسال للمراجعة").click();
+  await button(page, "Submit for Approval", "إرسال للموافقة").click();
   await message(page, "Confirm this to continue.", "أكّد هذا للمتابعة.");
   await page.locator("[data-partner-form] fieldset input[type=checkbox]").first().check();
   await check(page, "acceptAccuracy", "acceptTerms", "acceptLegal");
-  await button(page, "Submit for Review", "إرسال للمراجعة").click();
-  await expect(page.locator("[data-submitted]")).toContainText(/Your car has been submitted|تم إرسال سيارتك/);
+  await button(page, "Submit for Approval", "إرسال للموافقة").click();
+  await expect(page.locator("[data-submitted]")).toContainText(/Application Submitted Successfully!|تم إرسال طلبك بنجاح!/);
   await fits(page, "listing-confirmation");
   await expect(page.locator("[data-timeline] li[data-state=upcoming]")).toHaveCount(3);
   const saved = await stored(page);

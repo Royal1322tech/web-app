@@ -36,7 +36,7 @@ test("Chauffeur Services offers Airport Transfer and Book Your Car", async ({ pa
 
 test("Book Your Car holds the search, the rental packages and the fleet categories", async ({ page }) => {
   await visit(page, "/transportation/with-driver");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Car Rental with Chauffeur");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Book Your Car");
   const search = page.locator("#car-search");
   await expect(search.locator("[data-car-search]")).toBeVisible();
   // No self-drive fields.
@@ -48,12 +48,12 @@ test("Book Your Car holds the search, the rental packages and the fleet categori
   for (const id of ["multi", "custom"]) await expect(driver.locator(`[data-package=${id}]`)).toHaveAttribute("href", "/contact?subject=car-with-driver");
   const fleet = driver.locator("section[aria-labelledby=byc-fleet] img");
   await expect(fleet).toHaveCount(6);
-  for (const [index, id] of ["economy", "luxury", "suv", "family", "van", "minibus"].entries()) {
+  await driver.getByRole("button", { name: "View all vehicles" }).click();
+  for (const [index, id] of ["luxury", "suv", "van", "minibus", "economy", "family"].entries()) {
     await expect(fleet.nth(index)).toHaveAttribute("src", `/images/rental/categories/${id}.webp`);
     await fleet.nth(index).scrollIntoViewIfNeeded();
     await expect.poll(() => fleet.nth(index).evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   }
-  // The page's own title is "Car Rental with Chauffeur", so only the self-drive wording is checked here.
   await expect(page.locator("main")).not.toContainText(/self.?drive|rental records|قيادة ذاتية|بدون سائق/i);
   // A package opens the search with that service selected.
   await driver.locator("[data-package=full]").click();

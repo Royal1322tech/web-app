@@ -1,13 +1,17 @@
 import { Suspense, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Icon } from "@/components/ui/icon";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { localToday } from "@/features/home/schemas/hotel-search.schema";
 import { useLocale } from "@/features/localization/locale-provider";
 import { countries } from "./mock-data";
 import { cityOf, countryOf, normalizeCriteria, validateCriteria, type Errors } from "./validation";
-import { Counter, serviceMeta, styles, TripMap } from "./ui";
-import { serviceTypes, type Place, type SearchCriteria, type ServiceType } from "./types";
+import { categoryName, Counter, serviceMeta, styles, TripMap } from "./ui";
+import { serviceTypes, type Place, type SearchCriteria, type ServiceType, type VehicleCategory } from "./types";
 
 type Field = "pickup" | "dropoff";
+
+function Label({ icon, text }: { icon: IconName; text: string }) {
+  return <span className={styles.fieldLabel}><Icon name={icon} aria-hidden="true" />{text}</span>;
+}
 
 function LocationDialog({ criteria, field, onClose, onSave }: { criteria: SearchCriteria; field: Field; onClose: () => void; onSave: (place: Place) => void }) {
   const { t, locale } = useLocale();
@@ -47,7 +51,7 @@ function LocationDialog({ criteria, field, onClose, onSave }: { criteria: Search
   );
 }
 
-export function SearchForm({ initial, onSearch }: { initial: SearchCriteria; onSearch: (criteria: SearchCriteria) => void }) {
+export function SearchForm({ initial, onSearch, category, onCategory }: { initial: SearchCriteria; onSearch: (criteria: SearchCriteria) => void; category: VehicleCategory | ""; onCategory: (category: VehicleCategory | "") => void }) {
   const { t, locale } = useLocale();
   const lang = locale === "ar" ? "ar" : "en";
   const [c, setC] = useState<SearchCriteria>(initial);
@@ -84,9 +88,11 @@ export function SearchForm({ initial, onSearch }: { initial: SearchCriteria; onS
     document.getElementById(`${id}-service-${next}`)?.focus();
   };
   const flat = Object.values(errors);
+  const points = [c.pickup, c.dropoff].flatMap((place) => (place?.lat !== undefined && place.lng !== undefined ? [{ lat: place.lat, lng: place.lng, label: place.label }] : []));
 
   return (
-    <form className={`${styles.card} ${styles.search}`} onSubmit={submit} noValidate aria-label={t("Search vehicles with a driver", "البحث عن سيارات مع سائق")} data-car-search>
+    <form className={`${styles.card} ${styles.search} ${styles.searchCard}`} onSubmit={submit} noValidate aria-label={t("Search vehicles with a driver", "البحث عن سيارات مع سائق")} data-car-search>
+      <p className={styles.searchTab}><Icon name="car" aria-hidden="true" />{t("Book Your Car", "احجز سيارتك")}</p>
       <div role="radiogroup" aria-label={t("Service type", "نوع الخدمة")} className={styles.serviceTabs}>
         {serviceTypes.map((service, index) => (
           <button key={service} id={`${id}-service-${service}`} type="button" role="radio" aria-checked={c.service === service} tabIndex={c.service === service ? 0 : -1} className={styles.serviceTab} onClick={() => setService(service)} onKeyDown={(event) => onRadioKey(event, index)}>
@@ -95,21 +101,20 @@ export function SearchForm({ initial, onSearch }: { initial: SearchCriteria; onS
         ))}
       </div>
 
-      <div className={styles.searchGrid}>
-        <div className={styles.fields}>
-          <label className={styles.field}>{t("Country", "الدولة")}
+      <div className={styles.fields}>
+          <label className={styles.field}><Label icon="globe" text={t("Country", "الدولة")} />
             <select {...props("country")} value={c.country} onChange={(event) => { const next = countries.find((item) => item.id === event.target.value)!; patch({ country: next.id, city: next.cities[0].id, toCity: undefined, pickup: { label: "" }, dropoff: undefined }); }}>
               {countries.map((item) => <option key={item.id} value={item.id}>{item.name[lang]}</option>)}
             </select>{msg("country")}
           </label>
-          <label className={styles.field}>{c.service === "intercity" ? t("From city", "من مدينة") : t("City", "المدينة")}
+          <label className={styles.field}><Label icon="building" text={c.service === "intercity" ? t("From city", "من مدينة") : t("City", "المدينة")} />
             <select {...props("city")} value={c.city} onChange={(event) => patch({ city: event.target.value, pickup: { label: "" }, dropoff: undefined })}>
               {country?.cities.map((item) => <option key={item.id} value={item.id}>{item.name[lang]}</option>)}
             </select>{msg("city")}
           </label>
 
           {c.service === "intercity" && (
-            <label className={styles.field}>{t("To city", "إلى مدينة")}
+            <label className={styles.field}><Label icon="building" text={t("To city", "إلى مدينة")} />
               <select {...props("toCity")} value={c.toCity ?? ""} onChange={(event) => patch({ toCity: event.target.value || undefined })}>
                 <option value="">{t("Select destination city", "اختر مدينة الوجهة")}</option>
                 {country?.cities.filter((item) => item.id !== c.city).map((item) => <option key={item.id} value={item.id}>{item.name[lang]}</option>)}
@@ -129,8 +134,8 @@ export function SearchForm({ initial, onSearch }: { initial: SearchCriteria; onS
             </fieldset>
           )}
 
-          <div className={`${styles.full}`}>
-            <label className={styles.field} htmlFor={`${id}-pickup`}>{c.service === "airport" ? t("Hotel or address", "الفندق أو العنوان") : t("Pick-up location", "موقع الاستلام")}</label>
+          <div>
+            <label className={styles.field} htmlFor={`${id}-pickup`}><Label icon="pin" text={c.service === "airport" ? t("Hotel or address", "الفندق أو العنوان") : t("Pick-up location", "موقع الاستلام")} /></label>
             <div className={styles.withAction}>
               <input className="input" {...props("pickup")} value={c.pickup.label} onChange={(event) => patch({ pickup: { label: event.target.value } })} maxLength={140} autoComplete="off" placeholder={t("Hotel, address or landmark", "فندق أو عنوان أو معلم")} />
               <button type="button" className={styles.iconButton} aria-label={t("Choose pick-up on the map", "اختيار الاستلام على الخريطة")} onClick={() => setPicking("pickup")}><Icon name="pin" aria-hidden="true" /></button>
@@ -138,8 +143,8 @@ export function SearchForm({ initial, onSearch }: { initial: SearchCriteria; onS
             {msg("pickup")}
           </div>
           {needsDropoff && (
-            <div className={styles.full}>
-              <label className={styles.field} htmlFor={`${id}-dropoff`}>{t("Drop-off location", "موقع التوصيل")}</label>
+            <div>
+              <label className={styles.field} htmlFor={`${id}-dropoff`}><Label icon="pin" text={t("Drop-off location", "موقع التوصيل")} /></label>
               <div className={styles.withAction}>
                 <input className="input" {...props("dropoff")} value={c.dropoff?.label ?? ""} onChange={(event) => patch({ dropoff: { label: event.target.value } })} maxLength={140} autoComplete="off" placeholder={t("Hotel, address or landmark", "فندق أو عنوان أو معلم")} />
                 <button type="button" className={styles.iconButton} aria-label={t("Choose drop-off on the map", "اختيار التوصيل على الخريطة")} onClick={() => setPicking("dropoff")}><Icon name="pin" aria-hidden="true" /></button>
@@ -148,48 +153,51 @@ export function SearchForm({ initial, onSearch }: { initial: SearchCriteria; onS
             </div>
           )}
           {c.service === "airport" && (
-            <label className={`${styles.field} ${styles.full}`}>{t("Flight number (optional)", "رقم الرحلة (اختياري)")}
+            <label className={styles.field}><Label icon="plane" text={t("Flight number (optional)", "رقم الرحلة (اختياري)")} />
               <input className="input" {...props("flightNumber")} value={c.flightNumber ?? ""} onChange={(event) => patch({ flightNumber: event.target.value })} maxLength={10} dir="ltr" autoComplete="off" placeholder="MS 123" />{msg("flightNumber")}
             </label>
           )}
 
-          <label className={`${styles.field} ${styles.third}`}>{t("Date", "التاريخ")}
+          <label className={styles.field}><Label icon="calendar" text={t("Date", "التاريخ")} />
             <input type="date" className="input" {...props("date")} min={localToday()} value={c.date} onChange={(event) => patch({ date: event.target.value })} />{msg("date")}
           </label>
-          <label className={`${styles.field} ${styles.third}`}>{t("Time", "الوقت")}
+          <label className={styles.field}><Label icon="clock" text={t("Time", "الوقت")} />
             <input type="time" className="input" {...props("time")} value={c.time} onChange={(event) => patch({ time: event.target.value })} />{msg("time")}
           </label>
           {c.service === "hourly" && (
-            <label className={`${styles.field} ${styles.third}`}>{t("Duration", "المدة")}
+            <label className={styles.field}><Label icon="hourglass" text={t("Duration", "المدة")} />
               <select {...props("hours")} value={c.hours ?? 4} onChange={(event) => patch({ hours: Number(event.target.value) })}>
                 {Array.from({ length: 11 }, (_, i) => i + 2).map((hours) => <option key={hours} value={hours}>{t(`${hours} hours`, `${hours} ساعات`)}</option>)}
               </select>{msg("hours")}
             </label>
           )}
           {c.service === "half_full_day" && (
-            <label className={`${styles.field} ${styles.third}`}>{t("Duration", "المدة")}
+            <label className={styles.field}><Label icon="hourglass" text={t("Duration", "المدة")} />
               <select {...props("dayType")} value={c.dayType ?? "full"} onChange={(event) => patch({ dayType: event.target.value as "half" | "full" })}>
                 <option value="half">{t("Half day (4 hours)", "نصف يوم (4 ساعات)")}</option>
                 <option value="full">{t("Full day (8 hours)", "يوم كامل (8 ساعات)")}</option>
               </select>{msg("dayType")}
             </label>
           )}
-          <div className={styles.third}><Counter id={`${id}-passengers`} label={t("Passengers", "الركاب")} value={c.passengers} min={1} max={16} onChange={(passengers) => patch({ passengers })} error={err("passengers")} /></div>
-          <div className={styles.third}><Counter id={`${id}-luggage`} label={t("Luggage", "الحقائب")} value={c.luggage} min={0} max={10} onChange={(luggage) => patch({ luggage })} error={err("luggage")} /></div>
-        </div>
-
-        <aside className={styles.mapCard} aria-label={t("Location map", "خريطة الموقع")}>
-          <div className={styles.mapPreview} data-map-preview>
-            {city && <Suspense fallback={<p className={styles.mapNote} role="status">{t("Loading map…", "جارٍ تحميل الخريطة…")}</p>}>
-              <TripMap centre={[city.lat, city.lng]} points={[c.pickup, c.dropoff].flatMap((place) => (place?.lat !== undefined && place.lng !== undefined ? [{ lat: place.lat, lng: place.lng, label: place.label }] : []))} />
-            </Suspense>}
-          </div>
-          <p className={styles.muted}>{t("Use the pin buttons to mark exact places. The map shows no route, distance or travel time.", "استخدم أزرار الدبوس لتحديد الأماكن بدقة. لا تعرض الخريطة مسارًا أو مسافة أو وقت رحلة.")}</p>
-        </aside>
+          <div><Counter id={`${id}-passengers`} label={t("Passengers", "الركاب")} value={c.passengers} min={1} max={16} onChange={(passengers) => patch({ passengers })} error={err("passengers")} /></div>
+          <div><Counter id={`${id}-luggage`} label={t("Luggage", "الحقائب")} value={c.luggage} min={0} max={10} onChange={(luggage) => patch({ luggage })} error={err("luggage")} /></div>
+          <label className={styles.field}><Label icon="car" text={t("Vehicle type", "نوع السيارة")} />
+            <select value={category} onChange={(event) => onCategory(event.target.value as VehicleCategory | "")}>
+              <option value="">{t("All Vehicles", "كل السيارات")}</option>
+              {(Object.keys(categoryName) as VehicleCategory[]).map((key) => <option key={key} value={key}>{categoryName[key][lang]}</option>)}
+            </select>
+          </label>
+          <button type="submit" className={`button button--primary ${styles.searchButton}`}><Icon name="search" aria-hidden="true" />{t("Search Cars", "البحث عن سيارات")}</button>
       </div>
 
+      {points.length > 0 && city && (
+        <div className={styles.mapPreview} data-map-preview>
+          <Suspense fallback={<p className={styles.mapNote} role="status">{t("Loading map…", "جارٍ تحميل الخريطة…")}</p>}><TripMap centre={[city.lat, city.lng]} points={points} /></Suspense>
+        </div>
+      )}
+      <p className={styles.muted}>{t("Use the pin buttons to mark exact places. The map shows no route, distance or travel time.", "استخدم أزرار الدبوس لتحديد الأماكن بدقة. لا تعرض الخريطة مسارًا أو مسافة أو وقت رحلة.")}</p>
+
       {submitted && flat.length > 0 && <p className={styles.formErrors} role="alert">{t("Please correct the highlighted fields.", "يرجى تصحيح الحقول المحددة.")}</p>}
-      <div className={styles.actions}><button type="submit" className="button button--primary button--lg"><Icon name="search" aria-hidden="true" />{t("Search vehicles", "البحث عن سيارات")}</button></div>
       {picking && <LocationDialog criteria={c} field={picking} onClose={() => setPicking(null)} onSave={(place) => { patch({ [picking]: place } as Partial<SearchCriteria>); setPicking(null); }} />}
     </form>
   );

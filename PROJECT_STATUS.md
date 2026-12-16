@@ -1,3 +1,19 @@
+# Car Owner redesign — 2026-12-16 (approved for staging release)
+- References: seven exported screens in `~/royal-design-refs/car-owner/` (listing steps 1–7). Owner registration has no reference; it uses the same frame and keeps all its fields.
+- Presentation only: validation, draft rules, masking, simulated submission, legal declaration and Add Another Car are unchanged. Wizard logic is shared (`useWizard`); Travel Agency keeps its old look.
+- Kept instead of the references: text inputs for brand, model, colour, seats and doors; free-text cancellation, insurance, damage and late policies (no invented presets); four required photo sides plus six extras; a currency selector; three separate declarations.
+- Not taken: "(Self-Drive)" wording, the 24–48 hour review time, "received and under review" (nothing is sent), a sample car photo before upload, Terms/Privacy links (the pages are not final).
+- Assets: `public/images/partner/list-your-car-hero.webp` is the text-free part of the first screenshot (replace with an original export).
+- Application tracking pages are unchanged (no reference). The hero photo is mirrored in Arabic.
+
+# Book Your Car redesign — 2026-12-16 (approved for staging release)
+- References: eight exported screens in `~/royal-design-refs/book-your-car/`. The service stays a car **with a chauffeur**; prices, packages and booking steps are unchanged.
+- Screens: landing, results, car details, trip details, passengers, summary, payment, confirmation. The six steps are kept; the reference's Extras & Insurance step is not built.
+- Not taken from the references: self-drive items (licence, insurance, deposit, daily rates, paid extras), ratings, "popular" badge, favourites, card fields, wallet, Network PG, "confirmed/paid/email sent" wording, modify/cancel/invoice.
+- Added from the references: vehicle type field (preselects the results filter), "View all vehicles", list/grid switch, hourly "From" price on fleet cards (from the existing tariff).
+- Assets: no standalone hero was supplied; `public/images/rental/book-your-car-hero.webp` is the text-free part of the landing screenshot (replace with an original export). Vehicle photos are the project's own. The serif title uses a system serif.
+- Shared change: `CatalogShell` has an optional `bleed` prop (off by default).
+
 # Ticket attachments and Company ID — 2026-12-16 (approved for staging release)
 - Report an issue (real sign-in, `src/features/support`): one optional JPEG, PNG, WebP or PDF up to 5 MiB (backend PR66). Multipart with a file, the same JSON as before without one. Replies and ticket eligibility are unchanged; the frontend-only demo ticket form is unchanged.
 - Retries: an unanswered submission (network, timeout, 5xx) locks the form, and "Try again" repeats the same key, fields and file bytes. Changing it is an explicit button. After a reload the file is gone, so the form warns and asks the user to check My Tickets first (sessionStorage holds only a user and booking ID marker).

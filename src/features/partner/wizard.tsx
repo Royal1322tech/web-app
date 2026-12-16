@@ -44,7 +44,7 @@ export function ReviewSections({ steps, data, onEdit }: { steps: StepDef[]; data
   const display = useDisplay();
   const rows = (fields: FieldDef[], values: Values, prefix: string) => fields.filter((field) => field.type !== "heading" && field.type !== "note").map((field) => {
     const files = data.files[prefix + field.id] ?? [];
-    return <div key={field.id}><dt>{t(field.label.en, field.label.ar)}</dt><dd>{display(field, values[field.id] ?? "", files.length, files.map((file) => file.name).join(", "), values)}</dd></div>;
+    return <div key={field.id} data-field={field.id}><dt>{field.icon && <Icon name={field.icon} aria-hidden="true" />}{t(field.label.en, field.label.ar)}</dt><dd>{display(field, values[field.id] ?? "", files.length, files.map((file) => file.name).join(", "), values)}</dd></div>;
   });
   return (
     <>
@@ -53,9 +53,10 @@ export function ReviewSections({ steps, data, onEdit }: { steps: StepDef[]; data
         return (
           <section key={step.title.en} className={styles.review} data-review={index + 1}>
             <div className={styles.itemHead}>
-              <h3 className={styles.subheading}>{t(step.title.en, step.title.ar)}</h3>
+              <h3 className={styles.subheading}>{step.icon && <Icon name={step.icon} aria-hidden="true" />}{t(step.title.en, step.title.ar)}</h3>
               <button type="button" className={styles.linkButton} onClick={() => onEdit(index + 1)} aria-label={t(`Edit ${step.title.en}`, `تعديل ${step.title.ar}`)}><Icon name="pencil" aria-hidden="true" />{t("Edit", "تعديل")}</button>
             </div>
+            {step.media?.(data)}
             {step.fields && <dl className={styles.dl}>{rows(step.fields(data.values), data.values, "")}{step.summary?.(data, locale === "ar" ? "ar" : "en").map((row) => <div key={row.label.en}><dt>{t(row.label.en, row.label.ar)}</dt><dd><bdi>{row.value}</bdi></dd></div>)}</dl>}
             {lists.map((list) => (data.lists[list.key] ?? []).map((item: Item, at) => (
               <div key={item.id}><h4>{t(list.itemName.en, list.itemName.ar)} {at + 1}</h4><dl className={styles.dl}>{rows(list.fields(item), item, `${list.key}.${item.id}.`)}</dl></div>
@@ -79,7 +80,8 @@ interface WizardProps {
   /** A closing step shown in the progress list but reached only by submitting. */
   finalStep?: Bi;
 }
-export function Wizard({ flow, steps, submitLabel, onSubmit, reviewBefore, finalStep }: WizardProps) {
+/** Step position, validation, draft saving and submission, shared by both wizard designs. */
+export function useWizard({ flow, steps, onSubmit }: Pick<WizardProps, "flow" | "steps" | "onSubmit">) {
   const { t } = useLocale();
   const data = usePartner()[flow];
   const [params, setParams] = useSearchParams();
@@ -136,7 +138,12 @@ export function Wizard({ flow, steps, submitLabel, onSubmit, reviewBefore, final
     }
     setDraft(partner.saveDraft(flow, { values, lists }) ? "saved" : "failed");
   };
-  const binding = flowBinding(flow, data.values, data.files);
+  return { data, total, current, step, last, errors, draft, heading, go, submit, saveDraft, binding: flowBinding(flow, data.values, data.files) };
+}
+
+export function Wizard({ flow, steps, submitLabel, onSubmit, reviewBefore, finalStep }: WizardProps) {
+  const { t } = useLocale();
+  const { data, total, current, step, last, errors, draft, heading, go, submit, saveDraft, binding } = useWizard({ flow, steps, onSubmit });
   const name = (index: number) => t(steps[index].title.en, steps[index].title.ar);
   return (
     <div className={styles.wizard}>

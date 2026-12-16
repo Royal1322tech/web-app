@@ -59,7 +59,8 @@ function FileField({ field, binding, error }: { field: FieldDef; binding: Bindin
   const pick = (replace: string | null) => { replaceId.current = replace; input.current?.click(); };
   const message = problem || error;
   return (
-    <div className={`${styles.field} ${field.wide ? styles.wide : ""}`} data-file-field={field.id}>
+    <div className={`${styles.field} ${field.wide ? styles.wide : ""}`} data-file-field={field.id} data-field={field.id} data-tile={field.tile ? kind : undefined} data-filled={files.length > 0 || undefined}>
+      {field.tile && <Icon name={field.icon ?? (kind === "images" ? "plus" : "document")} aria-hidden="true" data-tile-icon />}
       <span id={`${id}-label`} className={styles.label}>{t(field.label.en, field.label.ar)}{field.optional ? <small> {t("(optional)", "(اختياري)")}</small> : <span aria-hidden="true"> *</span>}</span>
       <div className={styles.drop} data-over={over} data-invalid={message ? true : undefined}
         onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -80,7 +81,7 @@ function FileField({ field, binding, error }: { field: FieldDef; binding: Bindin
         )}
         {files.length < max && (
           <button type="button" id={id} className="button button--outline" onClick={() => pick(null)} aria-describedby={`${id}-label ${id}-hint${message ? ` ${id}-error` : ""}`}>
-            <Icon name="upload" aria-hidden="true" />{t("Choose file", "اختيار ملف")}
+            <Icon name="upload" aria-hidden="true" />{field.tile ? (kind === "images" ? t("Add photo", "إضافة صورة") : t("Upload File", "رفع ملف")) : t("Choose file", "اختيار ملف")}
           </button>
         )}
         <small id={`${id}-hint`} className={styles.hint}>{kind === "images" ? t("JPG or PNG, up to 10 MB. Drag and drop works too.", "JPG أو PNG حتى 10 ميجابايت. ويمكنك السحب والإفلات.") : t("PDF, JPG or PNG, up to 10 MB. Drag and drop works too.", "PDF أو JPG أو PNG حتى 10 ميجابايت. ويمكنك السحب والإفلات.")}</small>
@@ -89,6 +90,10 @@ function FileField({ field, binding, error }: { field: FieldDef; binding: Bindin
     </div>
   );
 }
+
+const adorn = (field: FieldDef, control: React.ReactNode) => (field.icon || field.unit
+  ? <span data-adorned>{field.icon && <Icon name={field.icon} aria-hidden="true" />}{field.unit && <span aria-hidden="true">{field.unit}</span>}{control}</span>
+  : control);
 
 export function FieldView({ field, binding, error }: { field: FieldDef; binding: Binding; error?: string }) {
   const { t, locale } = useLocale();
@@ -105,8 +110,8 @@ export function FieldView({ field, binding, error }: { field: FieldDef; binding:
   if (field.type === "note") return <p className={styles.note} role="note"><Icon name="info" aria-hidden="true" /><span>{label}</span></p>;
   if (field.type === "file") return <FileField field={field} binding={binding} error={error} />;
   if (field.type === "checkbox") return (
-    <div className={`${styles.field} ${styles.wide}`}>
-      <label className={styles.check} htmlFor={id}><input type="checkbox" {...aria} checked={value === "1"} onChange={(event) => binding.set(field.id, event.target.checked ? "1" : "")} /><span>{label}</span></label>
+    <div className={`${styles.field} ${styles.wide}`} data-field={field.id} data-toggle={field.toggle || undefined}>
+      <label className={styles.check} htmlFor={id}><input type="checkbox" {...aria} role={field.toggle ? "switch" : undefined} checked={value === "1"} onChange={(event) => binding.set(field.id, event.target.checked ? "1" : "")} /><span>{label}</span></label>
       {under}
     </div>
   );
@@ -114,14 +119,14 @@ export function FieldView({ field, binding, error }: { field: FieldDef; binding:
     const chosen = value ? value.split(",") : [];
     const many = field.type === "checks";
     return (
-      <fieldset className={`${styles.field} ${styles.wide} ${styles.group}`} aria-describedby={describe}>
+      <fieldset className={`${styles.field} ${styles.wide} ${styles.group}`} aria-describedby={describe} data-field={field.id}>
         <legend className={styles.label}>{label}{mark}</legend>
         <div className={styles.choices}>
           {field.options?.map((option, index) => (
             <label key={option.value} className={styles.choice}>
               <input type={many ? "checkbox" : "radio"} id={index === 0 ? id : `${id}-${option.value}`} name={id} checked={chosen.includes(option.value)} aria-invalid={error ? true : undefined}
                 onChange={(event) => binding.set(field.id, many ? (event.target.checked ? [...chosen, option.value] : chosen.filter((item) => item !== option.value)).join(",") : option.value)} />
-              <span>{t(option.label.en, option.label.ar)}</span>
+              <span>{t(option.label.en, option.label.ar)}{option.hint && <small>{t(option.hint.en, option.hint.ar)}</small>}</span>
             </label>
           ))}
         </div>
@@ -131,9 +136,9 @@ export function FieldView({ field, binding, error }: { field: FieldDef; binding:
   }
   const set = (next: string) => binding.set(field.id, next);
   return (
-    <div className={wrap}>
+    <div className={wrap} data-field={field.id}>
       <label className={styles.label} htmlFor={id}>{label}{mark}</label>
-      {field.type === "country" ? (
+      {adorn(field, field.type === "country" ? (
         <SearchableSelect id={id} label={label} value={value} options={countryChoices(locale === "ar" ? "ar" : "en")} onChange={set} invalid={!!error} describedBy={describe}
           placeholder={t("Search or select country", "ابحث عن الدولة أو اخترها")} emptyMessage={t("No countries match your search.", "لا توجد دول مطابقة للبحث.")}
           resultsMessage={(count) => t(`${count} results available`, `${count} نتيجة متاحة`)} />
@@ -152,7 +157,7 @@ export function FieldView({ field, binding, error }: { field: FieldDef; binding:
       ) : (
         <input {...aria} className="input" type={field.type === "number" ? "text" : field.type} inputMode={field.type === "number" ? "decimal" : undefined} dir={field.ltr || field.type === "email" || field.type === "number" ? "ltr" : undefined}
           value={value} maxLength={field.maxLength ?? 160} autoComplete={field.autoComplete ?? "off"} onChange={(event) => set(event.target.value)} list={field.suggestions?.length ? `${id}-suggestions` : undefined} />
-      )}
+      ))}
       {!!field.suggestions?.length && <datalist id={`${id}-suggestions`}>{field.suggestions.map((item) => <option key={item.en} value={t(item.en, item.ar)} />)}</datalist>}
       {under}
     </div>

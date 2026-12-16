@@ -1,11 +1,11 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { Icon } from "@/components/ui/icon";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { vehicles as inventory, tripPolicy } from "./mock-data";
 import { getCarRentalService } from "./service";
 import { carDemo, useCarDemo } from "./store";
-import { BackToSearch, categoryName, Dl, Facts, FeatureIcon, featureMeta, FlowHero, FLOW_START, flowTrail, PolicyBox, Shell, serviceMeta, SimulatedNote, Stepper, styles, tripRows, useText, VehicleMedia } from "./ui";
+import { BackToSearch, categoryName, dateLabel, Dl, Facts, FeatureIcon, featureMeta, FlowHero, FLOW_START, flowTrail, PolicyBox, Shell, serviceMeta, SimulatedNote, Stepper, styles, tripRows, useText, VehicleMedia } from "./ui";
 import { applyPackage, isPackageService, packageList, packageOf, transferPackage, type PackageId } from "./packages";
 import { type Quote, type Vehicle, type VehicleCategory, type VehicleFeature, type VehicleResult } from "./types";
 
@@ -28,7 +28,9 @@ export function CarWithDriverResults() {
   const { criteria } = useCarDemo();
   const [result, setResult] = useState<{ key: string; results?: VehicleResult[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [filters, setFilters] = useState<Filters>(noFilters);
+  const preset = (useLocation().state as { category?: VehicleCategory | "" } | null)?.category;
+  const [filters, setFilters] = useState<Filters>(() => (preset ? { ...noFilters, categories: [preset] } : noFilters));
+  const [view, setView] = useState<"list" | "grid">("list");
   const [sort, setSort] = useState<Sort>("price_asc");
   const [open, setOpen] = useState(false);
   const ids = useId();
@@ -55,70 +57,83 @@ export function CarWithDriverResults() {
   const minAll = prices.length ? Math.min(...prices) : 0;
   const cats = [...new Set(all.map((item) => item.vehicle.category))];
   const feats = [...new Set(all.flatMap((item) => item.vehicle.features))];
-  const summary = tripRows(criteria, t, locale);
-  const pickSummary = [summary[0][1], summary.find(([label]) => label === t("Date & time", "التاريخ والوقت"))?.[1], (criteria.passengers === 1 ? t("1 passenger", "راكب واحد") : t(`${criteria.passengers} passengers`, `${criteria.passengers} ركاب`)), t(`${criteria.luggage} bags`, `${criteria.luggage} حقائب`)];
+  const info = packageList.find((item) => item.id === packageOf(criteria)) ?? transferPackage;
+  const cells: [IconName, string, string][] = [
+    ["pin", t("Pick-up", "الاستلام"), criteria.pickup.label],
+    ...(criteria.dropoff?.label ? [["pin", t("Drop-off", "التوصيل"), criteria.dropoff.label] as [IconName, string, string]] : []),
+    [serviceMeta[criteria.service].icon, t("Service", "الخدمة"), t(serviceMeta[criteria.service].en, serviceMeta[criteria.service].ar)],
+    ["calendar", t("Pick-up date & time", "تاريخ ووقت الاستلام"), dateLabel(criteria.date, criteria.time, locale)],
+    ["users", t("Passengers / bags", "الركاب / الحقائب"), `${criteria.passengers} / ${criteria.luggage}`],
+  ];
+  const maxPrice = filters.priceCurrency === currency ? filters.maxPrice ?? maxAll : maxAll;
   return (
-    <Shell title={t("Available vehicles", "السيارات المتاحة")} trail={flowTrail(t)}>
-      <FlowHero title={t("Available Vehicles", "السيارات المتاحة")} text={t("Choose the vehicle and package for your trip.", "اختر السيارة والباقة المناسبة لرحلتك.")} />
-      <div className={styles.head}><h1>{t("Available vehicles", "السيارات المتاحة")}</h1></div>
-      <div className={styles.summaryBar} data-search-summary>
-        <span><Icon name={serviceMeta[criteria.service].icon} aria-hidden="true" />{pickSummary[0]}</span>
-        <span><Icon name="pin" aria-hidden="true" /><bdi>{criteria.pickup.label}</bdi>{criteria.dropoff?.label && <> → <bdi>{criteria.dropoff.label}</bdi></>}</span>
-        <span><Icon name="calendar" aria-hidden="true" />{pickSummary[1]}</span>
-        <span><Icon name="users" aria-hidden="true" />{pickSummary[2]} · {pickSummary[3]}</span>
-        <Link to={FLOW_START} className="button button--outline"><Icon name="pencil" aria-hidden="true" />{t("Edit search", "تعديل البحث")}</Link>
+    <Shell title={t("Available Cars", "السيارات المتاحة")} hero={<FlowHero title={t("Available Cars", "السيارات المتاحة")} text={t("Browse and choose the car for your chauffeur-driven trip.", "تصفح واختر سيارة رحلتك مع السائق.")} parents={flowTrail(t).slice(2)} />}>
+      <div className={`${styles.summaryBar} ${styles.overlap}`} data-search-summary>
+        {cells.map(([icon, label, value]) => <span key={label} className={styles.cell}><Icon name={icon} aria-hidden="true" /><span><small>{label}</small><bdi>{value}</bdi></span></span>)}
+        <Link to={FLOW_START} className="button button--primary"><Icon name="pencil" aria-hidden="true" />{t("Modify Search", "تعديل البحث")}</Link>
       </div>
       <div className={styles.resultsLayout}>
-        <div className={styles.filters} data-open={open} id={`${ids}-filters`} role="group" aria-label={t("Filters", "التصفية")}>
-          <fieldset className={styles.filterGroup}><legend>{t("Vehicle type", "نوع السيارة")}</legend>
-            {cats.map((cat) => <label key={cat} className={styles.check}><input type="checkbox" checked={filters.categories.includes(cat)} onChange={() => setFilters({ ...filters, categories: toggle(filters.categories, cat) })} />{bi(categoryName[cat])}</label>)}
-          </fieldset>
-          <fieldset className={styles.filterGroup}><legend>{t("Capacity", "السعة")}</legend>
+        <div className={`${styles.card} ${styles.filters}`} data-open={open} id={`${ids}-filters`} role="group" aria-label={t("Filters", "التصفية")}>
+          <div className={styles.filtersHead}><h2>{t("Filters", "التصفية")}</h2><button type="button" className={styles.linkButton} onClick={() => setFilters(noFilters)}>{t("Reset all", "إعادة ضبط الكل")}</button></div>
+          {maxAll > minAll && (
+            <details className={styles.filterGroup} open><summary>{t("Price range", "نطاق السعر")}</summary>
+              <div className={styles.range}>
+                <input type="range" min={minAll} max={maxAll} step={1} value={maxPrice} onChange={(event) => setFilters({ ...filters, priceCurrency: currency, maxPrice: Number(event.target.value) >= maxAll ? null : Number(event.target.value) })} aria-label={t("Maximum price", "أقصى سعر")} aria-valuetext={money(maxPrice, currency)} />
+                <div className={styles.rangeValue}><span>{money(minAll, currency)}</span><span>{money(maxPrice, currency)}</span></div>
+              </div>
+            </details>
+          )}
+          <details className={styles.filterGroup} open><summary>{t("Vehicle category", "فئة السيارة")}</summary>
+            <label className={styles.check}><input type="checkbox" checked={!filters.categories.length} onChange={() => setFilters({ ...filters, categories: [] })} />{t("All categories", "كل الفئات")}</label>
+            {cats.map((cat) => <label key={cat} className={styles.check}><input type="checkbox" checked={filters.categories.includes(cat)} onChange={() => setFilters({ ...filters, categories: toggle(filters.categories, cat) })} />{bi(categoryName[cat])} ({all.filter((item) => item.vehicle.category === cat).length})</label>)}
+          </details>
+          <details className={styles.filterGroup} open><summary>{t("Seats and luggage", "المقاعد والحقائب")}</summary>
             <label className={styles.field}>{t("Minimum passengers", "الحد الأدنى للركاب")}
               <select value={filters.seats} onChange={(event) => setFilters({ ...filters, seats: Number(event.target.value) })}>{[0, 3, 5, 7, 8, 16].map((n) => <option key={n} value={n}>{n === 0 ? t("Any", "أي عدد") : `${n}+`}</option>)}</select></label>
             <label className={styles.field}>{t("Minimum luggage", "الحد الأدنى للحقائب")}
               <select value={filters.bags} onChange={(event) => setFilters({ ...filters, bags: Number(event.target.value) })}>{[0, 2, 4, 5, 8, 10].map((n) => <option key={n} value={n}>{n === 0 ? t("Any", "أي عدد") : `${n}+`}</option>)}</select></label>
-          </fieldset>
-          {maxAll > minAll && (
-            <fieldset className={styles.filterGroup}><legend>{t("Price range", "نطاق السعر")}</legend>
-              <div className={styles.range}>
-                <input type="range" min={minAll} max={maxAll} step={1} value={filters.priceCurrency === currency ? filters.maxPrice ?? maxAll : maxAll} onChange={(event) => setFilters({ ...filters, priceCurrency: currency, maxPrice: Number(event.target.value) >= maxAll ? null : Number(event.target.value) })} aria-label={t("Maximum price", "أقصى سعر")} aria-valuetext={money(filters.priceCurrency === currency ? filters.maxPrice ?? maxAll : maxAll, currency)} />
-                <div className={styles.rangeValue}><span>{money(minAll, currency)}</span><span>{money(filters.priceCurrency === currency ? filters.maxPrice ?? maxAll : maxAll, currency)}</span></div>
-              </div>
-            </fieldset>
-          )}
-          <fieldset className={styles.filterGroup}><legend>{t("Features", "المزايا")}</legend>
+          </details>
+          <details className={styles.filterGroup} open><summary>{t("Features", "المزايا")}</summary>
             {feats.map((feature) => <label key={feature} className={styles.check}><input type="checkbox" checked={filters.features.includes(feature)} onChange={() => setFilters({ ...filters, features: toggle(filters.features, feature) })} /><FeatureIcon feature={feature} />{t(featureMeta[feature].en, featureMeta[feature].ar)}</label>)}
-          </fieldset>
-          <button type="button" className="button button--outline" onClick={() => setFilters(noFilters)}>{t("Reset filters", "إعادة ضبط التصفية")}</button>
+          </details>
         </div>
         <div className={styles.stack}>
           <div className={styles.toolbar}>
-            <h2 role="status" data-results-count>{state.status === "done" ? t(`${shown.length} vehicles available`, `${shown.length} سيارات متاحة`) : t("Searching…", "جارٍ البحث…")}</h2>
+            <h2 role="status" data-results-count>{state.status === "done" ? t(`${shown.length} Cars Found`, `${shown.length} سيارات متاحة`) : t("Searching…", "جارٍ البحث…")}</h2>
             <button type="button" className={`button button--outline ${styles.filterToggle}`} aria-expanded={open} aria-controls={`${ids}-filters`} onClick={() => setOpen(!open)}>{t("Filters", "التصفية")}</button>
-            <label className={styles.sort}>{t("Sort by", "ترتيب حسب")}
-              <select value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
-                <option value="price_asc">{t("Price: low to high", "السعر: من الأقل")}</option><option value="price_desc">{t("Price: high to low", "السعر: من الأعلى")}</option><option value="seats_desc">{t("Capacity: largest", "السعة: الأكبر")}</option>
-              </select></label>
+            <div className={styles.toolbarEnd}>
+              <label className={styles.sort}>{t("Sort by", "ترتيب حسب")}
+                <select value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
+                  <option value="price_asc">{t("Price: low to high", "السعر: من الأقل")}</option><option value="price_desc">{t("Price: high to low", "السعر: من الأعلى")}</option><option value="seats_desc">{t("Capacity: largest", "السعة: الأكبر")}</option>
+                </select></label>
+              <div className={styles.viewToggle} role="group" aria-label={t("View", "العرض")}>
+                <button type="button" aria-pressed={view === "grid"} aria-label={t("Grid view", "عرض شبكي")} onClick={() => setView("grid")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg></button>
+                <button type="button" aria-pressed={view === "list"} aria-label={t("List view", "عرض قائمة")} onClick={() => setView("list")}><Icon name="menu" aria-hidden="true" /></button>
+              </div>
+            </div>
           </div>
           {state.status === "loading" && <div aria-busy="true" className={styles.stack} data-state="loading"><div className={styles.skeleton} /><div className={styles.skeleton} /></div>}
           {state.status === "error" && <div className={styles.state} role="alert" data-state="error"><strong>{t("Vehicles couldn't be loaded", "تعذر تحميل السيارات")}</strong><span>{t("Please try again.", "يرجى المحاولة مرة أخرى.")}</span><button type="button" className="button button--primary" onClick={() => setAttempt(attempt + 1)}>{t("Try again", "حاول مرة أخرى")}</button></div>}
-          {state.status === "done" && shown.length === 0 && <div className={styles.state} data-state="empty"><strong>{t("No vehicles match", "لا توجد سيارات مطابقة")}</strong><span>{all.length ? t("Relax a filter, or change the search.", "خفف إحدى التصفيات أو غيّر البحث.") : t("No vehicle fits this number of passengers and bags. Edit the search.", "لا توجد سيارة تناسب هذا العدد من الركاب والحقائب. عدّل البحث.")}</span>{all.length > 0 && <button type="button" className="button button--outline" onClick={() => setFilters(noFilters)}>{t("Reset filters", "إعادة ضبط التصفية")}</button>}</div>}
+          {state.status === "done" && shown.length === 0 && <div className={styles.state} data-state="empty"><strong>{t("No vehicles match", "لا توجد سيارات مطابقة")}</strong><span>{all.length ? t("Relax a filter, or change the search.", "خفف إحدى التصفيات أو غيّر البحث.") : t("No vehicle fits this number of passengers and bags. Edit the search.", "لا توجد سيارة تناسب هذا العدد من الركاب والحقائب. عدّل البحث.")}</span>{all.length > 0 && <button type="button" className="button button--outline" onClick={() => setFilters(noFilters)}>{t("Reset all", "إعادة ضبط الكل")}</button>}</div>}
           {state.status === "done" && shown.length > 0 && (
-            <ul className={styles.results}>
+            <ul className={styles.results} data-view={view}>
               {shown.map(({ vehicle, quote }) => (
                 <li key={vehicle.id} className={styles.vehicle} data-vehicle-card={vehicle.id}>
                   <VehicleMedia vehicle={vehicle} />
                   <div className={styles.vehicleBody}>
                     <h3>{bi(vehicle.name)}</h3>
-                    <p>{bi(categoryName[vehicle.category])}</p>
+                    <p>{bi(categoryName[vehicle.category])}{vehicle.specs.year ? ` | ${vehicle.specs.year}` : ""}</p>
                     <Facts vehicle={vehicle} />
                     {vehicle.rating && <span className={styles.rating}><Icon name="star" aria-hidden="true" />{vehicle.rating.score} <span className={styles.muted}>({vehicle.rating.count})</span></span>}
                     <ul className={styles.chips}>{vehicle.features.map((feature) => <li key={feature}><FeatureIcon feature={feature} />{t(featureMeta[feature].en, featureMeta[feature].ar)}</li>)}</ul>
+                    <ul className={styles.assurances}>
+                      <li><Icon name="check" aria-hidden="true" />{t("Free cancellation up to 24 hours before pick-up", "إلغاء مجاني حتى 24 ساعة قبل الاستلام")}</li>
+                      <li><Icon name="shield" aria-hidden="true" />{t("Professional chauffeur included", "سائق محترف مشمول")}</li>
+                    </ul>
                   </div>
                   <div className={styles.priceBlock}>
-                    <div className={styles.price}><small>{t("Customer price", "سعر العميل")}</small><strong>{money(quote.total, quote.currency)}</strong></div>
-                    <button type="button" className="button button--primary" onClick={() => { carDemo.selectVehicle(vehicle.id); navigate(`/transportation/with-driver/vehicles/${vehicle.id}`); }}>{t("Select vehicle", "اختيار السيارة")}</button>
+                    <div className={styles.price}><small>{t("Customer price", "سعر العميل")}</small><strong>{money(quote.total, quote.currency)}</strong><small>{bi(info.name)}</small></div>
+                    <button type="button" className="button button--primary" onClick={() => { carDemo.selectVehicle(vehicle.id); navigate(`/transportation/with-driver/vehicles/${vehicle.id}`); }}>{t("Select Car", "اختيار السيارة")}<Icon name="arrowRight" className={styles.flip} aria-hidden="true" /></button>
                   </div>
                 </li>
               ))}
@@ -166,7 +181,7 @@ function PackagePicker({ criteria }: { criteria: NonNullable<ReturnType<typeof u
 }
 
 
-type Tab = "overview" | "specs" | "policy" | "reviews";
+type Tab = "policy" | "inclusions" | "cancellation" | "reviews";
 export function CarWithDriverDetails() {
   const { t, bi, money, locale, currency } = useText();
   const { id = "" } = useParams();
@@ -176,7 +191,7 @@ export function CarWithDriverDetails() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [similar, setSimilar] = useState<VehicleResult[]>([]);
   const [image, setImage] = useState(0);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>("policy");
   useEffect(() => {
     if (!criteria || !vehicle) return;
     const service = getCarRentalService();
@@ -188,68 +203,75 @@ export function CarWithDriverDetails() {
   if (!criteria) return <Navigate to={FLOW_START} replace />;
   if (!vehicle) return <Shell title={t("Vehicle not found", "السيارة غير موجودة")}><div className={styles.state} role="alert"><strong>{t("This vehicle isn't available", "هذه السيارة غير متاحة")}</strong><BackToSearch /></div></Shell>;
   const count = Math.max(vehicle.images.length, 1);
-  const tabs: [Tab, string][] = [["overview", t("Overview", "نظرة عامة")], ["specs", t("Specifications", "المواصفات")], ["policy", t("Trip policy", "سياسة الرحلة")], ...(vehicle.reviews?.length ? [["reviews", t("Reviews", "التقييمات")] as [Tab, string]] : [])];
+  const tabs: [Tab, IconName, string][] = [["policy", "document", t("Trip Conditions", "شروط الرحلة")], ...(vehicle.inclusions ? [["inclusions", "check", t("Inclusions", "ما تشمله")] as [Tab, IconName, string]] : []), ["cancellation", "calendar", t("Cancellation Policy", "سياسة الإلغاء")], ...(vehicle.reviews?.length ? [["reviews", "star", t("Reviews", "التقييمات")] as [Tab, IconName, string]] : [])];
   const tabKeys = tabs.map(([key]) => key);
+  const transmission = vehicle.transmission === "automatic" ? t("Automatic", "أوتوماتيك") : t("Manual", "عادي");
+  const specs: [IconName, string, string][] = [
+    ["car", t("Class", "الفئة"), bi(vehicle.specs.model)],
+    ...(vehicle.specs.fuel ? [["wheel", t("Fuel type", "نوع الوقود"), bi(vehicle.specs.fuel)] as [IconName, string, string]] : []),
+    ...(vehicle.specs.doors ? [["armchair", t("Doors", "الأبواب"), String(vehicle.specs.doors)] as [IconName, string, string]] : []),
+    ["users", t("Seats", "المقاعد"), t(`${vehicle.seats} + Driver`, `${vehicle.seats} + السائق`)],
+  ];
   return (
-    <Shell title={bi(vehicle.name)} trail={[...flowTrail(t), { to: "/transportation/with-driver/search", label: t("Available vehicles", "السيارات المتاحة") }]}>
-      <FlowHero title={t("Vehicle Details", "تفاصيل السيارة")} text={t("Check the vehicle and pick your package.", "راجع السيارة واختر باقتك.")} />
-      <Stepper current={1} />
+    <Shell title={bi(vehicle.name)} hero={<FlowHero title={t("Car Details", "تفاصيل السيارة")} text={t("Review the car, the package and the total price before booking.", "راجع السيارة والباقة والسعر الإجمالي قبل الحجز.")} parents={[...flowTrail(t).slice(2), { to: "/transportation/with-driver/search", label: t("Available Cars", "السيارات المتاحة") }]} />}>
+      <div className={styles.overlap}><Stepper current={1} /></div>
       <div className={styles.detailGrid}>
         <div className={styles.gallery} data-gallery>
           <div className={styles.galleryMain}>
-            <VehicleMedia vehicle={vehicle} index={image} eager sizes="(max-width: 899px) 92vw, 640px" />
+            <VehicleMedia vehicle={vehicle} index={image} eager sizes="(max-width: 899px) 92vw, 600px" />
+            <span className={styles.classBadge}><Icon name="star" aria-hidden="true" />{bi(categoryName[vehicle.category])}</span>
             {count > 1 && <>
               <button type="button" className={styles.galleryNav} data-side="prev" aria-label={t("Previous photo", "الصورة السابقة")} onClick={() => setImage((image - 1 + count) % count)}><Icon name="back" aria-hidden="true" /></button>
               <button type="button" className={styles.galleryNav} data-side="next" aria-label={t("Next photo", "الصورة التالية")} onClick={() => setImage((image + 1) % count)}><Icon name="chevronEnd" aria-hidden="true" /></button>
               <span className={styles.galleryCount} aria-live="polite">{image + 1} / {count}</span>
             </>}
           </div>
-          {vehicle.images.length > 1 && <ul className={styles.thumbs}>{vehicle.images.map((src, index) => <li key={src}><button type="button" aria-pressed={index === image} aria-label={t(`Photo ${index + 1}`, `الصورة ${index + 1}`)} onClick={() => setImage(index)}><ResponsiveImage src={src} alt="" width={160} height={107} sizes="88px" /></button></li>)}</ul>}
+          {vehicle.images.length > 1 && <ul className={styles.thumbs}>{vehicle.images.map((src, index) => <li key={src}><button type="button" aria-pressed={index === image} aria-label={t(`Photo ${index + 1}`, `الصورة ${index + 1}`)} onClick={() => setImage(index)}><ResponsiveImage src={src} alt="" width={160} height={107} sizes="110px" /></button></li>)}</ul>}
         </div>
-        <div className={styles.stack}>
-          <div className={styles.detailTitle}><h1>{bi(vehicle.name)}</h1><p>{bi(categoryName[vehicle.category])}</p></div>
+        <div className={styles.info}>
+          <div className={styles.detailTitle}><h2>{bi(vehicle.name)}</h2><p>{vehicle.specs.year ? `${vehicle.specs.year} | ` : ""}{bi(categoryName[vehicle.category])}</p></div>
           {vehicle.rating && <span className={styles.rating} data-rating><Icon name="star" aria-hidden="true" />{vehicle.rating.score} <span className={styles.muted}>({t(`${vehicle.rating.count} reviews`, `${vehicle.rating.count} تقييمًا`)})</span></span>}
+          <p>{bi(vehicle.overview)}</p>
           <ul className={styles.iconFacts}>
-            <li><Icon name="users" aria-hidden="true" />{t(`${vehicle.seats} passengers`, `${vehicle.seats} ركاب`)}</li>
-            <li><Icon name="cart" aria-hidden="true" />{t(`${vehicle.bags} bags`, `${vehicle.bags} حقائب`)}</li>
-            <li><Icon name="car" aria-hidden="true" />{vehicle.transmission === "automatic" ? t("Automatic", "أوتوماتيك") : t("Manual", "عادي")}</li>
+            <li><Icon name="users" aria-hidden="true" />{t(`Up to ${vehicle.seats} passengers`, `حتى ${vehicle.seats} ركاب`)}</li>
+            <li><Icon name="luggage" aria-hidden="true" />{t(`${vehicle.bags} bags`, `${vehicle.bags} حقائب`)}</li>
+            {vehicle.features.slice(0, 2).map((feature) => <li key={feature}><FeatureIcon feature={feature} />{t(featureMeta[feature].en, featureMeta[feature].ar)}</li>)}
+            <li><Icon name="gear" aria-hidden="true" />{transmission}</li>
           </ul>
-          <ul className={styles.chips} aria-label={t("Key features", "المزايا الرئيسية")}>{vehicle.features.map((feature) => <li key={feature}>{t(featureMeta[feature].en, featureMeta[feature].ar)}</li>)}</ul>
-          {vehicle.inclusions && <section className={styles.stack} aria-label={t("Service inclusions", "ما تشمله الخدمة")} data-inclusions><h2 className={styles.muted}>{t("Included", "مشمول")}</h2><ul className={styles.inclusions}>{vehicle.inclusions.map((item) => <li key={item.en}><Icon name="check" aria-hidden="true" />{bi(item)}</li>)}</ul></section>}
-          <PackagePicker criteria={criteria} />
-          <section className={styles.card} aria-label={t("Trip summary", "ملخص الرحلة")}>
-            <h2>{t("Trip summary", "ملخص الرحلة")}</h2>
-            <Dl rows={tripRows(criteria, t, locale)} />
-            {quote && <dl><div className={styles.total}><dt>{t("Total price (customer price)", "السعر الإجمالي (سعر العميل)")}</dt><dd data-total-price>{money(quote.total, quote.currency)}</dd></div></dl>}
-            <SimulatedNote>{t(`Prices here are simulated and are not supplier prices. They are shown in ${currency}. No currency conversion is applied.`, `الأسعار هنا تجريبية وليست أسعار الموردين، وتُعرض بعملة ${currency} دون تحويل عملات.`)}</SimulatedNote>
-            <div className={styles.actions}>
-              <button type="button" className="button button--primary" disabled={!quote} onClick={() => { carDemo.selectVehicle(vehicle.id); navigate("/transportation/with-driver/booking"); }}>{t("Continue to Trip Details", "المتابعة إلى تفاصيل الرحلة")}</button>
-              <BackToSearch />
-            </div>
-          </section>
+          {vehicle.features.length > 2 && <ul className={styles.chips} aria-label={t("Key features", "المزايا الرئيسية")}>{vehicle.features.slice(2).map((feature) => <li key={feature}>{t(featureMeta[feature].en, featureMeta[feature].ar)}</li>)}</ul>}
+          <h3 className={styles.subHeading}>{t("Vehicle Specifications", "مواصفات السيارة")}</h3>
+          <dl className={styles.specTiles}>{specs.map(([icon, label, value]) => <div key={label}><Icon name={icon} aria-hidden="true" /><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         </div>
+        <div className={styles.packageArea}><PackagePicker criteria={criteria} /></div>
+        <section className={`${styles.card} ${styles.summaryCard} ${styles.rentalSummary}`} aria-label={t("Rental Summary", "ملخص الحجز")}>
+          <h2>{t("Rental Summary", "ملخص الحجز")}</h2>
+          <Dl rows={tripRows(criteria, t, locale)} />
+          {quote && <dl className={styles.totalBox}><div><dt>{t("Total price (customer price)", "السعر الإجمالي (سعر العميل)")}</dt><dd data-total-price>{money(quote.total, quote.currency)}</dd></div></dl>}
+          <SimulatedNote>{t(`Prices here are simulated and are not supplier prices. They are shown in ${currency}. No currency conversion is applied.`, `الأسعار هنا تجريبية وليست أسعار الموردين، وتُعرض بعملة ${currency} دون تحويل عملات.`)}</SimulatedNote>
+          <button type="button" className="button button--primary" disabled={!quote} onClick={() => { carDemo.selectVehicle(vehicle.id); navigate("/transportation/with-driver/booking"); }}>{t("Continue to Trip Details", "المتابعة إلى تفاصيل الرحلة")}<Icon name="arrowRight" className={styles.flip} aria-hidden="true" /></button>
+          <BackToSearch />
+        </section>
       </div>
       <section className={styles.card}>
         <div className={styles.tabs} role="tablist" aria-label={t("Vehicle information", "معلومات السيارة")}>
-          {tabs.map(([key, label]) => <button key={key} id={`tab-${key}`} type="button" role="tab" className={styles.tab} aria-selected={tab === key} aria-controls={`panel-${key}`} tabIndex={tab === key ? 0 : -1}
-            onClick={() => setTab(key)} onKeyDown={(event) => { const dir = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0; if (!dir) return; event.preventDefault(); const next = tabKeys[(tabKeys.indexOf(key) + dir * (locale === "ar" ? -1 : 1) + tabKeys.length) % tabKeys.length]; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}>{label}</button>)}
+          {tabs.map(([key, icon, label]) => <button key={key} id={`tab-${key}`} type="button" role="tab" className={styles.tab} aria-selected={tab === key} aria-controls={`panel-${key}`} tabIndex={tab === key ? 0 : -1}
+            onClick={() => setTab(key)} onKeyDown={(event) => { const dir = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0; if (!dir) return; event.preventDefault(); const next = tabKeys[(tabKeys.indexOf(key) + dir * (locale === "ar" ? -1 : 1) + tabKeys.length) % tabKeys.length]; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}><Icon name={icon} aria-hidden="true" />{label}</button>)}
         </div>
-        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className={styles.panel} tabIndex={0}>
-          {tab === "overview" && <><p>{bi(vehicle.overview)}</p><PolicyBox /></>}
-          {tab === "specs" && <dl className={styles.specs}>
-            <div><dt>{t("Class", "الفئة")}</dt><dd>{bi(vehicle.specs.model)}</dd></div>
-            {vehicle.specs.year && <div><dt>{t("Model year", "سنة الصنع")}</dt><dd>{vehicle.specs.year}</dd></div>}
-            {vehicle.specs.fuel && <div><dt>{t("Fuel", "الوقود")}</dt><dd>{bi(vehicle.specs.fuel)}</dd></div>}
-            {vehicle.specs.doors && <div><dt>{t("Doors", "الأبواب")}</dt><dd>{vehicle.specs.doors}</dd></div>}
-            <div><dt>{t("Transmission", "ناقل الحركة")}</dt><dd>{vehicle.transmission === "automatic" ? t("Automatic", "أوتوماتيك") : t("Manual", "عادي")}</dd></div>
-          </dl>}
-          {tab === "policy" && <><ul className={styles.list}>{tripPolicy.map((item) => <li key={item.en}>{bi(item)}</li>)}</ul><PolicyBox /></>}
-          {tab === "reviews" && vehicle.reviews?.map((review, index) => <div key={index} className={styles.review}><span className={styles.rating}><Icon name="star" aria-hidden="true" />{review.score}</span><p>{bi(review.text)}</p><small className={styles.muted}>{review.author}</small></div>)}
-        </div>
+        {tabKeys.map((key) => (
+          <div key={key} role="tabpanel" id={`panel-${key}`} aria-labelledby={`tab-${key}`} className={styles.panel} tabIndex={0} hidden={tab !== key}>
+            {key === "policy" && <div className={styles.conditions}>
+              <ul className={styles.checkList}>{tripPolicy.map((item) => <li key={item.en}><Icon name="check" aria-hidden="true" />{bi(item)}</li>)}</ul>
+              <div className={styles.important}><h3><Icon name="info" aria-hidden="true" />{t("Important Information", "معلومات مهمة")}</h3><p>{t("The car comes with a professional chauffeur. No driving licence or deposit is needed from you.", "السيارة مع سائق محترف. لا تحتاج إلى رخصة قيادة أو تأمين مسترد.")}</p></div>
+            </div>}
+            {key === "inclusions" && <ul className={styles.checkList} aria-label={t("Service inclusions", "ما تشمله الخدمة")} data-inclusions>{vehicle.inclusions!.map((item) => <li key={item.en}><Icon name="check" aria-hidden="true" />{bi(item)}</li>)}</ul>}
+            {key === "cancellation" && <PolicyBox />}
+            {key === "reviews" && vehicle.reviews?.map((review, index) => <div key={index} className={styles.review}><span className={styles.rating}><Icon name="star" aria-hidden="true" />{review.score}</span><p>{bi(review.text)}</p><small className={styles.muted}>{review.author}</small></div>)}
+          </div>
+        ))}
       </section>
       {similar.length > 0 && (
         <section className={styles.stack} aria-labelledby="similar-title">
-          <div className={styles.sectionHead}><h2 id="similar-title">{t("Similar vehicles", "سيارات مشابهة")}</h2></div>
+          <div className={styles.barHead}><div><h2 id="similar-title">{t("Similar vehicles", "سيارات مشابهة")}</h2></div></div>
           <ul className={styles.similar}>
             {similar.map(({ vehicle: other, quote: q }) => <li key={other.id}><Link className={styles.similarCard} to={`/transportation/with-driver/vehicles/${other.id}`} onClick={() => carDemo.selectVehicle(other.id)}><VehicleMedia vehicle={other} sizes="(max-width: 599px) 92vw, 260px" /><h3>{bi(other.name)}</h3><Facts vehicle={other} /><span className={styles.money}>{money(q.total, q.currency)}</span></Link></li>)}
           </ul>
