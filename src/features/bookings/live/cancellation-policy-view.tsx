@@ -66,7 +66,7 @@ function RatePolicyLabel({ policy, kind }: { policy: CancellationPolicy | null; 
  * refundability, the free-cancellation deadline in the policy's own timezone, the backend's Estimated
  * Refund (cents and currency as returned) and the backend's explanation. Nothing is computed here.
  */
-export function CancellationTerms({ policy, highlightRefund = false }: { policy: CancellationPolicy; highlightRefund?: boolean }) {
+export function CancellationTerms({ policy, highlightRefund = false, hideDeadline = false }: { policy: CancellationPolicy; highlightRefund?: boolean; /** The deadline is already on the page. */ hideDeadline?: boolean }) {
   const { t, locale } = useLocale();
   const kind = policyKind(policy);
   const free = kind === "free" || kind === "free_expired";
@@ -85,7 +85,7 @@ export function CancellationTerms({ policy, highlightRefund = false }: { policy:
           <dt>{t("Policy", "السياسة")}</dt>
           <dd><span className={`${styles.badge}${kind === "partial_refund" ? ` ${styles.badgeWarn}` : refundable ? ` ${styles.badgeFree}` : ""}`}>{expired ? t("Free period ended", "انتهت فترة الإلغاء المجاني") : free ? t("Free cancellation", "إلغاء مجاني") : kind === "partial_refund" ? policyTitle(policy, kind, t) : refundable ? t("Refundable", "قابل للاسترداد") : policyTitle(policy, kind, t)}</span></dd>
         </div>
-        {deadline && free && (
+        {deadline && free && !hideDeadline && (
           <div>
             <dt>{expired ? t("Free cancellation ended", "انتهى الإلغاء المجاني") : t("Free until", "مجاني حتى")}</dt>
             <dd>{deadline.text} <bdi dir="ltr" className={styles.zone}>({deadline.zone})</bdi></dd>

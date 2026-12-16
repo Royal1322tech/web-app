@@ -1,5 +1,8 @@
 .card { display: grid; gap: 12px; min-width: 0; padding: clamp(16px, 2.4vw, 24px); border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
 .title { margin: 0; color: var(--navy); font-size: 18px; font-weight: 800; }
+.deadline { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--subtle); }
+.deadline dt { color: #34485f; font-size: var(--font-size-sm); }
+.deadline dd { margin: 0; color: var(--navy); font-weight: 700; }
 .stack { display: grid; gap: 12px; min-width: 0; }
 .lead { margin: 0; color: var(--navy); font-weight: 700; }
 .reason { margin: 0; color: #34485f; font-size: var(--font-size-sm); line-height: 1.5; }

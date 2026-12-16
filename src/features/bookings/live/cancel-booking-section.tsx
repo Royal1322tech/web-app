@@ -5,6 +5,7 @@ import { isRetryableCancellationFailure } from "./b2b-cancellation";
 import { cancelFailureText } from "./cancel-failure-text";
 import { CancelBookingDialog } from "./cancel-booking-dialog";
 import { cancellationAvailability, isMissingPolicyFailure, isRequestBlocking, needsRenewedAcceptance, type UnavailableReason } from "./cancellation-state";
+import { royalDeadlineText } from "./cancellation-policy-model";
 import { CancellationTerms } from "./cancellation-policy-view";
 import { CancellationResult } from "./cancellation-result";
 import type { BookingCancellation } from "./use-booking-cancellation";
@@ -30,10 +31,14 @@ export function CancelBookingSection({ bookingId, bookingStatus, cancellation, s
   support: React.ReactNode;
   onSubmitted: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const { policy, request } = cancellation;
+  // Confirmed bookings only, from a verified policy. It states a date, not what cancelling would cost.
+  const royalDeadline = bookingStatus === "confirmed" && request?.status !== "cancelled" && policy.status === "done" && policy.data?.verified
+    ? royalDeadlineText(policy.data.free_cancellation_until, locale)
+    : null;
 
   let content: React.ReactNode;
   if (policy.status === "loading" || cancellation.requestLoading) {
@@ -81,7 +86,7 @@ export function CancelBookingSection({ bookingId, bookingStatus, cancellation, s
     content = availability.kind === "eligible" ? (
       <div className={styles.stack} data-cancel-state="eligible">
         {/* Terms, deadline and Estimated Refund come from the backend policy only (never from the customer total). */}
-        <CancellationTerms policy={availability.policy} />
+        <CancellationTerms policy={availability.policy} hideDeadline={!!royalDeadline} />
         <div className={styles.actions}>
           {/* Never gated on a status badge or the viewport: only a verified policy that permits it shows this. */}
           <button ref={trigger} type="button" className="button button--outline button--danger" onClick={() => setOpen(true)}>{t("Cancel booking", "إلغاء الحجز")}</button>
@@ -92,7 +97,7 @@ export function CancelBookingSection({ bookingId, bookingStatus, cancellation, s
         <p className={styles.lead}>{t("Cancellation isn't available for this booking right now.", "الإلغاء غير متاح لهذا الحجز حاليًا.")}</p>
         <p className={styles.reason}>{t(...reasonText[availability.reason])}</p>
         {availability.policy?.message && <p className={styles.reason}><bdi>{availability.policy.message}</bdi></p>}
-        {availability.policy && availability.reason === "deadline_passed" && <CancellationTerms policy={availability.policy} />}
+        {availability.policy && availability.reason === "deadline_passed" && <CancellationTerms policy={availability.policy} hideDeadline={!!royalDeadline} />}
         <div className={styles.actions}>{support}</div>
       </div>
     );
@@ -101,6 +106,12 @@ export function CancelBookingSection({ bookingId, bookingStatus, cancellation, s
   return (
     <section className={styles.card} data-cancel-section aria-labelledby={`cancel-${bookingId}-title`}>
       <h3 id={`cancel-${bookingId}-title`} className={styles.title}>{t("Cancellation", "الإلغاء")}</h3>
+      {royalDeadline && (
+        <dl className={styles.deadline} data-royal-deadline>
+          <dt>{t("Royal cancellation deadline", "آخر موعد للإلغاء لدى رويال")}</dt>
+          <dd><bdi>{royalDeadline}</bdi> <bdi dir="ltr">(UTC)</bdi></dd>
+        </dl>
+      )}
       {content}
       {open && (
         <CancelBookingDialog

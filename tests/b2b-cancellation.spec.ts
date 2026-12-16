@@ -163,11 +163,10 @@ test.describe("cancellation: real staging reply shape (mocked transport)", () =>
     await expect(page.locator("body")).toContainText("118.55"); // Customer Total stays visible
   });
 
-  test("the deadline uses the policy's timezone, not the browser's", async ({ page }) => {
+  test("Booking Details writes the Royal deadline in UTC, whatever the browser's or the policy's zone", async ({ page }) => {
     await raw(page, { policy: () => ({ json: { data: { ...REAL_POLICY.data, timezone: "Asia/Dubai" } } }) });
     await page.goto(`${APP}/bookings/${BOOKING}`);
-    await expect(page.locator("[data-cancel-section]")).toContainText("Dec 7, 2026, 4:00 AM");
-    await expect(page.locator("[data-cancel-section]")).toContainText("(Asia/Dubai)");
+    await expect(page.locator("[data-royal-deadline]")).toContainText("Dec 7, 2026, 12:00 AM (UTC)");
   });
 
   test("ineligible: the real shape with can_request_cancellation false shows the unavailable state and the backend message, no button", async ({ page }) => {

@@ -73,7 +73,9 @@ async function setup(page: Page, options: { authStatus?: number; refuseSocket?: 
       if (frame.event === "pusher:subscribe") ws.send(JSON.stringify({ event: "pusher_internal:subscription_succeeded", channel: frame.data?.channel, data: "{}" }));
       if (frame.event === "pusher:ping") ws.send(JSON.stringify({ event: "pusher:pong", data: "{}" }));
     });
-    ws.send(JSON.stringify({ event: "pusher:connection_established", data: JSON.stringify({ socket_id: socket.socketId, activity_timeout: 30 }) }));
+    // 120s is the client's own maximum. A test that jumps the clock must stay under it: a ping sent during
+    // the jump can't be answered in time, so the client would drop the connection and reconnect.
+    ws.send(JSON.stringify({ event: "pusher:connection_established", data: JSON.stringify({ socket_id: socket.socketId, activity_timeout: 120 }) }));
   });
   page.on("websocket", (ws) => { if (!ws.url().startsWith("wss://ws.royal.test")) throw new Error(`Unexpected WebSocket ${ws.url()}`); });
   return server;
@@ -140,19 +142,27 @@ test.describe("Reverb notification hints (mocked WebSocket)", () => {
     const server = await setup(page);
     await signIn(page, "a");
     await expect.poll(() => server.sockets.length ? subscribes(server.sockets[0]).length : 0).toBe(1);
-    // Wait for the catch-up refetch after subscribing (the sign-in check plus one more), until the count is
-    // stable; then nothing more is requested while subscribed.
+    // The catch-up refetch after subscribing may still be on its way. A hint sent now is handled after the
+    // subscription reply (same socket, in order), so once its change shows, nothing from subscribing is left.
+    server.items.a.unshift(item(3));
+    await expect.poll(async () => {
+      await hint(server.sockets[0], channelOf("a"));
+      await page.clock.runFor(1_000);
+      return badge(page).textContent();
+    }).toBe("3");
+    // Then, with the count stable, nothing more is requested while subscribed.
     let seen = -1;
     await expect.poll(async () => {
       await page.clock.runFor(1_000);
       const now = count(server, "GET /b2b/notifications/unread-count");
-      const stable = now === seen && now >= 2;
+      const stable = now === seen;
       seen = now;
       return stable;
     }).toBe(true);
     const before = count(server, "GET /b2b/notifications/unread-count");
-    await page.clock.runFor(130_000);
+    await page.clock.runFor(90_000); // past one 60s poll
     expect(count(server, "GET /b2b/notifications/unread-count")).toBe(before);
+    expect(server.sockets).toHaveLength(1);
 
     // The server drops the connection and refuses reconnects for now: the count is polled again.
     server.refuse = true;

@@ -258,7 +258,8 @@ test.describe("authoritative rules: expired deadline, failed request, independen
     await open(page);
     await expect(state(page, "eligible")).toBeVisible();
     await expect(card(page).getByRole("button", { name: "Cancel booking" })).toBeEnabled();
-    await expect(card(page)).toContainText("Free cancellation ended");
+    await expect(card(page)).toContainText("Free period ended");
+    await expect(card(page).locator("[data-royal-deadline]")).toContainText("Royal cancellation deadline");
     await expect(card(page)).not.toContainText("Free until");
     await expect(card(page)).toContainText("50.00"); // only the backend's own amount
     await card(page).getByRole("button", { name: "Cancel booking" }).click();
@@ -418,5 +419,65 @@ test.describe("special requests on Booking Details (docs/b2b-special-requests.md
     await page.goto(`${APP}/bookings`);
     await page.waitForLoadState("networkidle");
     expect(calls.booking).toBe(0);
+  });
+});
+
+test.describe("Royal cancellation deadline", () => {
+  const line = (page: Page) => card(page).locator("[data-royal-deadline]");
+  // A supplier deadline is not part of the contract; if one ever arrived it must not be shown.
+  const withSupplier = (extra: Record<string, unknown> = {}) => ({ json: { ...REAL_POLICY, supplier_cancellation_deadline: "2026-12-10T00:00:00+00:00", ...extra } });
+
+  test("confirmed and refundable: shown once, in UTC, whatever the browser's zone", async ({ page }) => {
+    await mock(page, { policy: () => withSupplier({ free_cancellation_until: "2026-12-07T02:00:00+04:00", timezone: "Asia/Dubai" }) });
+    await open(page);
+    await expect(line(page)).toContainText("Royal cancellation deadline");
+    await expect(line(page)).toContainText("Dec 6, 2026, 10:00 PM (UTC)");
+    await expect(card(page)).not.toContainText("Free until");
+    await expect(card(page)).not.toContainText("Dec 10");
+  });
+
+  test("confirmed and non-refundable: the date only, with no free-cancellation claim", async ({ page }) => {
+    await mock(page, { policy: () => withSupplier({ type: "non_refundable", is_refundable: false, estimated_refund_cents: 0, message: null }) });
+    await open(page);
+    await expect(line(page)).toContainText("Dec 7, 2026, 12:00 AM (UTC)");
+    await expect(card(page)).toContainText("Non-refundable");
+    await expect(card(page)).not.toContainText(/free/i);
+  });
+
+  for (const status of ["pending", "pending_supplier", "failed", "cancelled", "completed"]) {
+    test(`${status} booking: not shown`, async ({ page }) => {
+      await mock(page, { booking: () => bookingRecord(status), policy: () => withSupplier() });
+      await open(page);
+      await expect(card(page).locator("[data-cancel-state]").first()).toBeVisible();
+      await expect(card(page).locator("[data-cancel-state=loading]")).toHaveCount(0);
+      await expect(line(page)).toHaveCount(0);
+    });
+  }
+
+  for (const [name, extra] of [
+    ["missing", { free_cancellation_until: null }],
+    ["unreadable", { free_cancellation_until: "soon" }],
+    ["without an offset", { free_cancellation_until: "2026-12-07T00:00:00" }],
+    ["from an unverified policy", { verified: false }],
+  ] as const) {
+    test(`deadline ${name}: nothing is made up`, async ({ page }) => {
+      await mock(page, { policy: () => withSupplier(extra) });
+      await open(page);
+      await expect(card(page).locator("[data-cancel-state]").first()).toBeVisible();
+      await expect(card(page).locator("[data-cancel-state=loading]")).toHaveCount(0);
+      await expect(line(page)).toHaveCount(0);
+    });
+  }
+
+  test("Arabic: localized label, right to left, no overflow on any size", async ({ page }) => {
+    await mock(page, { locale: "ar" });
+    await open(page);
+    await expect(line(page)).toContainText("آخر موعد للإلغاء لدى رويال");
+    await expect(line(page)).toContainText("(UTC)");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    for (const size of VIEWPORTS) {
+      await page.setViewportSize(size);
+      expect(await noOverflow(page), `${size.width}`).toBe(true);
+    }
   });
 });
