@@ -59,7 +59,7 @@ for (const colorScheme of ["light"] as const) {
   test(`reduced motion (${colorScheme}): no entrance, hover or slide animation runs`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
     await visit(page, "/transportation");
-    const names = await page.evaluate(() => [".transport-landing-hero__copy > *", ".transport-landing-hero__media img", ".rental-service-card"].map((selector) => getComputedStyle(document.querySelector(selector)!).animationName));
+    const names = await page.evaluate(() => [".transport-landing-hero__copy > *", ".transport-landing-hero__copy > *", ".rental-service-card"].map((selector) => getComputedStyle(document.querySelector(selector)!).animationName));
     expect(names).toEqual(["none", "none", "none"]);
     await expect(page.locator("[data-tm-reveal]")).toHaveCount(0); // never armed, so nothing is held back
     await visit(page, "/transportation/chauffeur");

@@ -8,14 +8,12 @@
   --tm-hero: 800ms;
 }
 @keyframes tm-rise { from { opacity: 0; transform: translateY(14px); } }
-@keyframes tm-settle { from { transform: scale(1.045); } }
 
 /* Entrance groups: held back only after the wrapper is armed, then released one by one. */
 [data-tm-reveal="armed"] [data-tm-item] { opacity: 0; }
 [data-tm-reveal="in"] [data-tm-item] { animation: tm-rise var(--tm-card) var(--ease) backwards; animation-delay: calc(var(--tm-i, 0) * var(--tm-stagger)); }
 
-/* Landing hero: the picture settles, then the words arrive in order. */
-.transport-landing-hero__media img { animation: tm-settle 1100ms var(--ease) both; transform-origin: 70% 50%; }
+/* Landing hero: the photograph stays perfectly still (the page's design); only the words arrive, in order. */
 .transport-landing-hero__copy > * { animation: tm-rise var(--tm-section) var(--ease) backwards; }
 .transport-landing-hero__copy > :nth-child(2) { animation-delay: 60ms; }
 .transport-landing-hero__copy > :nth-child(3) { animation-delay: 120ms; }
@@ -37,7 +35,7 @@
 [dir=rtl] .rental-service-card:is(:hover, :focus-visible) .rental-service-card__action svg { translate: -4px 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .transport-landing-hero__media img, .transport-landing-hero__copy > *, [data-tm-reveal] [data-tm-item] { animation: none; opacity: 1; }
+  .transport-landing-hero__copy > *, [data-tm-reveal] [data-tm-item] { animation: none; opacity: 1; }
   .rental-service-card:active { transform: none; }
   .rental-service-card > img, .rental-service-card picture, .rental-service-card picture > img { transition: none; transform: none; }
   .rental-service-card:hover > img, .rental-service-card:hover picture > img, .rental-service-card:hover .rental-service-card__icon { transform: none; }

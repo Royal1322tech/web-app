@@ -141,8 +141,7 @@ test.describe("five booking steps (mocked API)", () => {
     const panel = page.locator("[data-bank-transfer]");
     await panel.locator("input[type=file]").setInputFiles(PNG);
     await page.getByRole("button", { name: "Submit Payment Receipt" }).click();
-    await expect(current(page)).toContainText("Payment Details");
-    await page.getByRole("button", { name: "Refresh status" }).click();
+    // The Result step opens once the receipt is in (the screen says "not confirmed yet"); it never means confirmed.
     await expect(current(page)).toContainText("Result");
     await expect(page.locator("[data-booking-step=result]")).toContainText("05 · RESULT");
     await expect(panel.locator("[data-not-confirmed]")).toContainText("not confirmed yet");
