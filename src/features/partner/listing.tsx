@@ -31,12 +31,12 @@ function rangeErrors(list: string, items: Item[], t: Translate) {
   return found;
 }
 const rangeFields: FieldDef[] = [
-  { id: "from", type: "date", label: bi("From", "من"), check: (value, _v, t) => (value >= today() ? undefined : t("Choose today or a future date.", "اختر اليوم أو تاريخًا لاحقًا.")) },
-  { id: "to", type: "date", label: bi("To", "إلى") },
+  { id: "from", icon: "calendar", type: "date", label: bi("From", "من"), check: (value, _v, t) => (value >= today() ? undefined : t("Choose today or a future date.", "اختر اليوم أو تاريخًا لاحقًا.")) },
+  { id: "to", icon: "calendar", type: "date", label: bi("To", "إلى") },
 ];
 const locationList = (key: "pickup" | "returns", title: [string, string], name: [string, string], add: [string, string]) => ({
   key, title: bi(...title), itemName: bi(...name), addLabel: bi(...add), min: 1, max: 5,
-  fields: (): FieldDef[] => [{ id: "place", private: true, type: "text", label: bi("Address or place", "العنوان أو المكان"), wide: true, maxLength: 200 }],
+  fields: (): FieldDef[] => [{ id: "place", private: true, icon: "pin", type: "text", label: bi("Address or place", "العنوان أو المكان"), wide: true, maxLength: 200 }],
 });
 
 /** Who can be assigned: the owner when driving, and every driver entered during registration. */
@@ -105,14 +105,14 @@ function listingSteps(owner: FlowData): StepDef[] {
       media: (data) => thumbs(data, ["photoFront"]),
       fields: () => [
         { id: "brand", icon: "car", type: "text", label: bi("Brand", "الماركة") },
-        { id: "model", type: "text", label: bi("Model", "الموديل") },
+        { id: "model", icon: "car", type: "text", label: bi("Model", "الموديل") },
         { id: "year", icon: "calendar", type: "number", label: bi("Year", "سنة الصنع"), check: (value, _v, t) => (/^\d{4}$/.test(value) && Number(value) >= MIN_YEAR && Number(value) <= new Date().getFullYear() + 1 ? undefined : t(`The model year must be ${MIN_YEAR} or newer.`, `يجب أن تكون سنة الصنع ${MIN_YEAR} أو أحدث.`)) },
         { id: "category", icon: "car", type: "select", label: bi("Vehicle Category", "فئة السيارة"), options: categories },
-        { id: "color", type: "text", label: bi("Color", "اللون") },
+        { id: "color", icon: "wheel", type: "text", label: bi("Color", "اللون") },
         { id: "transmission", icon: "gear", type: "select", label: bi("Transmission", "ناقل الحركة"), options: options(["automatic", "Automatic", "أوتوماتيك"], ["manual", "Manual", "عادي"]) },
         { id: "fuel", icon: "fuel", type: "select", label: bi("Fuel Type", "نوع الوقود"), options: options(["petrol", "Petrol", "بنزين"], ["diesel", "Diesel", "ديزل"], ["hybrid", "Hybrid", "هجين"], ["electric", "Electric", "كهرباء"]) },
         { id: "seats", icon: "armchair", type: "number", label: bi("Seats", "المقاعد"), min: 1, max: 60 },
-        { id: "doors", type: "number", label: bi("Doors", "الأبواب"), min: 1, max: 8 },
+        { id: "doors", icon: "car", type: "number", label: bi("Doors", "الأبواب"), min: 1, max: 8 },
         { id: "luggage", icon: "luggage", type: "number", label: bi("Luggage Capacity (bags)", "سعة الحقائب"), max: 60 },
         { id: "plate", icon: "plate", private: true, type: "text", label: bi("Plate Number", "رقم اللوحة"), maxLength: 20 },
         { id: "vin", icon: "id", private: true, type: "text", label: bi("Chassis / VIN Number", "رقم الشاسيه (VIN)"), ltr: true, maxLength: 17, check: (value, _v, t) => (/^[A-Za-z0-9]{6,17}$/.test(value) ? undefined : t("Enter 6 to 17 letters or digits.", "أدخل من 6 إلى 17 حرفًا أو رقمًا.")) },
@@ -178,7 +178,7 @@ function listingSteps(owner: FlowData): StepDef[] {
         { key: "calendar", title: bi("Availability Calendar", "تقويم الإتاحة"), items: ["availability", "extra", "list:blocks", "list:periods"] },
       ],
       fields: (v) => [
-        { id: "currency", type: "select", label: bi("Price currency", "عملة الأسعار"), options: priceCurrencyOptions, check: (value, _values, t) => priceCurrencyOptions.some((option) => option.value === value) ? undefined : t("Make a selection.", "اختر قيمة."), hint: bi("Your prices are kept in this currency. Nothing is converted.", "تُحفظ أسعارك بهذه العملة دون أي تحويل.") },
+        { id: "currency", icon: "coins", type: "select", label: bi("Price currency", "عملة الأسعار"), options: priceCurrencyOptions, check: (value, _values, t) => priceCurrencyOptions.some((option) => option.value === value) ? undefined : t("Make a selection.", "اختر قيمة."), hint: bi("Your prices are kept in this currency. Nothing is converted.", "تُحفظ أسعارك بهذه العملة دون أي تحويل.") },
         money("daily", ["Daily Price", "السعر اليومي"], { unit: v.currency }),
         money("weekly", ["Weekly Price", "السعر الأسبوعي"], { unit: v.currency }),
         money("monthly", ["Monthly Price", "السعر الشهري"], { unit: v.currency }),
@@ -210,8 +210,8 @@ function listingSteps(owner: FlowData): StepDef[] {
         { key: "extra", icon: "clipboard", title: bi("Additional Rental Terms", "شروط إيجار إضافية"), items: ["extraTerms"] },
       ],
       fields: (v: Values) => [
-      { id: "minAge", type: "number", label: bi("Minimum driver age", "الحد الأدنى لعمر السائق"), min: 18, max: 80 },
-      { id: "licenceRule", type: "select", label: bi("Licence requirement", "شرط الرخصة"), options: options(["local", "Local driving licence", "رخصة محلية"], ["international", "International driving licence", "رخصة دولية"], ["either", "Local or international licence", "رخصة محلية أو دولية"]) },
+      { id: "minAge", icon: "user", type: "number", label: bi("Minimum driver age", "الحد الأدنى لعمر السائق"), min: 18, max: 80 },
+      { id: "licenceRule", icon: "id", type: "select", label: bi("Licence requirement", "شرط الرخصة"), options: options(["local", "Local driving licence", "رخصة محلية"], ["international", "International driving licence", "رخصة دولية"], ["either", "Local or international licence", "رخصة محلية أو دولية"]) },
       { id: "fuelPolicy", type: "radio", label: bi("Fuel Policy", "سياسة الوقود"), options: options(["same", "Same to Same", "تسليم بنفس المستوى"], ["full", "Full to Full", "ممتلئ إلى ممتلئ"], ["prepaid", "Prepaid", "مدفوع مقدمًا"]).map((option) => ({ ...option, hint: fuelHints[option.value] })) },
       { id: "mileagePolicy", type: "radio", label: bi("Mileage Policy", "سياسة المسافة"), options: options(["limited", "Limited", "محدودة"], ["unlimited", "Unlimited", "غير محدودة"]) },
       ...(v.mileagePolicy === "limited" ? [money("kmPerDay", ["Kilometres per day", "الكيلومترات في اليوم"])] : []),

@@ -7,7 +7,10 @@
 .showcase .media { height: clamp(320px, 30vw, 460px); aspect-ratio: var(--hero-ratio, 1.78); max-width: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%); mask-image: linear-gradient(90deg, transparent, #000 30%); }
 /* In Arabic the picture sits on the left, unflipped: a short fade keeps the vehicle's rear and the driver clear. */
 :global([dir="rtl"]) .showcase .media { -webkit-mask-image: linear-gradient(270deg, transparent, #000 13%); mask-image: linear-gradient(270deg, transparent, #000 13%); }
-.media img, .photo .media img, .showcase .media img { height: 100%; object-fit: contain; }
+/* Banner: a slim panoramic strip (about 2.4:1). The whole picture is shown at its own ratio, so the vehicle is never cropped by the frame. */
+.banner .media { height: clamp(210px, 18.5vw, 270px); aspect-ratio: var(--hero-ratio, 2.4); max-width: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--hero-fade, 32%)); mask-image: linear-gradient(90deg, transparent, #000 var(--hero-fade, 32%)); }
+:global([dir="rtl"]) .banner .media { -webkit-mask-image: linear-gradient(270deg, transparent, #000 var(--hero-fade-rtl, 22%)); mask-image: linear-gradient(270deg, transparent, #000 var(--hero-fade-rtl, 22%)); }
+.media img, .photo .media img, .showcase .media img, .banner .media img { height: 100%; object-fit: contain; }
 
 .copy { position: relative; text-shadow: 0 1px 10px rgb(4 18 42 / 75%); justify-self: start; align-self: center; display: grid; justify-items: start; gap: 8px; max-width: min(100%, 600px); margin-inline-start: var(--page-inset); padding-block: 16px; }
 .accent { padding-inline-start: 22px; border-inline-start: 3px solid var(--gold); }
@@ -34,11 +37,12 @@
   .hero > * { grid-area: auto; }
   .copy { justify-self: stretch; max-width: none; margin-inline: var(--page-gutter); }
   .accent { padding-inline-start: 14px; }
-  .media, .photo .media, .showcase .media, :global([dir="rtl"]) .media, :global([dir="rtl"]) .showcase .media { justify-self: center; width: 100%; height: auto; -webkit-mask-image: none; mask-image: none; }
-  .media img, .photo .media img, .showcase .media img { height: auto; }
+  .media, .photo .media, .showcase .media, .banner .media, :global([dir="rtl"]) .media, :global([dir="rtl"]) .showcase .media, :global([dir="rtl"]) .banner .media { justify-self: center; width: 100%; height: auto; -webkit-mask-image: none; mask-image: none; }
+  .media img, .photo .media img, .showcase .media img, .banner .media img { height: auto; }
   /* Tablets: the whole photograph at a moderate height, fading into the navy at both sides. */
   .showcase .media { max-width: 720px; }
   .photo .media { max-width: 600px; }
+  .banner .media { max-width: 720px; }
 }
 @media (min-width: 601px) and (max-width: 1099px) {
   .photo .media, :global([dir="rtl"]) .photo .media { -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }

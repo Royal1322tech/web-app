@@ -9,7 +9,7 @@ import styles from "./transport-hero.module.css";
  * 16:9 vehicle photography, whose subject must stay clear of the text fade in both directions.
  */
 export function TransportHero({ variant, ratio, media, trail, current, eyebrow, title, titleId, text, children, accentLine, ...rest }: {
-  variant: "photo" | "showcase";
+  variant: "photo" | "showcase" | "banner";
   /** Width over height of the picture. */
   ratio?: number;
   media: ReactNode;

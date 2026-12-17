@@ -254,6 +254,58 @@
   .bar span, .design [data-toggle] input::after { transition: none; }
 }
 
+/* ---------- Registration sidebar and frame (shared by Travel Agency and Car Owner) ---------- */
+.typeHead { display: flex; align-items: center; gap: 12px; padding-inline: 8px; color: var(--navy); }
+.typeHead strong { min-width: 0; font-size: var(--font-size-lg); line-height: 1.25; }
+.typeIcon { display: grid; flex: none; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: #fbf1dc; color: #8a5605; box-shadow: inset 0 0 0 1px #f0dcae; }
+.typeIcon svg { width: 28px; height: 28px; }
+.sideImage { margin-block-start: 6px; overflow: hidden; border-radius: 14px; aspect-ratio: 4 / 3; background: var(--subtle); box-shadow: inset 0 0 0 1px var(--line); }
+.sideImage img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.backArrow { transform: scaleX(-1); }
+:global([dir="rtl"]) .backArrow { transform: none; }
+.progress li[data-state="current"] button { box-shadow: inset 3px 0 0 var(--primary); }
+:global([dir="rtl"]) .progress li[data-state="current"] button { box-shadow: inset -3px 0 0 var(--primary); }
+.progress li[data-state="upcoming"] { color: var(--muted); }
+.progress li[data-state="upcoming"] button { color: var(--muted); }
+.progress li[data-state="upcoming"] .dot { color: var(--muted); }
+.progress li[data-state="done"] .dot { border-color: var(--success); background: var(--success); color: #fff; }
+.progress li:is([data-state="done"])::before { background: var(--success); }
+@media (max-width: 1023px) { .sideImage { display: none; } }
+@media (max-width: 899px) {
+  .typeHead { padding-inline: 4px; }
+  .typeIcon { width: 40px; height: 40px; border-radius: 12px; }
+  .typeIcon svg { width: 22px; height: 22px; }
+  .typeHead strong { font-size: var(--font-size-base); }
+  .progress li[data-state="current"] button { box-shadow: none; }
+  .progress li[data-state="current"] .dot { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent); }
+}
+
+/* ---------- Motion: short, transform and opacity only ---------- */
+@keyframes regRise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes regPop { 0% { transform: scale(0.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+.dot { transition: background-color 0.25s var(--ease), border-color 0.25s var(--ease), color 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+.progress li + li::before { transition: background-color 0.25s var(--ease); }
+.progress button { transition: background-color 0.2s ease, box-shadow 0.2s ease; }
+.progress li[data-state="done"] .dot svg { animation: regPop 0.32s var(--ease) backwards; }
+.head { animation: regRise 0.32s var(--ease) backwards; }
+.groups > .group { animation: regRise 0.36s var(--ease) backwards; }
+.groups > .group:nth-child(2) { animation-delay: 50ms; }
+.groups > .group:nth-child(3) { animation-delay: 100ms; }
+.groups > .group:nth-child(n + 4) { animation-delay: 150ms; }
+.design :is(.primary, .secondary) { transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s var(--ease), box-shadow 0.15s ease; }
+.design :is(.primary, .secondary):active { transform: scale(0.98); }
+.design .primary:hover { box-shadow: 0 8px 20px rgb(16 40 90 / 22%); }
+.design .fields :is(input, select, textarea), .design [data-adorned] { transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease; }
+.design .fields :is(input, select, textarea):focus-visible { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent); }
+.design [data-adorned]:focus-within { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent); }
+.design [data-draft-status]:not(:empty) { animation: regRise 0.24s var(--ease) backwards; }
+.design [data-error-summary] { animation: regRise 0.2s var(--ease) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .dot, .progress li + li::before, .progress button, .design :is(.primary, .secondary), .design .fields :is(input, select, textarea), .design [data-adorned] { transition: none; }
+  .progress li[data-state="done"] .dot svg, .head, .groups > .group, .design [data-draft-status]:not(:empty), .design [data-error-summary] { animation: none; }
+  .design :is(.primary, .secondary):active { transform: none; }
+}
+
 /* ---------- Visual QA ---------- */
 .design .progress button:disabled { opacity: 1; }
 .progressHead strong { font-size: var(--font-size-base); }
@@ -264,3 +316,6 @@
 .design .review [data-review] :is([data-field="daily"], [data-field="weekly"], [data-field="monthly"]) :is(dt, dd) { justify-content: center; text-align: center; }
 .thumbs img, .thumbs span { width: 84px; height: 62px; }
 .thumbs img:only-child { width: min(100%, 220px); height: 130px; }
+
+/* A flag sits at the start of the country and dial-code fields: keep the text clear of it. */
+.design :global(.searchable-select .input.input--flag) { padding-inline-start: 46px; }

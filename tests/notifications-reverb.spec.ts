@@ -167,8 +167,10 @@ test.describe("Reverb notification hints (mocked WebSocket)", () => {
     // The server drops the connection and refuses reconnects for now: the count is polled again.
     server.refuse = true;
     await server.sockets[0].route.close({ code: 4200, reason: "restart" });
-    await page.clock.runFor(61_000);
-    await expect.poll(() => count(server, "GET /b2b/notifications/unread-count")).toBeGreaterThan(before);
+    // The close reaches the page asynchronously, and the poll timer only asks "is it live?" when it fires, so
+    // one big jump can land before the page has seen the drop (a loaded CI machine). Advance the clock in steps
+    // until the page has seen it: a 60s tick after that polls again. A stuck "live" flag still fails (20s).
+    await expect.poll(async () => { await page.clock.runFor(5_000); return count(server, "GET /b2b/notifications/unread-count"); }, { timeout: 20_000 }).toBeGreaterThan(before);
     expect(server.sockets.slice(1).every((socket) => subscribes(socket).length === 0)).toBe(true);
     // The server accepts again: pusher-js reconnects with a fresh signature for its socket id, and catches up.
     const lists = count(server, "GET /b2b/notifications/unread-count");

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Icon } from "@/components/ui/icon";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { CatalogShell } from "@/features/hotels/components/catalog-shell";
 import { TransportHero } from "@/features/car-rental/transport-hero";
@@ -8,33 +8,55 @@ import { useLocale } from "@/features/localization/locale-provider";
 import { FieldView, ListEditor } from "./fields";
 import styles from "./owner.module.css";
 import partnerStyles from "./partner.module.css";
-import type { Bi, FlowData, FlowKey, Group, StepDef } from "./types";
+import { bi, type Bi, type FlowData, type FlowKey, type Group, type StepDef } from "./types";
 import { ReviewSections, useWizard } from "./wizard";
 
-/** The Car Owner page frame: photo hero with the step's line, then the white panel over it. */
-export function OwnerShell({ heroText, children }: { heroText: string; children: ReactNode }) {
+/** The two registration workflows share one frame; only these words, icons and pictures differ. */
+export type RegistrationKind = "agency" | "owner";
+interface KindDef { current: Bi; title: Bi; sideTitle: Bi; icon: IconName; side: { src: string; width: number; height: number; position: string } }
+const kinds: Record<RegistrationKind, KindDef> = {
+  agency: {
+    current: bi("Travel Agency", "وكالة سفر"), title: bi("Travel Agency Registration", "تسجيل وكالة السفر"), sideTitle: bi("Travel Agency Registration", "تسجيل وكالة السفر"), icon: "building",
+    side: { src: "/images/rental/partner/vclass.webp", width: 960, height: 720, position: "50% 55%" },
+  },
+  owner: {
+    current: bi("Car Owner", "مالك سيارة"), title: bi("List Your Vehicle on Royal Vacation", "اعرض سيارتك على رويال فاكيشن"), sideTitle: bi("Car Owner Registration", "تسجيل مالك السيارة"), icon: "car",
+    side: { src: "/images/rental/categories/suv.webp", width: 1200, height: 800, position: "50% 55%" },
+  },
+};
+/** The one panoramic picture of the registration hero (2.4:1, the whole vehicle in frame). */
+const HERO = { src: "/images/partner/agency-hero.webp", width: 1672, height: 697 };
+
+/** The registration page frame: slim automotive hero with the step's line, then the white panel under it. */
+export function OwnerShell({ heroText, kind = "owner", heroTitle, children }: { heroText: string; kind?: RegistrationKind; heroTitle?: string; children: ReactNode }) {
   const { t } = useLocale();
-  const current = t("Car Owner", "مالك سيارة");
+  const def = kinds[kind];
+  const current = t(def.current.en, def.current.ar);
   return (
     <CatalogShell title={current} trail={[]} hideBreadcrumb bleed>
       {/* The partner `page` class carries the shared form styles. */}
-      <div className={`${partnerStyles.page} ${styles.design}`} data-owner-design>
-        <TransportHero variant="showcase" ratio={1672 / 941} accentLine data-partner-hero trail={[{ to: "/transportation", label: t("Transportation", "خدمات النقل") }]} current={current}
+      <div className={`${partnerStyles.page} ${styles.design}`} data-owner-design data-registration={kind}>
+        <TransportHero variant="banner" ratio={HERO.width / HERO.height} accentLine data-partner-hero trail={[{ to: "/transportation", label: t("Transportation", "خدمات النقل") }]} current={current}
           eyebrow={<Link to="/transportation/add-your-car">{t("Add Your Car", "أضف سيارتك")}</Link>}
-          title={t("List Your Vehicle on Royal Vacation", "اعرض سيارتك على رويال فاكيشن")} text={heroText}
-          media={<ResponsiveImage src="/images/partner/car-owner-hero.webp" alt="" width={1672} height={941} sizes="(max-width: 820px) 100vw, 820px" eager />} />
+          title={heroTitle ?? t(def.title.en, def.title.ar)} text={heroText}
+          media={<ResponsiveImage src={HERO.src} alt="" width={HERO.width} height={HERO.height} sizes="(max-width: 1099px) 100vw, 650px" fullFrame eager />} />
         <div className={styles.panel}>{children}</div>
       </div>
     </CatalogShell>
   );
 }
 
-interface ProgressProps { title: string; names: Bi[]; current: number; reached: number; onGo?: (step: number) => void }
-function Progress({ title, names, current, reached, onGo }: ProgressProps) {
+interface ProgressProps { title: string; kind: RegistrationKind; names: Bi[]; current: number; reached: number; onGo?: (step: number) => void }
+function Progress({ title, kind, names, current, reached, onGo }: ProgressProps) {
   const { t } = useLocale();
+  const def = kinds[kind];
   return (
-    <nav className={styles.progress} aria-label={title}>
-      <div className={styles.progressHead}><strong>{title}</strong><span data-progress>{t(`${current} of ${names.length}`, `${current} من ${names.length}`)}</span></div>
+    <nav className={styles.progress} aria-label={title} data-registration-sidebar>
+      <div className={styles.typeHead}>
+        <span className={styles.typeIcon}><Icon name={def.icon} aria-hidden="true" /></span>
+        <strong>{t(def.sideTitle.en, def.sideTitle.ar)}</strong>
+      </div>
+      <div className={styles.progressHead}><span data-progress>{t(`${current} of ${names.length}`, `${current} من ${names.length}`)}</span></div>
       <span className={styles.bar} aria-hidden="true"><span style={{ width: `${(current / names.length) * 100}%` }} /></span>
       <ol>
         {names.map((name, index) => {
@@ -51,12 +73,14 @@ function Progress({ title, names, current, reached, onGo }: ProgressProps) {
           );
         })}
       </ol>
+      <div className={styles.sideImage} aria-hidden="true"><ResponsiveImage src={def.side.src} alt="" width={def.side.width} height={def.side.height} sizes="272px" style={{ objectPosition: def.side.position }} /></div>
     </nav>
   );
 }
 
 interface OwnerWizardProps {
   flow: FlowKey;
+  kind?: RegistrationKind;
   steps: StepDef[];
   progressTitle: string;
   submitLabel: string;
@@ -66,19 +90,19 @@ interface OwnerWizardProps {
   /** Shown after the review of this flow's own steps. */
   reviewAfter?: ReactNode;
 }
-export function OwnerWizard({ flow, steps, progressTitle, submitLabel, onSubmit, finalStep, reviewAfter }: OwnerWizardProps) {
+export function OwnerWizard({ flow, kind = "owner", steps, progressTitle, submitLabel, onSubmit, finalStep, reviewAfter }: OwnerWizardProps) {
   const { t } = useLocale();
   const { data, current, step, last, errors, draft, heading, go, submit, saveDraft, binding } = useWizard({ flow, steps, onSubmit });
   const names = [...steps.map((each) => each.short ?? each.title), ...(finalStep ? [finalStep] : [])];
   const description = step.description ?? step.intro;
   const next = names[current];
   return (
-    <OwnerShell heroText={step.heroText ? t(step.heroText.en, step.heroText.ar) : t("Tell us about you and your drivers, then add your car.", "عرّفنا بنفسك وبسائقيك، ثم أضف سيارتك.")}>
-      <Progress title={progressTitle} names={names} current={current} reached={data.reached} onGo={go} />
+    <OwnerShell kind={kind} heroText={step.heroText ? t(step.heroText.en, step.heroText.ar) : kind === "agency" ? t("Register as a travel agency and become a tourism transport partner with Royal Vacation.", "سجّل كوكالة سفر وكن شريك نقل سياحي مع رويال فاكيشن.") : t("Tell us about you and your drivers, then add your car.", "عرّفنا بنفسك وبسائقيك، ثم أضف سيارتك.")}>
+      <Progress title={progressTitle} kind={kind} names={names} current={current} reached={data.reached} onGo={go} />
       <form className={styles.form} onSubmit={submit} noValidate data-partner-form={flow} data-step={current}>
         <div className={styles.layout} data-aside={step.aside ? true : undefined}>
           <section className={styles.card}>
-            <header className={styles.head}>
+            <header key={`head-${current}`} className={styles.head}>
               {step.icon && <span className={styles.headIcon}><Icon name={step.icon} aria-hidden="true" /></span>}
               <div>
                 <h2 ref={heading} tabIndex={-1}>{t(step.title.en, step.title.ar)}</h2>
@@ -91,7 +115,7 @@ export function OwnerWizard({ flow, steps, progressTitle, submitLabel, onSubmit,
                 {reviewAfter}
               </div>
             )}
-            <Groups flow={flow} step={step} data={data} binding={binding} errors={errors} />
+            <Groups key={`groups-${current}`} flow={flow} step={step} data={data} binding={binding} errors={errors} />
             {Object.keys(errors).length > 0 && (
               <div className={partnerStyles.summary} role="alert" data-error-summary>
                 <strong>{t("Please correct the following before continuing.", "يرجى تصحيح ما يلي قبل المتابعة.")}</strong>
@@ -108,8 +132,8 @@ export function OwnerWizard({ flow, steps, progressTitle, submitLabel, onSubmit,
         <div className={styles.footer}>
           <button type="button" className={styles.secondary} onClick={saveDraft}><Icon name="document" aria-hidden="true" />{t("Save as Draft", "حفظ كمسودة")}</button>
           <span className={styles.spacer} />
-          {current > 1 ? <button type="button" className={styles.secondary} onClick={() => go(current - 1)}>{t("Back", "رجوع")}</button>
-            : <Link className={styles.secondary} to="/transportation/add-your-car">{t("Back", "رجوع")}</Link>}
+          {current > 1 ? <button type="button" className={styles.secondary} onClick={() => go(current - 1)}><Icon name="arrowRight" aria-hidden="true" className={styles.backArrow} />{t("Back", "رجوع")}</button>
+            : <Link className={styles.secondary} to="/transportation/add-your-car"><Icon name="arrowRight" aria-hidden="true" className={styles.backArrow} />{t("Back", "رجوع")}</Link>}
           <button type="submit" className={styles.primary}>
             {last ? submitLabel : t(`Next: ${next.en}`, `التالي: ${next.ar}`)}
             <Icon name={last ? "send" : "arrowRight"} aria-hidden="true" data-directional />
@@ -156,12 +180,12 @@ function Groups({ flow, step, data, binding, errors }: { flow: FlowKey; step: St
 }
 
 /** The closing screen: everything in the progress list is done. */
-export function OwnerConfirmation({ progressTitle, names, title, text, children }: { progressTitle: string; names: Bi[]; title: string; text: string; children: ReactNode }) {
+export function OwnerConfirmation({ progressTitle, kind = "owner", names, title, text, children }: { progressTitle: string; kind?: RegistrationKind; names: Bi[]; title: string; text: string; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
   return (
     <>
-      <Progress title={progressTitle} names={names} current={names.length} reached={names.length} />
+      <Progress title={progressTitle} kind={kind} names={names} current={names.length} reached={names.length} />
       <section className={`${styles.card} ${styles.confirm}`} data-submitted>
         <span className={styles.success}><Icon name="check" aria-hidden="true" /></span>
         <h2 ref={heading} tabIndex={-1}>{title}</h2>

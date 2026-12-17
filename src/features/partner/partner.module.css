@@ -43,7 +43,10 @@
 .choice:has(input:checked) { border-color: var(--primary); background: var(--subtle); }
 .choice:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
 .choice input, .check input { flex: none; width: 18px; height: 18px; accent-color: var(--primary); }
-.phone { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--space-2); }
+.phone { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: var(--space-2); }
+.dial { min-width: 0; }
+.dial :global(.searchable-select__popup) { inset-inline-end: auto; min-width: 280px; }
+.dial :global(.searchable-select .input) { padding-inline-end: 34px; text-align: start; }
 
 .drop { display: grid; justify-items: start; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px dashed var(--border); border-radius: var(--rounded-md); }
 .drop[data-over="true"] { border-color: var(--primary); background: var(--subtle); }

@@ -1,4 +1,5 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { CountryFlag } from "./country-flag";
 import { Icon, type IconName } from "./icon";
 import "./searchable-select.css";
 
@@ -7,6 +8,10 @@ export interface SearchableOption {
   label: string;
   /** Extra search terms, such as a name in another language. */
   keywords?: string;
+  /** ISO country code: shows that country's flag beside the name. */
+  flag?: string;
+  /** Muted text after the label in the list (not in the field), for example the country behind a dial code. */
+  detail?: string;
 }
 
 /** Case- and diacritic-insensitive text for matching (Latin accents and Arabic harakat). */
@@ -38,6 +43,7 @@ export function SearchableSelect({
   describedBy,
   inputRef,
   name,
+  inputLabel,
 }: {
   id: string;
   /** Visible field label, also used to name the listbox. */
@@ -55,6 +61,8 @@ export function SearchableSelect({
   describedBy?: string;
   inputRef?: Ref<HTMLInputElement>;
   name?: string;
+  /** Names the field itself when it has no visible label of its own. */
+  inputLabel?: string;
 }) {
   const listboxId = `${id}-listbox`;
   const statusId = useId();
@@ -137,11 +145,12 @@ export function SearchableSelect({
     <div className={`searchable-select${open ? " is-open" : ""}`}>
       <div className={`input-wrap${icon ? " input-wrap--icon" : ""} input-wrap--end`}>
         {icon && <Icon name={icon} className="input-icon" />}
+        {!open && selected?.flag && <CountryFlag code={selected.flag} className="searchable-select__flag" />}
         <input
           ref={inputRef}
           id={id}
           name={name}
-          className="input"
+          className={selected?.flag && !open ? "input input--flag" : "input"}
           type="text"
           role="combobox"
           autoComplete="off"
@@ -150,6 +159,7 @@ export function SearchableSelect({
           aria-expanded={open}
           aria-controls={listboxId}
           aria-activedescendant={open && filtered[active] ? `${id}-option-${active}` : undefined}
+          aria-label={inputLabel}
           aria-invalid={invalid}
           aria-describedby={[describedBy, open ? statusId : undefined].filter(Boolean).join(" ") || undefined}
           aria-required="true"
@@ -195,7 +205,8 @@ export function SearchableSelect({
               onMouseEnter={() => setActive(index)}
               onClick={() => choose(option)}
             >
-              <span>{option.label}</span>
+              {option.flag && <CountryFlag code={option.flag} />}
+              <span>{option.label}{option.detail && <small>{option.detail}</small>}</span>
               {option.value === value && <Icon name="check" aria-hidden="true" />}
             </li>
           ))}

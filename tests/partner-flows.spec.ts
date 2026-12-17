@@ -37,14 +37,22 @@ async function fits(page: Page, name: string) {
   const shots = process.env.PARTNER_SHOTS;
   if (shots) {
     const arabic = (await page.locator("html").getAttribute("dir")) === "rtl";
-    await page.setViewportSize({ width: arabic ? 390 : 1280, height: 900 });
-    await page.screenshot({ path: `${shots}/${arabic ? "ar" : "en"}-${name}.png`, fullPage: true });
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(700); // let the step's short entrance finish
+      await page.screenshot({ path: `${shots}/${arabic ? "ar" : "en"}-${width}-${name}.png`, fullPage: true });
+    }
   }
   await page.setViewportSize(size);
 }
 const step = async (page: Page, number: number) => {
   await expect(page.locator("[data-partner-form]")).toHaveAttribute("data-step", String(number));
   const flow = await page.locator("[data-partner-form]").getAttribute("data-partner-form");
+  // Every step of both workflows shares the frame: the hero, the sidebar and a heading with its icon.
+  await expect(page.locator("[data-partner-hero]")).toBeVisible();
+  await expect(page.locator("[data-registration-sidebar] li[data-state=current]")).toHaveCount(1);
+  await expect(page.locator("[data-partner-form] header h2")).toBeVisible();
+  await expect(page.locator("[data-partner-form] header svg").first()).toBeVisible();
   await fits(page, `${flow}-${number}`);
 };
 const stored = (page: Page) => page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));

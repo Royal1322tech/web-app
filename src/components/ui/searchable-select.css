@@ -72,3 +72,32 @@
   font-size: var(--font-size-md);
   text-align: center;
 }
+.searchable-select__popup li > span {
+  flex: 1;
+  min-width: 0;
+}
+.searchable-select__popup li > img,
+.searchable-select__flag {
+  flex: none;
+  width: 22px;
+  height: 16px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(11 37 69 / 14%);
+  object-fit: cover;
+}
+.searchable-select__flag {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 50%;
+  inset-inline-start: 14px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.searchable-select .input.input--flag {
+  padding-inline-start: 46px;
+}
+.searchable-select__popup li > span small {
+  margin-inline-start: 8px;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}

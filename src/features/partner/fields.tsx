@@ -2,7 +2,7 @@ import { useId, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useLocale } from "@/features/localization/locale-provider";
-import { countryChoices, dialOptions } from "./data";
+import { countryChoices, dialChoices } from "./data";
 import styles from "./partner.module.css";
 import { acceptedTypes, MAX_FILE_BYTES } from "./validate";
 import type { Errors, FieldDef, FlowKey, Item, ListDef, UploadedFile, Values } from "./types";
@@ -138,7 +138,7 @@ export function FieldView({ field, binding, error }: { field: FieldDef; binding:
   return (
     <div className={wrap} data-field={field.id}>
       <label className={styles.label} htmlFor={id}>{label}{mark}</label>
-      {adorn(field, field.type === "country" ? (
+      {(field.type === "phone" ? (node: React.ReactNode) => node : (node: React.ReactNode) => adorn(field, node))(field.type === "country" ? (
         <SearchableSelect id={id} label={label} value={value} options={countryChoices(locale === "ar" ? "ar" : "en")} onChange={set} invalid={!!error} describedBy={describe}
           placeholder={t("Search or select country", "ابحث عن الدولة أو اخترها")} emptyMessage={t("No countries match your search.", "لا توجد دول مطابقة للبحث.")}
           resultsMessage={(count) => t(`${count} results available`, `${count} نتيجة متاحة`)} />
@@ -151,8 +151,11 @@ export function FieldView({ field, binding, error }: { field: FieldDef; binding:
         <><textarea {...aria} className="input" value={value} maxLength={field.maxLength ?? 500} onChange={(event) => set(event.target.value)} /><small className={styles.count} aria-hidden="true">{value.length}/{field.maxLength ?? 500}</small></>
       ) : field.type === "phone" ? (
         <div className={styles.phone}>
-          <select aria-label={t(`${label}: country code`, `${label}: رمز الدولة`)} dir="ltr" value={binding.values[`${field.id}Dial`] || "+20"} onChange={(event) => binding.set(`${field.id}Dial`, event.target.value)}>{dialOptions.map((dial) => <option key={dial}>{dial}</option>)}</select>
-          <input {...aria} className="input" type="tel" inputMode="tel" dir="ltr" value={value} maxLength={20} onChange={(event) => set(event.target.value)} autoComplete="tel-national" />
+          <div dir="ltr" className={styles.dial} data-dial>
+            <SearchableSelect id={`${id}-dial`} inputLabel={t(`${label}: country code`, `${label}: رمز الدولة`)} label={t("Country codes", "رموز الدول")} value={binding.values[`${field.id}Dial`] || "+20"} options={dialChoices(locale === "ar" ? "ar" : "en")}
+              onChange={(next) => binding.set(`${field.id}Dial`, next)} placeholder="+20" emptyMessage={t("No codes match.", "لا توجد رموز مطابقة.")} resultsMessage={(count) => t(`${count} results available`, `${count} نتيجة متاحة`)} />
+          </div>
+          {adorn(field, <input {...aria} className="input" type="tel" inputMode="tel" dir="ltr" value={value} maxLength={20} onChange={(event) => set(event.target.value)} autoComplete="tel-national" />)}
         </div>
       ) : (
         <input {...aria} className="input" type={field.type === "number" ? "text" : field.type} inputMode={field.type === "number" ? "decimal" : undefined} dir={field.ltr || field.type === "email" || field.type === "number" ? "ltr" : undefined}
