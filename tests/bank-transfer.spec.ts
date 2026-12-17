@@ -167,10 +167,11 @@ test("request → bank details → receipt → Admin review → approval is foll
   // No wallet confirmation is offered.
   await expect(page.locator("[data-confirm-view]")).toHaveCount(0);
 
-  // Production wording: no test labels and no acknowledgement box, but a clear "not live" notice.
+  // Production wording: no test labels and no acknowledgement box, and no "not live" warning banner.
   await expect(panel(page)).not.toContainText(/Test only|Bank Transfer — Test/);
   await expect(panel(page).locator("input[type=checkbox]")).toHaveCount(0);
-  await expect(panel(page).locator("[data-payment-not-live]")).toContainText("Don't send real money.");
+  await expect(panel(page).locator("[data-payment-not-live]")).toHaveCount(0);
+  await expect(panel(page)).not.toContainText(/Payments aren't live yet|Don't send real money/);
 
   const send = button(page, "Submit Payment Receipt", "إرسال إيصال الدفع");
   await expect(send).toBeDisabled();

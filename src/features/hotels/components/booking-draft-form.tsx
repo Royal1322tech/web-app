@@ -9,7 +9,6 @@ import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
 import { BankAccountChoice, chosenAccount } from "@/features/finance/bank-account-choice";
 import type { TransferStatus } from "@/features/finance/bank-transfer";
 import { BankTransferPanel } from "@/features/finance/bank-transfer-panel";
-import { NotLiveNotice } from "@/features/finance/not-live-notice";
 import { useBankAccounts } from "@/features/finance/use-bank-accounts";
 import { SpecialRequestsField } from "@/features/bookings/special-requests-field";
 import { combineSpecialRequests, emptySpecialRequests, type SpecialRequestsValue } from "@/features/bookings/special-request-presets";
@@ -459,7 +458,6 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
               <p>{t("Transfer to Royal's account and upload the receipt for review.", "حوّل إلى حساب رويال وارفع الإيصال للمراجعة.")}</p>
             </div>
           </div>
-          <NotLiveNotice />
           {usd
             ? <BankAccountChoice state={bankAccounts.state} selectedId={accountId} onSelect={setAccountId} onRetry={bankAccounts.retry} name={`${formId}-bank-account`} disabled={busy} />
             : <p className={bankStyles.state} data-confirm-blocked="currency">{t("Bank transfer is available for USD bookings only.", "التحويل البنكي متاح لحجوزات الدولار الأمريكي فقط.")}</p>}

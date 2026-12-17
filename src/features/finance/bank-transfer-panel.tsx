@@ -27,7 +27,6 @@ import {
   type TransferStatus,
 } from "./bank-transfer";
 import { isBankTransferDisabled, markBankTransferDisabled } from "./bank-transfer-availability";
-import { NotLiveNotice } from "./not-live-notice";
 import { PaymentStatusScreen, type PaymentContext } from "./payment-status-screen";
 import { ReceiptUpload } from "./receipt-upload";
 import styles from "./bank-transfer.module.css";
@@ -311,7 +310,6 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
         <span className={styles.methodIcon} aria-hidden="true"><Icon name="building" /></span>
         <h3 id={`${id}-title`}>{t("Bank Transfer", "تحويل بنكي")}</h3>
       </div>
-      <NotLiveNotice />
 
       {!transfer && !failure && (
         <div className={styles.preparing} role="status" data-transfer-preparing>

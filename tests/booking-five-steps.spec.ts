@@ -118,7 +118,7 @@ test.describe("five booking steps (mocked API)", () => {
     await expect(current(page)).toContainText("Payment Details");
     await expect(page.locator("[data-payment-method]")).toHaveCount(1);
     await expect(page.locator("[data-payment-method=bank-transfer]")).toContainText("Bank Transfer");
-    await expect(page.locator("[data-payment-not-live]")).toHaveText("Payments aren't live yet. Don't send real money.");
+    await expect(page.locator("[data-booking-step=payment]")).not.toContainText(/Payments aren't live yet|Don't send real money/);
     await expect(page.locator("[data-bank-accounts]")).toContainText("Test Bank");
     await expect(page.locator("[data-booking-step=payment]")).not.toContainText(/wallet|InstaPay|Fawry|Card/i);
     await expect(page.locator("[data-price=agency-preview]")).toHaveCount(0);
