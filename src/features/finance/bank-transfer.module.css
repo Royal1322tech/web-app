@@ -86,3 +86,17 @@
 .account[data-selected] { border-color: var(--royal); background: color-mix(in srgb, var(--royal) 7%, white); box-shadow: 0 0 0 1px var(--royal); }
 .account:focus-within { outline: 3px solid color-mix(in srgb, var(--royal) 35%, transparent); outline-offset: 2px; }
 .state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; padding: 12px 14px; border: 1px dashed var(--border); border-radius: 12px; background: var(--subtle, #f4f7fb); color: #34485f; font-weight: 600; }
+
+/* Transfer instructions: two numbered steps, the transfer, then the receipt. */
+.preparing { display: grid; gap: 8px; color: #34485f; font-size: 14px; font-weight: 600; }
+.preparing > span { height: 4px; border-radius: 4px; background: linear-gradient(90deg, #d5e2ee 30%, var(--royal, #0b4a8b) 50%, #d5e2ee 70%) 0 0 / 200% 100%; animation: receipt-sending 1.2s linear infinite; }
+.transferStep { display: grid; gap: var(--space-3, 12px); min-width: 0; animation: step-in .3s ease-out both; }
+.stepLabel { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--navy); font-size: 16px; font-weight: 700; }
+.stepLabel > span { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--royal, #0b4a8b); color: #fff; font-size: 14px; }
+.stepHelp { margin: 0; color: #34485f; font-size: 14px; line-height: 1.55; }
+.expires dd { display: grid; justify-items: end; gap: 2px; }
+.expires dd small { color: #d3e0ee; font-size: 13px; font-weight: 600; }
+.expires time { font-variant-numeric: tabular-nums; }
+@media (max-width: 479px) { .expires dd { justify-items: start; } }
+@keyframes step-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .transferStep, .preparing > span { animation: none; } }

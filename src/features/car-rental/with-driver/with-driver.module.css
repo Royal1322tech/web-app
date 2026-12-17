@@ -560,3 +560,53 @@ details.filterGroup[open] { display: grid; gap: var(--space-2); }
 .summaryBar :global(.button) svg { color: inherit; }
 @media (max-width: 899px) { .page .filterToggle { display: inline-flex; } }
 @media (min-width: 600px) and (max-width: 899px) { .vehicle { grid-template-columns: minmax(0, 250px) minmax(0, 1fr); } .priceBlock { grid-column: 1 / -1; } }
+
+/* ---- Motion (Transportation only): transform and opacity, short, and switched off for reduced motion.
+   Hover lifts are for devices that hover; touch devices get press feedback instead. ---- */
+@keyframes tmRise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes tmFade { from { opacity: 0; } }
+@keyframes tmErrorIn { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes tmSheen { 0% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
+@keyframes tmPop { 0% { transform: scale(0.8); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+.searchCard .field :is(input, select), .searchCard .withAction input { transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease, background-color var(--duration-fast) ease; }
+.searchCard .field :is(input, select):focus-visible, .searchCard .withAction input:focus-visible { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent); background-color: #fff; }
+.fieldError { animation: tmErrorIn 180ms var(--ease) backwards; }
+.serviceTab { transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease, transform 120ms var(--ease); }
+.serviceTab:active, .iconButton:active, .viewToggle button:active, .galleryNav:active, .tab:active { transform: scale(0.96); }
+.iconButton, .viewToggle button, .tab { transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease, transform 120ms var(--ease); }
+.galleryNav { transition: transform 120ms var(--ease), box-shadow var(--duration-fast) ease; }
+.tab { transition: border-color var(--duration-base) var(--ease), color var(--duration-fast) ease, transform 120ms var(--ease); }
+.searchCard button[type="submit"], .searchCard .button--primary { transition: background-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease, transform 120ms var(--ease); }
+.searchCard button[type="submit"]:active, .searchCard .button--primary:active { transform: scale(0.98); }
+
+/* Results: each card enters once, in order; cards added by a new search or filter enter on their own. */
+.vehicle { transition: border-color var(--duration-base) var(--ease), box-shadow var(--duration-base) var(--ease), transform var(--duration-base) var(--ease); }
+.vehicle .media { overflow: hidden; }
+.vehicle .media img { transition: transform 420ms var(--ease); }
+.similarCard { transition: border-color var(--duration-base) var(--ease), box-shadow var(--duration-base) var(--ease), transform var(--duration-base) var(--ease); }
+.method { transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease; }
+@media (hover: hover) {
+  .vehicle:hover { border-color: #c8d6ee; box-shadow: var(--elevation-2); transform: translateY(-2px); }
+  .vehicle:hover .media img { transform: scale(1.04); }
+  .similarCard:hover { box-shadow: var(--elevation-2); transform: translateY(-2px); }
+}
+.vehicle:active { transform: scale(0.995); }
+
+/* Loading: a soft sheen over the placeholders, only while a real request is pending. */
+.skeleton { background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 70%) 50%, transparent 70%); background-size: 220% 100%; animation: tmSheen 1.4s linear infinite; }
+.state { animation: tmFade var(--tm-card, 320ms) var(--ease) backwards; }
+
+/* The step markers settle into place as the booking moves on. */
+.stepMark { transition: background-color var(--duration-base) var(--ease), color var(--duration-base) var(--ease), box-shadow var(--duration-base) var(--ease); }
+.steps li + li::before { transition: background-color var(--duration-base) var(--ease); }
+.steps li[data-state="done"] .stepMark svg { animation: tmPop 320ms var(--ease) backwards; }
+
+@media (max-width: 899px) {
+  .filters[data-open="true"] { animation: tmRise var(--duration-base) var(--ease) backwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .searchCard .field :is(input, select), .searchCard .withAction input, .serviceTab, .iconButton, .viewToggle button, .tab, .galleryNav, .searchCard button[type="submit"], .searchCard .button--primary, .vehicle, .vehicle .media img, .similarCard, .method, .stepMark, .steps li + li::before { transition: none; }
+  .fieldError, .state, .skeleton, .steps li[data-state="done"] .stepMark svg, .filters[data-open="true"] { animation: none; }
+  .vehicle:hover, .similarCard:hover, .vehicle:hover .media img, .vehicle:active, .serviceTab:active, .iconButton:active, .viewToggle button:active, .galleryNav:active, .tab:active, .searchCard button[type="submit"]:active, .searchCard .button--primary:active { transform: none; }
+}

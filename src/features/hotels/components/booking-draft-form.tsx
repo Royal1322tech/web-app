@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api/client";
 import { useLocale } from "@/features/localization/locale-provider";
 import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
 import { BankAccountChoice, chosenAccount } from "@/features/finance/bank-account-choice";
+import type { TransferStatus } from "@/features/finance/bank-transfer";
 import { BankTransferPanel } from "@/features/finance/bank-transfer-panel";
 import { NotLiveNotice } from "@/features/finance/not-live-notice";
 import { useBankAccounts } from "@/features/finance/use-bank-accounts";
@@ -75,7 +76,7 @@ interface DraftMemo { contact: { email: string; phone: string } | null; customer
 let remembered: { scope: string; value: DraftMemo } | null = null;
 b2bSession.subscribe(() => { if (b2bSession.getSnapshot().status !== "active") remembered = null; });
 
-export function BookingDraftForm({ reviewToken, occupancy, nationality, expired, onRefresh, stage, onStage, onCreated, onConfirmView, prices, stay }: {
+export function BookingDraftForm({ reviewToken, occupancy, nationality, expired, onRefresh, stage, onStage, onCreated, onConfirmView, onTransferStatus, prices, stay }: {
   reviewToken: string;
   occupancy: RoomsRequest["guests"];
   /** The stay's nationality (search residency), sent as each guest's nationality_code. */
@@ -87,10 +88,12 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
   onStage: (stage: BookingStage) => void;
   onCreated: () => void;
   onConfirmView: (view: ConfirmationView) => void;
+  /** Told the bank transfer's status, so the Result step can open once a receipt is in. */
+  onTransferStatus?: (status: TransferStatus) => void;
   /** The confirmed prices from the price check, exactly as sent (null when not provided). */
   prices: { customer: string; agency: string | null; currency: string };
   /** Display only, for the payment step's booking review; no business logic depends on it. */
-  stay?: { roomName: string | null; checkin: string; checkout: string; cancellation?: string };
+  stay?: { roomName: string | null; hotelName?: string | null; checkin: string; checkout: string; cancellation?: string };
 }) {
   const { t, locale } = useLocale();
   const b2b = useB2BSession();
@@ -179,9 +182,11 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
             bankAccountId={transferAccount}
             onRefreshRates={onRefresh}
             onViewChange={onConfirmView}
+            onStatusChange={onTransferStatus}
+            context={{ bookingNo: created.booking_no, orderNo: created.order_no, hotelName: stay?.hotelName ?? null, bookingHref: `/bookings/${encodeURIComponent(created.booking_id)}`, inCheckout: true }}
           />
         ) : <p className={styles.note} data-transfer-not-requested>{t("This draft isn't paid or confirmed. You can request the bank transfer from the booking page once it's available.", "هذه المسودة غير مدفوعة وغير مؤكدة. يمكنك طلب التحويل البنكي من صفحة الحجز عندما يصبح متاحًا.")}</p>}
-        {result && (
+        {result && transferAccount === null && (
           <section className={styles.stepCard} data-booking-reference>
             {reference}
             <div className={styles.actions}>{viewBooking}</div>
@@ -463,7 +468,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
           <div data-price="customer-preview"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd>{money(prices.customer)}</dd></div>
         </dl>
         <ol className={styles.paymentSteps}>
-          <li>{t("Create the booking draft: nothing is charged and nothing is reserved.", "أنشئ مسودة الحجز: لا يتم أي خصم ولا يُحجز أي شيء.")}</li>
+          <li>{t("Continuing creates a booking draft: nothing is charged and nothing is reserved.", "المتابعة تنشئ مسودة حجز: لا يتم أي خصم ولا يُحجز أي شيء.")}</li>
           <li>{t("Transfer to the account shown, then upload the receipt.", "حوّل إلى الحساب الظاهر، ثم ارفع الإيصال.")}</li>
           <li>{t("After Royal approves it, the booking continues automatically.", "بعد موافقة رويال يستمر الحجز تلقائيًا.")}</li>
         </ol>
@@ -473,7 +478,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
           <button type="button" className="button button--outline" disabled={busy} onClick={() => onStage(3)}>{t("Back", "رجوع")}</button>
           {refreshInstead
             ? <button type="button" className="button button--primary" onClick={onRefresh}>{t("Refresh rates", "تحديث الأسعار")}</button>
-            : <button type="button" className="button button--primary" disabled={busy || wait > 0 || loadingAccounts || (canTransfer && !account)} onClick={() => void createDraft()}>{busy ? t("Creating draft…", "جارٍ إنشاء المسودة…") : canTransfer || loadingAccounts ? t("Create draft and transfer request", "إنشاء المسودة وطلب التحويل") : t("Create booking draft", "إنشاء مسودة حجز")}</button>}
+            : <button type="button" className="button button--primary" disabled={busy || wait > 0 || loadingAccounts || (canTransfer && !account)} onClick={() => void createDraft()}>{busy ? (canTransfer ? t("Preparing your transfer…", "جارٍ تجهيز التحويل…") : t("Creating draft…", "جارٍ إنشاء المسودة…")) : canTransfer || loadingAccounts ? t("Continue to Bank Transfer", "المتابعة إلى التحويل البنكي") : t("Create booking draft", "إنشاء مسودة حجز")}</button>}
         </div>
       </section>
     )}

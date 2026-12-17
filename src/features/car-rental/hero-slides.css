@@ -3,16 +3,23 @@
 .rental-hero__slide { position: absolute; inset: 0; z-index: -3; overflow: hidden; opacity: 0; transition: opacity 0s linear 800ms; }
 .rental-hero__slide[data-active="true"] { z-index: -2; opacity: 1; transition: opacity 800ms ease; }
 .rental-hero__slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A very slow settle while a picture is on show; it snaps back unseen once the next one has covered it. */
+.rental-hero__slide img { transform: scale(1.035); transition: transform 0s linear 800ms; }
+.rental-hero__slide[data-active="true"] img { transform: scale(1); transition: transform 6s cubic-bezier(0.22, 1, 0.36, 1); }
 .rental-hero__frame { position: absolute; inset: 0; isolation: isolate; }
 /* Fills the frame whatever a photograph's own shape is, over the shared hero's "show it whole" rules. */
 div.rental-hero__frame .rental-hero__slide img { height: 100%; object-fit: cover; }
 
 .hero-slides__toggle { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgb(255 255 255 / 45%); border-radius: 50%; background: rgb(4 18 42 / 55%); color: #fff; cursor: pointer; }
 .hero-slides__toggle svg { width: 18px; height: 18px; }
+.hero-slides__toggle { transition: background-color var(--duration-fast) ease, transform var(--duration-fast) var(--ease); }
 .hero-slides__toggle:hover { background: rgb(4 18 42 / 78%); }
+.hero-slides__toggle:active { transform: scale(0.92); }
 .hero-slides__toggle:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .rental-hero__slide, .rental-hero__slide[data-active="true"] { transition: none; }
+  .rental-hero__slide img, .rental-hero__slide[data-active="true"] img { transform: none; transition: none; }
+  .hero-slides__toggle, .hero-slides__toggle:active { transition: none; transform: none; }
 }
 @media print { .hero-slides__toggle { display: none; } }

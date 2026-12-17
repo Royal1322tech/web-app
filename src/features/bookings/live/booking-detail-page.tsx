@@ -121,7 +121,7 @@ function BookingDetail({ booking, refetch }: { booking: BookingDetail; refetch: 
         {isDraft && (transferAccount !== null || booking.confirmation_state || booking.can_resume_draft !== false) && (
           <div className={styles.areaConfirm}>
             {transferAccount !== null
-              ? <BankTransferPanel bookingId={booking.booking_id} amount={booking.agency_purchase_price} customerTotal={booking.customer_total} currency={booking.currency} bankAccountId={transferAccount} />
+              ? <BankTransferPanel bookingId={booking.booking_id} amount={booking.agency_purchase_price} customerTotal={booking.customer_total} currency={booking.currency} bankAccountId={transferAccount} context={{ bookingNo: booking.booking_no, orderNo: booking.order_no, hotelName: booking.hotel_name, bookingHref: path, inCheckout: false }} />
               : !booking.confirmation_state && <BankTransferStart amount={booking.agency_purchase_price} currency={booking.currency} onStart={setTransferAccount} />}
             {/* A confirmation that already started is still followed; no new wallet confirmation is offered. */}
             {booking.confirmation_state && (

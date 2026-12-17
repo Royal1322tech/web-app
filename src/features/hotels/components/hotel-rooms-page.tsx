@@ -39,6 +39,7 @@ import { AlternativeDatesSection } from "./alternative-dates-section";
 import { alternativeDatesSource, shiftedStay } from "../lib/alternative-dates";
 import { AlternativeDates, HotelsYouMayLike, LiveHotelIntro } from "./live-hotel-details";
 import { readStayQuery, stayQuery } from "../lib/stay-query";
+import type { TransferStatus } from "@/features/finance/bank-transfer";
 import { BookingDraftForm, type BookingStage } from "./booking-draft-form";
 // The original booking flow's cancellation card and policy sections, shown with what the API supplies (nothing yet).
 import { CancellationPolicySummary } from "@/features/bookings/live/cancellation-policy-view";
@@ -629,6 +630,8 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
   const [reached, setReached] = useState<BookingStage>(1);
   const [draftCreated, setDraftCreated] = useState(false);
   const [confirmView, setConfirmView] = useState<ConfirmationView>("draft");
+  // A receipt that is in (pending, approved or rejected) is the end of the payment step, whatever the booking says yet.
+  const [transferStatus, setTransferStatus] = useState<TransferStatus | null>(null);
   // Step 3's terms: the price check's, else the selected rate's. One reading for every step.
   const checkedPolicy = review.cancellation_policy ?? step.rate.cancellation_policy;
   const kind = policyKind(checkedPolicy, now);
@@ -641,8 +644,9 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
   if (stage === 4 && !policyReviewed && !draftCreated) setStage(3);
   const policySummary = policyLine(checkedPolicy, kind, locale, t);
   const stageHeading = useRef<HTMLHeadingElement>(null);
-  // The Result step opens only when the backend reports something other than a draft.
-  const shown: BookingStage = draftCreated && confirmView !== "draft" ? 5 : draftCreated ? 4 : stage;
+  // The Result step opens when the backend reports a receipt received, or a booking that is no longer a plain draft. It never says "confirmed" by itself.
+  const resultReady = confirmView !== "draft" || (transferStatus !== null && transferStatus !== "instructions");
+  const shown: BookingStage = draftCreated && resultReady ? 5 : draftCreated ? 4 : stage;
   const go = useCallback((next: BookingStage) => { setStage(next); setReached((current) => (next > current ? next : current)); }, []);
   const onCreated = useCallback(() => { setDraftCreated(true); setReached(4); }, []);
   // Moving between steps puts focus on the new step's heading (the first view keeps it on the page heading).
@@ -772,8 +776,9 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
               onStage={go}
               onCreated={onCreated}
               onConfirmView={setConfirmView}
+              onTransferStatus={setTransferStatus}
               prices={{ customer: latest.amount, agency: latest.agencyAmount ?? null, currency: latest.currency }}
-              stay={{ roomName: roomName ?? null, checkin: request.checkin, checkout: request.checkout, cancellation: [policySummary.title, policySummary.detail].filter(Boolean).join(" · ") }}
+              stay={{ roomName: roomName ?? null, hotelName: summary?.name ?? null, checkin: request.checkin, checkout: request.checkout, cancellation: [policySummary.title, policySummary.detail].filter(Boolean).join(" · ") }}
             />
           )}
         </div>

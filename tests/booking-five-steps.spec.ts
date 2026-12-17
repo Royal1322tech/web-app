@@ -130,7 +130,7 @@ test.describe("five booking steps (mocked API)", () => {
     expect({ rooms: calls.rooms.length, select: calls.select.length, prebook: calls.prebook.length }).toEqual(before);
     expect(calls.customers).toHaveLength(1);
 
-    await page.getByRole("button", { name: "Create draft and transfer request" }).click();
+    await page.getByRole("button", { name: "Continue to Bank Transfer" }).click();
     await expect(page.getByRole("heading", { name: "Booking Draft Created" })).toBeVisible();
     expect(calls.draft).toHaveLength(1);
     // Once drafted, earlier steps are locked (the draft holds those details).
@@ -140,13 +140,16 @@ test.describe("five booking steps (mocked API)", () => {
     // 5. Result: only after Royal approves, and only the backend's state.
     const panel = page.locator("[data-bank-transfer]");
     await panel.locator("input[type=file]").setInputFiles(PNG);
-    await page.getByRole("button", { name: "Send receipt" }).click();
+    await page.getByRole("button", { name: "Submit Payment Receipt" }).click();
     await expect(current(page)).toContainText("Payment Details");
     await page.getByRole("button", { name: "Refresh status" }).click();
     await expect(current(page)).toContainText("Result");
     await expect(page.locator("[data-booking-step=result]")).toContainText("05 · RESULT");
-    await expect(panel.locator("[data-booking-status]")).toHaveText("Booking status: Not confirmed yet");
-    await expect(page.locator("body")).not.toContainText(confirmedWords);
+    await expect(panel.locator("[data-not-confirmed]")).toContainText("not confirmed yet");
+    // The timeline's own "Booking confirmed" stage is still upcoming; nothing else may claim a confirmation.
+    await expect(panel.locator("[data-stage=confirmed]")).toHaveAttribute("data-state", "upcoming");
+    const outsideTimeline = await page.evaluate(() => { const copy = document.body.cloneNode(true) as HTMLElement; copy.querySelectorAll("[data-payment-timeline]").forEach((node) => node.remove()); return copy.textContent ?? ""; });
+    expect(outsideTimeline).not.toMatch(confirmedWords);
     expect(calls.confirm).toHaveLength(0);
     expect(unexpected).toEqual([]);
   });
@@ -204,7 +207,7 @@ test.describe("five booking steps (mocked API)", () => {
       await fillGuest(page);
       await toPolicy(page);
       await toPayment(page);
-      await button(page, "Create draft and transfer request", "إنشاء المسودة وطلب التحويل").click();
+      await button(page, "Continue to Bank Transfer", "المتابعة إلى التحويل البنكي").click();
       const card = page.locator("[data-draft-state=created]");
       await expect(card).toBeVisible();
       // No long draft description; the transfer panel carries the status.

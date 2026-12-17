@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { useLocale } from "@/features/localization/locale-provider";
+import { TransportReveal, tmItem } from "./transport-reveal";
+import "./transport-motion.css";
 
 export interface ServiceCardData {
   to: string;
@@ -20,9 +22,10 @@ export interface ServiceCardData {
 export function ServiceCards({ services, fullFrame, sizes = "(max-width: 800px) min(92vw, 520px), 470px" }: { services: readonly ServiceCardData[]; fullFrame?: boolean; sizes?: string }) {
   const { t } = useLocale();
   return (
+    <TransportReveal>
     <div className={services.length === 1 ? "rental-service-cards rental-service-cards--one" : "rental-service-cards"}>
-      {services.map((service) => (
-        <Link key={service.to} to={service.to} className="rental-service-card">
+      {services.map((service, index) => (
+        <Link key={service.to} to={service.to} className="rental-service-card" {...tmItem(index)}>
           <ResponsiveImage src={service.image} alt="" width={640} height={360} sizes={sizes} fullFrame={fullFrame} />
           <span className="rental-service-card__body">
             {service.icon && <span className="rental-service-card__icon" aria-hidden="true"><Icon name={service.icon} /></span>}
@@ -33,5 +36,6 @@ export function ServiceCards({ services, fullFrame, sizes = "(max-width: 800px) 
         </Link>
       ))}
     </div>
+    </TransportReveal>
   );
 }

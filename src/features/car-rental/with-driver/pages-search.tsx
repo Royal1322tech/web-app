@@ -1,3 +1,5 @@
+import { TransportReveal, tmItem } from "../transport-reveal";
+import "../transport-motion.css";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Icon, type IconName } from "@/components/ui/icon";
@@ -116,9 +118,10 @@ export function CarWithDriverResults() {
           {state.status === "error" && <div className={styles.state} role="alert" data-state="error"><strong>{t("Vehicles couldn't be loaded", "تعذر تحميل السيارات")}</strong><span>{t("Please try again.", "يرجى المحاولة مرة أخرى.")}</span><button type="button" className="button button--primary" onClick={() => setAttempt(attempt + 1)}>{t("Try again", "حاول مرة أخرى")}</button></div>}
           {state.status === "done" && shown.length === 0 && <div className={styles.state} data-state="empty"><strong>{t("No vehicles match", "لا توجد سيارات مطابقة")}</strong><span>{all.length ? t("Relax a filter, or change the search.", "خفف إحدى التصفيات أو غيّر البحث.") : t("No vehicle fits this number of passengers and bags. Edit the search.", "لا توجد سيارة تناسب هذا العدد من الركاب والحقائب. عدّل البحث.")}</span>{all.length > 0 && <button type="button" className="button button--outline" onClick={() => setFilters(noFilters)}>{t("Reset all", "إعادة ضبط الكل")}</button>}</div>}
           {state.status === "done" && shown.length > 0 && (
+            <TransportReveal>
             <ul className={styles.results} data-view={view}>
-              {shown.map(({ vehicle, quote }) => (
-                <li key={vehicle.id} className={styles.vehicle} data-vehicle-card={vehicle.id}>
+              {shown.map(({ vehicle, quote }, position) => (
+                <li key={vehicle.id} className={styles.vehicle} data-vehicle-card={vehicle.id} {...tmItem(position)}>
                   <VehicleMedia vehicle={vehicle} />
                   <div className={styles.vehicleBody}>
                     <h3>{bi(vehicle.name)}</h3>
@@ -138,6 +141,7 @@ export function CarWithDriverResults() {
                 </li>
               ))}
             </ul>
+            </TransportReveal>
           )}
         </div>
       </div>

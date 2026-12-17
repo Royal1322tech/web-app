@@ -69,11 +69,11 @@ async function toPayment(page: Page) {
   await page.locator("[data-policy-acknowledgement] input[type=checkbox]").check();
   await button(page, "Continue to Payment Details", "المتابعة إلى بيانات الدفع").click();
 }
-const create = (page: Page) => button(page, "Create draft and transfer request", "إنشاء المسودة وطلب التحويل").click();
+const create = (page: Page) => button(page, "Continue to Bank Transfer", "المتابعة إلى التحويل البنكي").click();
 const panel = (page: Page) => page.locator("[data-bank-transfer]");
 async function sendReceipt(page: Page) {
   await panel(page).locator("input[type=file]").setInputFiles(PNG);
-  await button(page, "Send receipt", "إرسال الإيصال").click();
+  await button(page, "Submit Payment Receipt", "إرسال إيصال الدفع").click();
 }
 
 test("helpers: cents are computed without floating point, and a bad bank snapshot is rejected", () => {
@@ -102,7 +102,7 @@ test("bank transfer is the only method, and the account is shown without choosin
 test("with several accounts one must be chosen", async ({ page }) => {
   const calls = await mock(page, { accounts: () => ({ json: [account, { ...account, id: 2, bank_name: "Second Bank" }] }) });
   await toPayment(page);
-  const submit = button(page, "Create draft and transfer request", "إنشاء المسودة وطلب التحويل");
+  const submit = button(page, "Continue to Bank Transfer", "المتابعة إلى التحويل البنكي");
   await expect(submit).toBeDisabled();
   // Each account is one row: the radio sits beside the bank's name.
   const [radio, name] = await Promise.all([page.locator("[data-bank-accounts] input").first().boundingBox(), page.locator("[data-bank-accounts] strong").first().boundingBox()]);
@@ -172,7 +172,7 @@ test("request → bank details → receipt → Admin review → approval is foll
   await expect(panel(page).locator("input[type=checkbox]")).toHaveCount(0);
   await expect(panel(page).locator("[data-payment-not-live]")).toContainText("Don't send real money.");
 
-  const send = button(page, "Send receipt", "إرسال الإيصال");
+  const send = button(page, "Submit Payment Receipt", "إرسال إيصال الدفع");
   await expect(send).toBeDisabled();
   await panel(page).locator("input[type=file]").setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
   await expect(panel(page).getByRole("alert")).toContainText("JPEG, PNG or WebP");
@@ -208,12 +208,27 @@ test("request → bank details → receipt → Admin review → approval is foll
   expect(multipart).toContain('name="accept_price"\r\n\r\n1');
   expect(multipart).toContain('name="receipt"; filename="receipt.png"');
   await expect(panel(page).locator("input[type=file]")).toHaveCount(0); // no replacement
+  // The pending screen: not confirmed, a five-stage timeline from the backend's state, no upload form.
+  const screen = panel(page).locator("[data-payment-screen=pending]");
+  await expect(screen).toContainText("Your hotel booking is not confirmed yet.");
+  await expect(screen.locator("[data-summary=customer-price]")).toContainText("450.00");
+  await expect(screen.locator("[data-payment-timeline] li")).toHaveCount(5);
+  await expect(screen.locator("[data-stage=receipt]")).toHaveAttribute("data-state", "done");
+  await expect(screen.locator("[data-stage=verification]")).toHaveAttribute("data-state", "current");
+  await expect(screen.locator("[data-stage=confirmed]")).toHaveAttribute("data-state", "upcoming");
+  await expect(screen.locator("[data-receipt-card]")).toBeVisible();
+  await expect(panel(page)).not.toContainText("414.18");
+  await expect(page.getByRole("button", { name: "Submit Payment Receipt" })).toHaveCount(0);
 
   approved = true;
   await page.clock.runFor(16_000);
   await expect(panel(page)).toHaveAttribute("data-bank-transfer", "approved");
-  await expect(panel(page).locator("[data-booking-status]")).toHaveText("Booking status: Not confirmed yet");
-  await expect(panel(page)).toContainText("Approval alone doesn't mean the booking is confirmed.");
+  // Approval alone never reads as a confirmed booking.
+  const after = panel(page).locator("[data-payment-screen=processing]");
+  await expect(after).toContainText("Your hotel booking is not confirmed yet.");
+  await expect(after.locator("[data-stage=verification]")).toHaveAttribute("data-state", "done");
+  await expect(after.locator("[data-stage=supplier]")).toHaveAttribute("data-state", "processing");
+  await expect(after.locator("[data-stage=confirmed]")).toHaveAttribute("data-state", "upcoming");
   expect(calls.confirm).toHaveLength(0);
 
   // Polling is bounded, and leaving the screen ends it.
@@ -222,7 +237,7 @@ test("request → bank details → receipt → Admin review → approval is foll
   await page.clock.runFor(60_000);
   expect(calls.show).toHaveLength(bounded);
   // The booking page follows the same request, by id.
-  await page.getByRole("link", { name: "View booking" }).first().click();
+  await page.getByRole("link", { name: "View My Booking" }).click();
   await expect(panel(page)).toHaveAttribute("data-bank-transfer", "approved");
   expect(calls.instructions).toHaveLength(1);
   await page.getByRole("link", { name: "Back to my bookings" }).click();
@@ -254,7 +269,7 @@ test("a failed upload keeps the file; a lost reply is checked before sending aga
   await expect(panel(page).locator("[data-transfer-failure=validation]")).toContainText("Choose a JPEG, PNG or WebP image");
   await expect(panel(page).locator("[data-receipt-chosen]")).toContainText("receipt.png");
   await expect(page.getByText("SERVER WORDING")).toHaveCount(0);
-  await button(page, "Send receipt", "إرسال الإيصال").click();
+  await button(page, "Try submitting again", "حاول الإرسال مرة أخرى").click();
   // The second reply is lost, but the request shows the receipt arrived: it isn't sent a third time.
   await expect(panel(page)).toHaveAttribute("data-bank-transfer", "pending");
   expect(calls.submit).toHaveLength(2);
@@ -285,9 +300,88 @@ test("a rejected transfer shows the reason and no other way to pay", async ({ pa
   await create(page);
   await sendReceipt(page);
   await expect(panel(page).locator("[data-rejection-reason]")).toContainText("Unreadable receipt");
-  await expect(panel(page)).toContainText("Contact Royal Vacation before transferring again.");
+  await expect(panel(page).locator("[data-payment-screen=rejected]")).toContainText("Don't transfer again until Royal Vacation tells you how to proceed.");
+  await expect(panel(page).locator("[data-stage=verification]")).toHaveAttribute("data-state", "failed");
+  await expect(panel(page).locator("input[type=file]")).toHaveCount(0); // no resubmission is offered
   await expect(page.locator("[data-confirm-view]")).toHaveCount(0);
 });
+
+test("after approval the supplier's real state decides: confirming, confirmed, or not confirmed", async ({ page }) => {
+  let view: Record<string, unknown> = { booking_id: BOOKING, status: "draft", confirmation_state: "processing", confirmed_at: null };
+  await mock(page, {
+    show: () => ({ json: request("approved", { confirmation_state: "processing" }) }),
+    status: () => ({ json: view }),
+  });
+  await toPayment(page);
+  await create(page);
+  await sendReceipt(page);
+  await button(page, "Refresh status", "تحديث الحالة").click();
+  await expect(panel(page).locator("[data-payment-screen=processing]")).toBeVisible();
+  await expect(panel(page).locator("[data-not-confirmed]")).toBeVisible();
+  // The supplier did not confirm: the screen says so and offers support, never a confirmation.
+  view = { booking_id: BOOKING, status: "failed", confirmation_state: "failed", confirmed_at: null };
+  await button(page, "Refresh status", "تحديث الحالة").click();
+  const failed = panel(page).locator("[data-payment-screen=failed]");
+  await expect(failed).toContainText("Booking Not Confirmed");
+  await expect(failed.locator("[data-stage=supplier]")).toHaveAttribute("data-state", "failed");
+  await expect(failed.getByRole("link", { name: "Contact Support" })).toBeVisible();
+});
+
+test("confirmed shows only when status, state and the confirmation time all say so", async ({ page }) => {
+  let confirmed: string | null = null;
+  await mock(page, {
+    show: () => ({ json: request("approved", { confirmation_state: "confirmed" }) }),
+    status: () => ({ json: { booking_id: BOOKING, status: "confirmed", confirmation_state: "confirmed", confirmed_at: confirmed } }),
+  });
+  await toPayment(page);
+  await create(page);
+  await sendReceipt(page);
+  // No confirmation time: not confirmed.
+  await button(page, "Refresh status", "تحديث الحالة").click();
+  await expect(panel(page).locator("[data-payment-screen=approved]")).toBeVisible();
+  await expect(panel(page).locator("[data-payment-screen=confirmed]")).toHaveCount(0);
+  confirmed = "2026-12-17T10:00:00Z";
+  await button(page, "Refresh status", "تحديث الحالة").click();
+  const done = panel(page).locator("[data-payment-screen=confirmed]");
+  await expect(done).toContainText("Booking Confirmed");
+  await expect(done.locator("[data-stage=confirmed]")).toHaveAttribute("data-state", "done");
+  await expect(done.locator("[data-not-confirmed]")).toHaveCount(0);
+});
+
+test("a submitted receipt is not expired by a timer and a refresh keeps the pending screen", async ({ page }) => {
+  await page.clock.install();
+  await mock(page, {
+    instructions: () => ({ status: 201, json: request("instructions", { expires_at: new Date(Date.now() + 120_000).toISOString() }) }),
+    submit: () => ({ json: request("pending", { expires_at: new Date(Date.now() + 120_000).toISOString() }) }),
+  });
+  await toPayment(page);
+  await create(page);
+  await expect(panel(page).locator("[data-transfer-countdown]")).toBeVisible();
+  await expect(panel(page).locator("[data-transfer-expiry-note]")).toContainText("doesn't hold the room");
+  await sendReceipt(page);
+  await page.clock.runFor(10 * 60_000);
+  await expect(panel(page).locator("[data-payment-screen=pending]")).toBeVisible();
+  await expect(panel(page).locator("[data-transfer-expired]")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Booking Confirmed" })).toHaveCount(0);
+});
+
+for (const [width, locale] of [[320, "en"], [390, "ar"], [1440, "en"]] as const) {
+  test(`${locale} ${width}px: the pending screen fits and keeps 44px actions`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mock(page, { locale });
+    await toPayment(page);
+    await create(page);
+    await sendReceipt(page);
+    const screen = panel(page).locator("[data-payment-screen=pending]");
+    await expect(screen).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    for (const control of await screen.locator("a.button, button").all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    }
+    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/pending-${locale}-${width}.png`, fullPage: true });
+  });
+}
 
 for (const width of [320, 768, 1440, 1920]) {
   test(`Arabic ${width}px: the transfer is right to left and fits`, async ({ page }) => {
@@ -306,3 +400,48 @@ for (const width of [320, 768, 1440, 1920]) {
     await page.screenshot({ path: `test-results/bank-transfer-ar-${width}.png`, fullPage: true });
   });
 }
+
+// Visual review only: runs when SHOTS_DIR is set, and writes screenshots of each payment state.
+test("screenshots of every payment state", async ({ browser }) => {
+  test.skip(!process.env.SHOTS_DIR, "set SHOTS_DIR to capture screenshots");
+  test.setTimeout(240_000);
+  const dir = process.env.SHOTS_DIR!;
+  const states: [string, Record<string, unknown>, Record<string, unknown> | null][] = [
+    ["approved", { status: "approved" }, null],
+    ["confirming", { status: "approved", confirmation_state: "processing" }, { booking_id: BOOKING, status: "draft", confirmation_state: "processing", confirmed_at: null }],
+    ["confirmed", { status: "approved", confirmation_state: "confirmed" }, { booking_id: BOOKING, status: "confirmed", confirmation_state: "confirmed", confirmed_at: "2026-12-17T10:00:00Z" }],
+    ["failed", { status: "approved", confirmation_state: "failed" }, { booking_id: BOOKING, status: "failed", confirmation_state: "failed", confirmed_at: null }],
+    ["rejected", { status: "rejected", rejection_reason: "The amount on the receipt doesn't match." }, null],
+  ];
+  for (const [width, locale] of [[1440, "en"], [390, "en"], [390, "ar"]] as const) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    const stateNow = { current: states[0] };
+    await mock(page, {
+      locale,
+      show: () => ({ json: request(String(stateNow.current[1].status), stateNow.current[1]) }),
+      status: () => ({ json: stateNow.current[2] ?? { booking_id: BOOKING, status: "draft", confirmation_state: null, confirmed_at: null } }),
+    });
+    await toPayment(page);
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: `${dir}/01-review-${locale}-${width}.png`, fullPage: true });
+    await create(page);
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: `${dir}/02-instructions-${locale}-${width}.png`, fullPage: true });
+    await panel(page).locator("input[type=file]").setInputFiles(PNG);
+    await expect(panel(page).locator("[data-receipt-chosen]")).toBeVisible();
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: `${dir}/03-receipt-preview-${locale}-${width}.png`, fullPage: true });
+    await sendReceipt(page);
+    await expect(panel(page).locator("[data-payment-screen=pending]")).toBeVisible();
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: `${dir}/04-pending-${locale}-${width}.png`, fullPage: true });
+    for (const state of states) {
+      stateNow.current = state;
+      await page.goto(`${APP}/bookings/${BOOKING}`);
+      await expect(panel(page).locator("[data-payment-screen]")).toHaveAttribute("data-payment-status", String(state[1].status));
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: `${dir}/05-${state[0]}-booking-${locale}-${width}.png`, fullPage: true });
+    }
+    await page.close();
+  }
+});
