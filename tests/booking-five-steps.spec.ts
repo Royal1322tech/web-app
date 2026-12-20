@@ -46,6 +46,8 @@ async function mock(page: Page, options: { locale?: "en" | "ar"; status?: () => 
     if (path === "/api/v1/b2b/customers" && request.method() === "GET") { calls.customers.push(request); return reply(customers); }
     if (path === "/api/v1/b2b/bookings/draft") { calls.draft.push(request); return reply(draft, 201); }
     if (/\/bookings\/[^/]+\/confirm$/.test(path)) { calls.confirm.push(request); return reply({}, 500); }
+    // Step 4 reads the wallet balance (read-only) to show the Royal Wallet card.
+    if (path === "/api/v1/b2b/finance") return reply({ account: { currency: "USD", wallet_cents: 100000, wallet_reserved_cents: 0, wallet_available_cents: 100000, credit_limit_cents: 0, credit_used_cents: 0, credit_available_cents: 0, credit_frozen: false, total_available_cents: 100000 }, entries: [] });
     if (path === "/api/v1/b2b/wallet-topups/bank-accounts") return reply([account]);
     if (path === "/api/v1/b2b/wallet-topups/instructions") return reply(transfer("instructions"), 201);
     if (path === "/api/v1/b2b/wallet-topups/41/submit") return reply(transfer("pending"));
@@ -114,13 +116,16 @@ test.describe("five booking steps (mocked API)", () => {
     await toPolicy(page);
     await toPayment(page);
 
-    // 4. Payment details: the bank transfer is the only method.
+    // 4. Payment details: Royal Wallet and Bank Transfer are the two methods, and neither is preselected.
     await expect(current(page)).toContainText("Payment Details");
-    await expect(page.locator("[data-payment-method]")).toHaveCount(1);
+    await expect(page.locator("[data-payment-method]")).toHaveCount(2);
+    await expect(page.locator("[data-payment-method=wallet]")).toContainText("Royal Wallet");
     await expect(page.locator("[data-payment-method=bank-transfer]")).toContainText("Bank Transfer");
+    await expect(page.locator('[data-payment-method] input[name$="-method"]:checked')).toHaveCount(0);
+    await page.locator("[data-payment-method=bank-transfer] > label").click();
     await expect(page.locator("[data-booking-step=payment]")).not.toContainText(/Payments aren't live yet|Don't send real money/);
     await expect(page.locator("[data-bank-accounts]")).toContainText("Test Bank");
-    await expect(page.locator("[data-booking-step=payment]")).not.toContainText(/wallet|InstaPay|Fawry|Card/i);
+    await expect(page.locator("[data-booking-step=payment]")).not.toContainText(/InstaPay|Fawry|Card/i);
     await expect(page.locator("[data-price=agency-preview]")).toHaveCount(0);
     await expect(page.locator("[data-booking-step=payment]")).not.toContainText("USD 103.00");
     await expect(page.locator("[data-price=customer-preview]")).toContainText("USD 108.15");
@@ -206,6 +211,7 @@ test.describe("five booking steps (mocked API)", () => {
       await fillGuest(page);
       await toPolicy(page);
       await toPayment(page);
+      await page.locator("[data-payment-method=bank-transfer] > label").click();
       await button(page, "Continue to Bank Transfer", "المتابعة إلى التحويل البنكي").click();
       const card = page.locator("[data-draft-state=created]");
       await expect(card).toBeVisible();

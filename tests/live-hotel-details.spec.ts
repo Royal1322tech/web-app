@@ -74,9 +74,11 @@ test.describe("hotel discovery in the original layout (mocked API)", () => {
     await expect(page.locator("dl[aria-label='Your stay']")).toContainText("1 room, 2 adults");
     await page.getByText("View More").click();
     await expect(page.locator("[data-overview=not-provided]")).toBeVisible();
-    await page.locator("[data-alternative-dates=unavailable] summary").click();
-    await expect(page.locator("[data-alternative-dates=unavailable]")).toContainText("aren't available yet");
-    // The empty "Price by date" section is gone; the alternative-dates note stays while the feature is off.
+    // Alternative dates are hidden for now: no section, heading or "not available" notice, and Rooms & Boards stays.
+    await expect(page.locator("[data-alternative-dates]")).toHaveCount(0);
+    await expect(page.getByText(/Alternative Date|nearby dates/i)).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Rooms & Boards" })).toBeVisible();
+    // The empty "Price by date" section is gone.
     await expect(page.locator("[data-price-chart]")).toHaveCount(0);
     await expect(page.getByText("Price by date")).toHaveCount(0);
     // Rooms & Boards: the live rates, filtered by the boards they actually have.

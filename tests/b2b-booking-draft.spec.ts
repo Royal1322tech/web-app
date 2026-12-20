@@ -42,6 +42,7 @@ async function mockFlow(page: Page, draft: Handler, options: { prebook?: Record<
     if (path.endsWith("/rooms/select")) return route.fulfill({ headers: cors, json: { selection_token: "b".repeat(48), expires_in_seconds: 600, room_name: "Test Room", price, next_step: "prebook" } });
     if (path.endsWith("/rooms/prebook")) return route.fulfill({ headers: cors, json: { status: "rechecked", review_token: REVIEW, expires_in_seconds: 600, price_changed: false, review_required: true, room_name: "Test Room", price, booking_enabled: false, message: "Room rechecked; review required.", ...options.prebook } });
     if (path === "/api/v1/b2b/customers" && request.method() === "GET") return route.fulfill({ headers: cors, json: customers });
+    if (path === "/api/v1/b2b/wallet-topups/bank-accounts") return route.fulfill({ headers: cors, json: [{ id: 1, bank_name: "Test Bank", account_name: "Royal Test Account", account_number: "000123456789", iban: "EG000000000000000000000000001" }] });
     for (const [key, pattern] of [["confirm", /^\/api\/v1\/b2b\/bookings\/[^/]+\/confirm$/], ["status", /^\/api\/v1\/b2b\/bookings\/[^/]+\/status$/], ["finance", /^\/api\/v1\/b2b\/finance$/]] as const) {
       const handler = options[key];
       if (handler && pattern.test(path)) {
@@ -76,12 +77,15 @@ async function toReview(page: Page, rooms = ROOMS) {
 }
 const continueFromGuests = (page: Page) => page.getByRole("button", { name: /^(Continue to cancellation policy|المتابعة إلى سياسة الإلغاء)$/ }).click();
 /** Step 2 → step 3 (Cancellation policy) → step 4 (Payment details), where the draft is created. */
-async function toPayment(page: Page) {
+async function toPayment(page: Page, chooseBank = true) {
   await continueFromGuests(page);
   // Step 3 asks to confirm the (unsupplied) cancellation information was reviewed.
   await page.locator("[data-policy-acknowledgement] input[type=checkbox]").check();
   await page.getByRole("button", { name: /^(Continue to Payment Details|المتابعة إلى بيانات الدفع)$/ }).click();
   await expect(page.locator("[data-booking-step=payment]")).toBeVisible();
+  // Two methods are offered and none is preselected. These specs exercise the draft request itself, which
+  // "Continue to Bank Transfer" creates; the wallet path has its own spec (wallet-payment.spec.ts).
+  if (chooseBank) await page.locator('[data-payment-method="bank-transfer"] > label').click();
 }
 async function chooseCustomer(page: Page) {
   await page.locator("[data-customer-picker]").getByRole("radio", { name: "Nour Adel" }).check();
@@ -122,10 +126,10 @@ test.describe("booking draft (mocked API)", () => {
     await expect(page.locator("[data-guest]")).toHaveCount(4);
     await fillNames(page, FOUR);
     await toPayment(page);
-    await page.getByRole("button", { name: "Create booking draft" }).click();
+    await page.getByRole("button", { name: "Continue to Bank Transfer" }).click();
     await expect(page.getByRole("heading", { name: "Booking Draft Created" })).toBeFocused();
     // The compact draft card drops the long description; the note under it states the unpaid status.
-    await expect(page.locator("[data-transfer-not-requested]")).toContainText("This draft isn't paid or confirmed.");
+    await expect(page.locator("[data-draft-state=created]")).toContainText("The hotel booking isn't confirmed yet.");
     await expect(page.getByText("HTL-TEST0000000001")).toBeVisible();
     await expect(page.getByRole("link", { name: "View booking" })).toHaveAttribute("href", "/bookings/b6f0c1d2-0000-4000-8000-000000000001");
     await expect(page.locator("body")).not.toContainText(confirmedWords);
@@ -159,7 +163,7 @@ test.describe("booking draft (mocked API)", () => {
     await fillNames(page, FOUR);
     await page.locator("[data-guest]").nth(2).getByLabel("Lead guest").check();
     await toPayment(page);
-    await page.getByRole("button", { name: "Create booking draft" }).click();
+    await page.getByRole("button", { name: "Continue to Bank Transfer" }).click();
     await expect(page.getByRole("heading", { name: "Booking Draft Created" })).toBeVisible();
     expect(calls.draft[0].postDataJSON().guests.map((guest: { is_lead: boolean }) => guest.is_lead)).toEqual([false, false, true, false]);
     await expect(page.locator("[data-guest=r1-c0]").getByLabel("Lead guest")).toHaveCount(0);
@@ -184,7 +188,7 @@ test.describe("booking draft (mocked API)", () => {
     await expect(page.getByText("Enter an email or a phone number.")).toBeVisible();
     await picker.getByLabel("Phone").fill("+201001234567");
     await toPayment(page);
-    await page.getByRole("button", { name: "Create booking draft" }).click();
+    await page.getByRole("button", { name: "Continue to Bank Transfer" }).click();
     await expect(page.getByRole("heading", { name: "Booking Draft Created" })).toBeVisible();
     const body = calls.draft[0].postDataJSON();
     expect(body.customer).toEqual({ first_name: "Hana", last_name: "Fouad", phone: "+201001234567" });
@@ -209,8 +213,8 @@ test.describe("booking draft (mocked API)", () => {
     await toReview(page);
     await fillNames(page, FOUR);
     await toPayment(page);
-    await page.getByRole("button", { name: "Create booking draft" }).dblclick();
-    await expect(page.getByRole("button", { name: "Creating draft…" })).toBeDisabled();
+    await page.getByRole("button", { name: "Continue to Bank Transfer" }).dblclick();
+    await expect(page.getByRole("button", { name: "Preparing your transfer…" })).toBeDisabled();
     release();
     await expect(page.getByRole("heading", { name: "Booking Draft Created" })).toBeVisible();
     expect(calls.draft).toHaveLength(1);
@@ -221,7 +225,7 @@ test.describe("booking draft (mocked API)", () => {
     await toReview(page);
     await fillNames(page, FOUR);
     await toPayment(page);
-    const button = page.getByRole("button", { name: "Create booking draft" });
+    const button = page.getByRole("button", { name: "Continue to Bank Transfer" });
     await button.click();
     await expect(page.locator("[data-draft-failure=network]")).toBeVisible();
     await button.click();
@@ -247,7 +251,7 @@ test.describe("booking draft (mocked API)", () => {
     await toReview(page);
     await fillNames(page, FOUR);
     await toPayment(page);
-    await page.getByRole("button", { name: "Create booking draft" }).click();
+    await page.getByRole("button", { name: "Continue to Bank Transfer" }).click();
     await expect(page.locator("[data-draft-failure=expired]")).toHaveText("This price check has expired. Refresh the rates and choose the room again.");
     await expect(page.getByText("Review expired. Please prebook again.")).toHaveCount(0);
     await page.locator("[data-booking-step=payment]").getByRole("button", { name: "Refresh rates" }).click();
@@ -265,7 +269,7 @@ test.describe("booking draft (mocked API)", () => {
       await toReview(page);
       await fillNames(page, FOUR);
       await toPayment(page);
-      await page.getByRole("button", { name: "Create booking draft" }).click();
+      await page.getByRole("button", { name: "Continue to Bank Transfer" }).click();
       await expect(page.locator(`[data-draft-failure=${kind}]`)).toHaveText(text);
       await expect(page.getByText("SERVER WORDING")).toHaveCount(0);
     });
@@ -276,7 +280,7 @@ test.describe("booking draft (mocked API)", () => {
     await toReview(page);
     await fillNames(page, FOUR);
     await toPayment(page);
-    await page.getByRole("button", { name: "Create booking draft" }).click();
+    await page.getByRole("button", { name: "Continue to Bank Transfer" }).click();
     await expect(page.locator("[data-draft-failure=validation]")).toBeVisible();
     await expect(page.locator("[data-guest=r0-a1]").getByText("Check this name.")).toBeVisible();
     await expect(page.locator("[data-guest=r1-c0]").getByText("Check this name.")).toBeVisible();
@@ -288,9 +292,9 @@ test.describe("booking draft (mocked API)", () => {
     await toReview(page);
     await fillNames(page, FOUR);
     await toPayment(page);
-    await page.getByRole("button", { name: "Create booking draft" }).click();
+    await page.getByRole("button", { name: "Continue to Bank Transfer" }).click();
     await expect(page.locator("[data-draft-failure=rate_limited]")).toContainText(/You can try again in 0:4[45]/);
-    await expect(page.getByRole("button", { name: "Create booking draft" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Continue to Bank Transfer" })).toBeDisabled();
     expect(calls.draft).toHaveLength(1);
   });
 
@@ -299,7 +303,7 @@ test.describe("booking draft (mocked API)", () => {
     await toReview(page);
     await fillNames(page, FOUR);
     await toPayment(page);
-    await page.getByRole("button", { name: "Create booking draft" }).click();
+    await page.getByRole("button", { name: "Continue to Bank Transfer" }).click();
     await expect(page).toHaveURL(/\/login/);
     expect(await page.evaluate(() => sessionStorage.getItem("royal-travel.b2b-session.v1"))).toBeNull();
   });
@@ -331,7 +335,7 @@ test.describe("booking draft (mocked API)", () => {
     await row.getByLabel("الاسم الأول").fill("ليلى");
     await row.getByLabel("اسم العائلة").fill("حسن");
     await toPayment(page);
-    await page.getByRole("button", { name: "إنشاء مسودة حجز" }).click();
+    await page.getByRole("button", { name: "المتابعة إلى التحويل البنكي" }).click();
     await expect(page.getByRole("heading", { name: "تم إنشاء مسودة الحجز" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
@@ -754,9 +758,10 @@ test.describe("booking confirmation (mocked API)", () => {
     await mockFlow(page, () => created, { prebook: { price: { ...price, currency: "EGP" } } });
     await toReview(page);
     await fillNames(page, FOUR);
-    await toPayment(page);
+    await toPayment(page, false);
     await expect(page.locator("[data-confirm-blocked=currency]")).toBeVisible();
     await expect(page.locator("[data-bank-accounts]")).toHaveCount(0);
+    // Neither method can take a non-USD booking, so only the unpaid draft can be saved.
     await expect(page.getByRole("button", { name: "Create booking draft" })).toBeEnabled();
   });
 
@@ -779,7 +784,7 @@ test.describe("special requests on the draft (mocked API, docs/b2b-special-reque
   const LABELS = ["King size bed", "Twin beds", "Honeymoon", "Early check-in", "Late check-out", "MICE group", "Non-smoking room", "High floor", "Connecting rooms"];
   async function submitDraft(page: Page) {
     await toPayment(page);
-    await page.getByRole("button", { name: "Create booking draft" }).click();
+    await page.getByRole("button", { name: "Continue to Bank Transfer" }).click();
     await expect(page.getByRole("heading", { name: "Booking Draft Created" })).toBeVisible();
   }
 
@@ -944,7 +949,7 @@ test.describe("special requests on the draft (mocked API, docs/b2b-special-reque
     }
     await expect(page.locator("[data-guest]").nth(1)).toHaveAttribute("data-lead", /.*/);
     await toPayment(page);
-    await page.getByRole("button", { name: "إنشاء مسودة حجز" }).click();
+    await page.getByRole("button", { name: "المتابعة إلى التحويل البنكي" }).click();
     await expect.poll(() => calls.draft.length).toBe(1);
     const body = calls.draft[0].postDataJSON();
     expect(body.special_requests).toBe(`Late check-out\n${text}`);
@@ -963,7 +968,7 @@ test.describe("special requests on the draft (mocked API, docs/b2b-special-reque
     await chip(page, "mice_group").click();
     await field(page).fill("Sea view please");
     await toPayment(page);
-    await page.getByRole("button", { name: "Create booking draft" }).click();
+    await page.getByRole("button", { name: "Continue to Bank Transfer" }).click();
     const errors = page.locator("[data-special-requests] [data-requests-error] li");
     await expect(errors).toHaveText([first, second]);
     await expect(field(page)).toHaveAttribute("aria-invalid", "true");

@@ -37,7 +37,7 @@ import { HotelSearchForm } from "@/features/home/components/hotel-search-form";
 import { CollapsibleSearch } from "./collapsible-search";
 import { AlternativeDatesSection } from "./alternative-dates-section";
 import { alternativeDatesSource, shiftedStay } from "../lib/alternative-dates";
-import { AlternativeDates, HotelsYouMayLike, LiveHotelIntro } from "./live-hotel-details";
+import { HotelsYouMayLike, LiveHotelIntro } from "./live-hotel-details";
 import { readStayQuery, stayQuery } from "../lib/stay-query";
 import type { TransferStatus } from "@/features/finance/bank-transfer";
 import { BookingDraftForm, type BookingStage } from "./booking-draft-form";
@@ -113,9 +113,10 @@ export function HotelRoomsPage() {
                 <span aria-hidden="true"><Icon name="bed" /></span>
                 <div><h2 id="rooms-boards">{t("Rooms & Boards", "الغرف والوجبات")}</h2><p>{t("Live rates for your stay. Prices are confirmed by the price check when you choose a room.", "أسعار مباشرة لإقامتك. تتأكد الأسعار بالتحقق من السعر عند اختيار غرفة.")}</p></div>
               </div>
-              {browsing && (altSource
-                ? <AlternativeDatesSection key={stayQuery(criteria)} source={altSource} selectedDate={criteria.checkIn} onSelect={(date) => navigate(roomsPath(hid, stayQuery(shiftedStay(criteria, date))), { state: location.state })} />
-                : <AlternativeDates />)}
+              {/* Alternative dates are hidden for now (production readiness, owner 2026-12-20): nothing is shown, not even a
+                  "not available" notice, unless a day source exists. Only the mocked test build has one; the section, its
+                  chart and the source code stay in place for when daily prices exist. */}
+              {browsing && altSource && <AlternativeDatesSection key={stayQuery(criteria)} source={altSource} selectedDate={criteria.checkIn} onSelect={(date) => navigate(roomsPath(hid, stayQuery(shiftedStay(criteria, date))), { state: location.state })} />}
             {/* Keyed by the request: new dates, guests, language or currency start again and drop every token. */}
             <RoomsFlow
               key={`${hid}:${JSON.stringify(request)}`}
@@ -629,6 +630,8 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
   const [stage, setStage] = useState<BookingStage>(1);
   const [reached, setReached] = useState<BookingStage>(1);
   const [draftCreated, setDraftCreated] = useState(false);
+  // A wallet payment goes straight to the Result step: the confirmation is already on its way.
+  const [paidWith, setPaidWith] = useState<"wallet" | "bank_transfer" | null>(null);
   const [confirmView, setConfirmView] = useState<ConfirmationView>("draft");
   // A receipt that is in (pending, approved or rejected) is the end of the payment step, whatever the booking says yet.
   const [transferStatus, setTransferStatus] = useState<TransferStatus | null>(null);
@@ -645,10 +648,10 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
   const policySummary = policyLine(checkedPolicy, kind, locale, t);
   const stageHeading = useRef<HTMLHeadingElement>(null);
   // The Result step opens when the backend reports a receipt received, or a booking that is no longer a plain draft. It never says "confirmed" by itself.
-  const resultReady = confirmView !== "draft" || (transferStatus !== null && transferStatus !== "instructions");
+  const resultReady = confirmView !== "draft" || paidWith === "wallet" || (transferStatus !== null && transferStatus !== "instructions");
   const shown: BookingStage = draftCreated && resultReady ? 5 : draftCreated ? 4 : stage;
   const go = useCallback((next: BookingStage) => { setStage(next); setReached((current) => (next > current ? next : current)); }, []);
-  const onCreated = useCallback(() => { setDraftCreated(true); setReached(4); }, []);
+  const onCreated = useCallback((method: "wallet" | "bank_transfer") => { setPaidWith(method); setDraftCreated(true); setReached(4); }, []);
   // Moving between steps puts focus on the new step's heading (the first view keeps it on the page heading).
   const firstStage = useRef(true);
   useEffect(() => {
@@ -778,7 +781,7 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
               onConfirmView={setConfirmView}
               onTransferStatus={setTransferStatus}
               prices={{ customer: latest.amount, agency: latest.agencyAmount ?? null, currency: latest.currency }}
-              stay={{ roomName: roomName ?? null, hotelName: summary?.name ?? null, checkin: request.checkin, checkout: request.checkout, cancellation: [policySummary.title, policySummary.detail].filter(Boolean).join(" · ") }}
+              stay={{ roomName: roomName ?? null, hotelName: summary?.name ?? null, hotelAddress: summary?.address ?? null, hotelImage: hotelImage ?? null, mealName: step.rate.meal_name ? mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en") : null, checkin: request.checkin, checkout: request.checkout, cancellation: [policySummary.title, policySummary.detail].filter(Boolean).join(" · ") }}
             />
           )}
         </div>

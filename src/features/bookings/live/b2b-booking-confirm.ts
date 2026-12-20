@@ -5,8 +5,8 @@ import { ApiError, apiRequest } from "@/lib/api/client";
  * Booking confirmation and status (API release 2026-11-25, backend 4fddcfe). USD only; sandbox only.
  *
  * POST /api/v1/b2b/bookings/{booking}/confirm  { accept_price: true }
- *   Permission bookings.create, 5 a minute. Charges the company wallet the draft's
- *   agency_purchase_price and asks the supplier to finish. HTTP 200 doesn't mean confirmed: read
+ *   Permission bookings.create, 5 a minute. Charges the company wallet and asks the supplier to finish.
+ *   The backend deducts the full Customer Selling Price (owner, 2026-12-20); the debit is the backend's alone. HTTP 200 doesn't mean confirmed: read
  *   `status` and `confirmation_state`. Calling it again for a processing or finish_unknown attempt
  *   reconciles that same attempt (it doesn't start another one).
  *   422 errors.wallet: not enough wallet funds. 409: already confirming, or a legacy draft without

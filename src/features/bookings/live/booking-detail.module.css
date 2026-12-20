@@ -23,15 +23,35 @@
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
 .toolbar :global(.button) { min-height: 44px; }
 
-.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); grid-template-areas: "confirm info" "cancel info" "guests info" "tickets info" "timeline info"; gap: var(--space-4); align-items: start; }
-.areaConfirm { display: grid; grid-area: confirm; gap: var(--space-4); min-width: 0; }
-.areaCancel { grid-area: cancel; min-width: 0; }
-.areaInfo { grid-area: info; min-width: 0; }
-.areaGuests { grid-area: guests; }
-.areaTickets { grid-area: tickets; min-width: 0; }
-/* Guests, then the special request when the booking has one: one grid area, so no empty row. */
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: var(--space-4); align-items: start; }
+.mainCol { display: grid; grid-column: 1; grid-row: 1; gap: var(--space-4); min-width: 0; }
+.areaConfirm { display: grid; gap: var(--space-4); min-width: 0; }
+.areaCancel { display: grid; gap: var(--space-4); min-width: 0; }
+.areaInfo { grid-column: 2; grid-row: 1; display: grid; gap: var(--space-4); min-width: 0; align-self: start; }
+/* The destructive action stays visibly apart from the information around it. */
+.dangerZone { border: 1px solid #f0b9bf; border-radius: 16px; background: #fffafa; }
+.dangerZone > section { border-color: transparent; background: transparent; }
 .guestsStack { display: grid; gap: var(--space-4); min-width: 0; }
-.areaTimeline { grid-area: timeline; }
+
+.copy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding-inline: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--royal, #0e4d92); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.copy svg { width: 16px; height: 16px; }
+.copy[data-copied] { border-color: var(--success); color: var(--success); }
+.copy:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.refRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.headHotel { color: var(--muted); font-size: var(--font-size-sm); font-weight: 600; overflow-wrap: anywhere; }
+.coverImage { display: block; width: 100%; height: 100%; object-fit: cover; }
+.noPhotoFrame { display: grid; place-items: center; width: 100%; height: 100%; background: var(--subtle, #edf3f9); color: #6b7a8c; }
+.noPhotoFrame svg { width: 36px; height: 36px; }
+.address { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+.address svg { flex: none; width: 15px; height: 15px; margin-block-start: 3px; }
+.inlineError { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #fff4e5; color: #6b4200; font-size: var(--font-size-sm); }
+.policyBody { display: grid; gap: 8px; }
+.policyBadge { width: fit-content; padding: 4px 12px; border-radius: 999px; background: var(--subtle, #edf3f9); color: var(--navy); font-size: 14px; font-weight: 700; }
+.policyBadge[data-tone="good"] { background: var(--success-bg, #e7f6ef); color: var(--success, #12684d); }
+.policyBadge[data-tone="warn"] { background: #fff4e5; color: #7a4a00; }
+.policyBadge[data-tone="bad"] { background: #fde8e8; color: #9b1c2e; }
+.policyDeadline { color: var(--navy); font-weight: 600; }
+.toolbar svg { width: 16px; height: 16px; }
 
 .cover { overflow: hidden; aspect-ratio: 16 / 9; border-radius: 12px; }
 .facts { display: grid; margin: 0; }
@@ -52,8 +72,10 @@
 .timeline strong { color: var(--navy); }
 .timeline small { color: var(--muted); }
 
+/* One column: the hotel and stay come first (they are first in the markup), then the rest. */
 @media (max-width: 1023px) {
-  .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "confirm" "cancel" "info" "guests" "tickets" "timeline"; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .mainCol, .areaInfo { grid-column: 1; grid-row: auto; }
 }
 @media (max-width: 479px) {
   .stay { grid-template-columns: repeat(2, minmax(0, 1fr)); }

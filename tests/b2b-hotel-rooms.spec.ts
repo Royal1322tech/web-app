@@ -384,6 +384,23 @@ test.describe("rooms → price check → review (mocked API)", () => {
     expect(await page.evaluate(() => sessionStorage.getItem("royal-travel.b2b-session.v1"))).toBeNull();
   });
 
+  for (const locale of ["en", "ar"] as const) {
+    test(`Alternative Date is hidden for now (${locale}): no section, notice or placeholder, and Rooms & Boards stays`, async ({ page }) => {
+      await mockFlow(page, { ...ok, rooms: () => roomsReply([rate(0), rate(1)]) }, locale);
+      for (const width of [390, 768, 1280, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(roomsUrl());
+        await expect(page.getByRole("heading", { name: locale === "ar" ? "الغرف والوجبات" : "Rooms & Boards" })).toBeVisible();
+        await expect(state(page)).toHaveAttribute("data-rooms-state", "rates");
+        await expect(page.locator("[data-alternative-dates], [data-price-chart]")).toHaveCount(0);
+        await expect(page.locator("main")).not.toContainText(/Alternative Dates?|nearby dates|Price by date|التواريخ البديلة|تواريخ قريبة|السعر حسب التاريخ|قريبًا|coming soon/i);
+        // Room selection still works.
+        await expect(page.getByRole("button", { name: locale === "ar" ? "اختيار الغرفة" : "Select room" }).first()).toBeEnabled();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${locale} ${width}px`).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+
   test("an empty room list says so", async ({ page }) => {
     await mockFlow(page, { ...ok, rooms: () => roomsReply([]) });
     await page.goto(roomsUrl());

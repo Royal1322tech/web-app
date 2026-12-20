@@ -7,7 +7,12 @@ import { ApiError } from "@/lib/api/client";
 import { useLocale } from "@/features/localization/locale-provider";
 import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
 import { BankAccountChoice, chosenAccount } from "@/features/finance/bank-account-choice";
-import type { TransferStatus } from "@/features/finance/bank-transfer";
+import { amountToCents, type TransferStatus } from "@/features/finance/bank-transfer";
+import { PaymentMethods, type PaymentMethod } from "@/features/finance/payment-methods";
+import { WALLET_PAYMENT_CURRENCY, useWalletBalance, walletIsStale, walletReadiness, walletSupportsCurrency } from "@/features/finance/wallet-balance";
+import { writeStaySnapshot } from "@/features/bookings/lib/stay-snapshot";
+import type { ConfirmedStay } from "@/features/bookings/live/booking-confirmed-view";
+import { WalletBookingResult } from "@/features/bookings/live/wallet-booking-result";
 import { BankTransferPanel } from "@/features/finance/bank-transfer-panel";
 import { useBankAccounts } from "@/features/finance/use-bank-accounts";
 import { SpecialRequestsField } from "@/features/bookings/special-requests-field";
@@ -34,7 +39,6 @@ import {
   type DraftGuest,
 } from "../api/b2b-booking-draft";
 import type { RoomsRequest } from "../api/b2b-hotel-rooms";
-import bankStyles from "@/features/finance/bank-transfer.module.css";
 import styles from "./hotel-rooms-page.module.css";
 
 /** Wall-clock time for event handlers (kept out of render). */
@@ -85,14 +89,15 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
   /** The booking step on screen; this renders guest details (2), payment details (4) and the outcome (4–5). */
   stage: BookingStage;
   onStage: (stage: BookingStage) => void;
-  onCreated: () => void;
+  /** Told which payment method the created draft is for, so the Result step can open. */
+  onCreated: (method: PaymentMethod) => void;
   onConfirmView: (view: ConfirmationView) => void;
   /** Told the bank transfer's status, so the Result step can open once a receipt is in. */
   onTransferStatus?: (status: TransferStatus) => void;
   /** The confirmed prices from the price check, exactly as sent (null when not provided). */
   prices: { customer: string; agency: string | null; currency: string };
   /** Display only, for the payment step's booking review; no business logic depends on it. */
-  stay?: { roomName: string | null; hotelName?: string | null; checkin: string; checkout: string; cancellation?: string };
+  stay?: { roomName: string | null; hotelName?: string | null; hotelAddress?: string | null; hotelImage?: string | null; mealName?: string | null; checkin: string; checkout: string; cancellation?: string };
 }) {
   const { t, locale } = useLocale();
   const b2b = useB2BSession();
@@ -115,14 +120,32 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
   const [failure, setFailure] = useState<{ kind: DraftFailure; text: string; retryAfter?: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<DraftCreated | null>(null);
-  // The test bank transfer is the only way to pay (owner, 2026-12-13): the account is chosen before the draft.
+  // Royal Wallet and Bank Transfer are the two ways to pay (owner, 2026-12-20). Choosing one sends nothing:
+  // the draft is created only by the pay button, and the bank account is chosen before it.
   const usd = prices.currency === "USD";
+  const [choice, setChoice] = useState<PaymentMethod | null>(null);
+  const [payWith, setPayWith] = useState<PaymentMethod | null>(null);
+  // The created wallet booking is held back, not confirmed, when its price differs from the one the customer accepted.
+  const [priceChanged, setPriceChanged] = useState(false);
+  const [walletNotice, setWalletNotice] = useState<"changed" | "unavailable" | null>(null);
   const [accountId, setAccountId] = useState<number | null>(null);
   const [transferAccount, setTransferAccount] = useState<number | null>(null);
   const bankAccounts = useBankAccounts(usd && stage === 4 && !created, locale === "ar" ? "ar" : "en");
   const account = chosenAccount(bankAccounts.state, accountId);
   const canTransfer = usd && bankAccounts.state.status === "ready";
   const loadingAccounts = usd && (bankAccounts.state.status === "idle" || bankAccounts.state.status === "loading");
+  const walletSupported = walletSupportsCurrency(prices.currency);
+  const { balance, refresh: refreshBalance } = useWalletBalance(walletSupported && stage === 4 && !created);
+  const bankBlocked = !usd || bankAccounts.state.status === "unavailable";
+  // One usable method needs no choosing; with both, nothing is chosen until the customer does.
+  const method: PaymentMethod | null = choice === "wallet" && walletSupported ? "wallet"
+    : choice === "bank_transfer" && !bankBlocked ? "bank_transfer"
+    : walletSupported && bankBlocked ? "wallet"
+    : !walletSupported && !bankBlocked ? "bank_transfer"
+    : null;
+  const walletCurrencyOk = balance.status !== "ready" || balance.currency === WALLET_PAYMENT_CURRENCY;
+  const readiness = balance.status !== "ready" ? null : !walletCurrencyOk ? "insufficient" as const : walletReadiness(balance.availableCents, prices.customer);
+  const walletBlocksPay = readiness === "insufficient" || readiness === "zero" || balance.status === "loading" || balance.status === "idle" || balance.status === "error";
   const [customer, setCustomer] = useState<CustomerChoice>(restored?.customer ?? { mode: "existing", customer: null });
   useEffect(() => {
     remembered = created ? null : { scope, value: { contact, customer, names, lead, requests } };
@@ -132,6 +155,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
   const pending = useRef(false);
   const submitted = useRef<{ payload: string; key: string } | null>(null);
   const formId = useId();
+  const snapshotScope = identity ? `${identity.company.id}:${identity.user.id}` : "";
   const successRef = useRef<HTMLHeadingElement>(null);
   const paymentRef = useRef<HTMLHeadingElement>(null);
   // A field to focus once the guest details are back on screen (after a check from the payment step).
@@ -144,12 +168,55 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
     const timer = setInterval(() => setNow(clock()), 1000);
     return () => clearInterval(timer);
   }, [wait]);
+  // A wallet balance older than two minutes is flagged as possibly out of date.
+  useEffect(() => {
+    if (method !== "wallet" || balance.status !== "ready") return;
+    const timer = setInterval(() => setNow(clock()), 30_000);
+    return () => clearInterval(timer);
+  }, [method, balance.status]);
+  const balanceStale = balance.status === "ready" && walletIsStale(balance.readAt, now);
   useEffect(() => { if (created) successRef.current?.focus(); }, [created]);
   useEffect(() => {
     if (stage === 2 && pendingFocus.current) { pendingFocus.current()?.focus(); pendingFocus.current = null; }
     if (stage === 4 && !created) paymentRef.current?.focus();
   }, [stage, created]);
 
+  const leadName = [names[lead]?.first, names[lead]?.last].filter(Boolean).join(" ");
+  const reviewRequests = combineSpecialRequests(requests);
+  const nightCount = stay ? Math.round((Date.parse(stay.checkout) - Date.parse(stay.checkin)) / 86_400_000) : null;
+  const confirmedStay: ConfirmedStay | null = stay ? {
+    hotelName: stay.hotelName ?? null,
+    address: stay.hotelAddress ?? null,
+    image: stay.hotelImage ?? null,
+    roomName: stay.roomName,
+    mealName: stay.mealName ?? null,
+    checkin: stay.checkin,
+    checkout: stay.checkout,
+    nights: nightCount && Number.isFinite(nightCount) && nightCount > 0 ? nightCount : null,
+    rooms: occupancy.length,
+    adults: occupancy.reduce((sum, room) => sum + room.adults, 0),
+    children: occupancy.reduce((sum, room) => sum + room.children.length, 0),
+    leadGuest: leadName || null,
+    requests: reviewRequests || null,
+  } : null;
+  if (created && payWith === "wallet" && confirmedStay) {
+    return (
+      <div className={styles.draftDoneGroup} data-booking-step="result">
+        <p className={styles.stepEyebrow}>{t("05 · RESULT", "٠٥ · النتيجة")}</p>
+        <WalletBookingResult
+          bookingId={created.booking_id}
+          bookingNo={created.booking_no}
+          orderNo={created.order_no}
+          customerTotal={prices.customer}
+          currency={created.currency ?? prices.currency}
+          stay={confirmedStay}
+          priceChanged={priceChanged}
+          onRefreshRates={onRefresh}
+          onViewChange={onConfirmView}
+        />
+      </div>
+    );
+  }
   if (created) {
     const reference = (
       <dl className={styles.draftReference}>
@@ -182,7 +249,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
             onRefreshRates={onRefresh}
             onViewChange={onConfirmView}
             onStatusChange={onTransferStatus}
-            context={{ bookingNo: created.booking_no, orderNo: created.order_no, hotelName: stay?.hotelName ?? null, bookingHref: `/bookings/${encodeURIComponent(created.booking_id)}`, inCheckout: true }}
+            context={{ bookingNo: created.booking_no, orderNo: created.order_no, hotelName: stay?.hotelName ?? null, bookingHref: `/bookings/${encodeURIComponent(created.booking_id)}`, inCheckout: true, stay: confirmedStay ?? undefined }}
           />
         ) : <p className={styles.note} data-transfer-not-requested>{t("This draft isn't paid or confirmed. You can request the bank transfer from the booking page once it's available.", "هذه المسودة غير مدفوعة وغير مؤكدة. يمكنك طلب التحويل البنكي من صفحة الحجز عندما يصبح متاحًا.")}</p>}
         {result && transferAccount === null && (
@@ -277,8 +344,9 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
   const backToGuests = (target: () => HTMLElement | null) => { pendingFocus.current = target; onStage(2); };
 
   /** Step 4: "Create booking draft", the only action here that sends anything (a draft; nothing is charged). */
-  async function createDraft() {
-    if (pending.current || wait > 0 || loadingAccounts || (canTransfer && !account)) return;
+  async function createDraft(chosen: PaymentMethod | null) {
+    if (pending.current || wait > 0) return;
+    if (chosen === "bank_transfer" && (loadingAccounts || !canTransfer || !account)) return;
     const body = validate(backToGuests);
     if (!body) return;
     const { guests, draftCustomer, draftContact, specialRequests } = body;
@@ -290,10 +358,35 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
     submitted.current = { payload, key };
     pending.current = true;
     setBusy(true);
+    setWalletNotice(null);
     try {
-      setTransferAccount(canTransfer ? account!.id : null);
-      setCreated(await createBookingDraft(reviewToken, guests, draftCustomer, draftContact, specialRequests, key, { token, locale: locale === "ar" ? "ar" : "en" }));
-      onCreated();
+      if (chosen === "wallet") {
+        // The balance is read again right before paying: nothing is created if it no longer covers the booking.
+        const before = readiness;
+        const fresh = await refreshBalance();
+        if (fresh.status === "error") { setWalletNotice("unavailable"); return; }
+        if (fresh.status === "ready") {
+          const current = fresh.currency !== WALLET_PAYMENT_CURRENCY ? "insufficient" : walletReadiness(fresh.availableCents, prices.customer);
+          if (current === "insufficient" || current === "zero") {
+            if (before === "sufficient" || before === "unknown") setWalletNotice("changed");
+            return;
+          }
+        }
+      }
+      setTransferAccount(chosen === "bank_transfer" ? account!.id : null);
+      const draft = await createBookingDraft(reviewToken, guests, draftCustomer, draftContact, specialRequests, key, { token, locale: locale === "ar" ? "ar" : "en" });
+      if (chosen === "wallet") {
+        // The draft's customer total must still be the price that was accepted; a different one is never accepted for the customer.
+        const accepted = amountToCents(prices.customer), drafted = amountToCents(draft.customer_total);
+        setPriceChanged(accepted !== null && drafted !== null && accepted !== drafted);
+      }
+      writeStaySnapshot(snapshotScope, draft.booking_id, {
+        hotelName: stay?.hotelName ?? null, address: stay?.hotelAddress ?? null, image: stay?.hotelImage ?? null,
+        roomName: stay?.roomName ?? null, mealName: stay?.mealName ?? null, method: chosen,
+      });
+      setPayWith(chosen);
+      setCreated(draft);
+      onCreated(chosen ?? "bank_transfer");
     } catch (error) {
       const kind = classifyDraftError(error);
       // A failure that can't succeed on retry: the next attempt, even unchanged, gets a new key.
@@ -336,8 +429,6 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
     }
   }
 
-  const leadName = [names[lead]?.first, names[lead]?.last].filter(Boolean).join(" ");
-  const reviewRequests = combineSpecialRequests(requests);
   const rooms = [...new Set(slots.map((slot) => slot.room))];
   const failureNote = (
     <div role="alert">
@@ -352,6 +443,16 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
   // A visible marker only; each field's own validation says what's missing.
   const required = <span className={styles.requiredMark} aria-hidden="true"> *</span>;
   const refreshInstead = failure?.kind === "expired" || failure?.kind === "conflict";
+  const neitherUsable = !walletSupported && bankBlocked;
+  const bankPending = method === "bank_transfer" && (loadingAccounts || !canTransfer || !account);
+  const payDisabled = busy || wait > 0 || (method === null && !neitherUsable) || bankPending || (method === "wallet" && walletBlocksPay);
+  const payLabel = method === "wallet"
+    ? (busy ? t("Paying…", "جارٍ الدفع…") : t("Pay with Wallet & Book", "ادفع بالمحفظة واحجز"))
+    : method === "bank_transfer"
+      ? (busy ? t("Preparing your transfer…", "جارٍ تجهيز التحويل…") : t("Continue to Bank Transfer", "المتابعة إلى التحويل البنكي"))
+      : neitherUsable
+        ? (busy ? t("Creating draft…", "جارٍ إنشاء المسودة…") : t("Create booking draft", "إنشاء مسودة حجز"))
+        : t("Choose a payment method", "اختر طريقة الدفع");
   const money = (amount: string) => <bdi dir="ltr">{formatMoney(amount, prices.currency)}</bdi>;
   return (
     <>
@@ -449,34 +550,49 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
           {reviewRequests && <div data-review-requests className={styles.reviewWide}><dt>{t("Special requests", "طلبات خاصة")}</dt><dd className={styles.reviewText} dir="auto">{reviewRequests}</dd></div>}
           <div><dt>{t("Contact", "التواصل")}</dt><dd><bdi dir="ltr">{[contactValue.email, contactValue.phone].filter(Boolean).join(" · ") || t("Not entered yet", "لم يُدخل بعد")}</bdi></dd></div>
         </dl>
-        <p className={styles.stepEyebrow}>{t("PAYMENT METHOD", "طريقة الدفع")}</p>
-        <section className={bankStyles.method} aria-labelledby={`${formId}-method`} data-payment-method="bank-transfer">
-          <div className={bankStyles.methodHead}>
-            <span className={bankStyles.methodIcon} aria-hidden="true"><Icon name="building" /></span>
-            <div>
-              <h4 id={`${formId}-method`}>{t("Bank Transfer", "تحويل بنكي")}</h4>
-              <p>{t("Transfer to Royal's account and upload the receipt for review.", "حوّل إلى حساب رويال وارفع الإيصال للمراجعة.")}</p>
-            </div>
-          </div>
-          {usd
-            ? <BankAccountChoice state={bankAccounts.state} selectedId={accountId} onSelect={setAccountId} onRetry={bankAccounts.retry} name={`${formId}-bank-account`} disabled={busy} />
-            : <p className={bankStyles.state} data-confirm-blocked="currency">{t("Bank transfer is available for USD bookings only.", "التحويل البنكي متاح لحجوزات الدولار الأمريكي فقط.")}</p>}
-        </section>
+        <PaymentMethods
+          value={method}
+          onChange={(next) => { setChoice(next); setWalletNotice(null); }}
+          disabled={busy}
+          wallet={{ currency: prices.currency, supported: walletSupported, balance, readiness, stale: balanceStale, onRefresh: () => { void refreshBalance(); } }}
+          bank={{
+            available: !bankBlocked,
+            unavailable: !usd ? { text: t("Bank transfer is available for USD bookings only.", "التحويل البنكي متاح لحجوزات الدولار الأمريكي فقط."), currency: true } : bankBlocked ? { text: t("Bank transfer is currently unavailable", "التحويل البنكي غير متاح حاليًا"), currency: false } : null,
+            children: usd ? <BankAccountChoice state={bankAccounts.state} selectedId={accountId} onSelect={setAccountId} onRetry={bankAccounts.retry} name={`${formId}-bank-account`} disabled={busy} /> : null,
+          }}
+        />
         <dl className={styles.paymentPrices}>
           <div data-price="customer-preview"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd>{money(prices.customer)}</dd></div>
         </dl>
         <ol className={styles.paymentSteps}>
-          <li>{t("Continuing creates a booking draft: nothing is charged and nothing is reserved.", "المتابعة تنشئ مسودة حجز: لا يتم أي خصم ولا يُحجز أي شيء.")}</li>
-          <li>{t("Transfer to the account shown, then upload the receipt.", "حوّل إلى الحساب الظاهر، ثم ارفع الإيصال.")}</li>
-          <li>{t("After Royal approves it, the booking continues automatically.", "بعد موافقة رويال يستمر الحجز تلقائيًا.")}</li>
+          {method === "wallet" ? (
+            <>
+              <li>{t("Paying creates your booking and pays from your company wallet.", "الدفع ينشئ حجزك ويدفع من محفظة شركتك.")}</li>
+              <li>{t("Royal confirms the booking with the supplier automatically. No approval step is needed.", "تؤكد رويال الحجز مع المورد تلقائيًا. لا حاجة إلى خطوة موافقة.")}</li>
+              <li>{t("Your booking, voucher and invoice appear as soon as the supplier confirms.", "يظهر حجزك والقسيمة والفاتورة فور تأكيد المورد.")}</li>
+            </>
+          ) : (
+            <>
+              <li>{t("Continuing creates a booking draft: nothing is charged and nothing is reserved.", "المتابعة تنشئ مسودة حجز: لا يتم أي خصم ولا يُحجز أي شيء.")}</li>
+              <li>{t("Transfer to the account shown, then upload the receipt.", "حوّل إلى الحساب الظاهر، ثم ارفع الإيصال.")}</li>
+              <li>{t("After Royal approves it, the booking continues automatically.", "بعد موافقة رويال يستمر الحجز تلقائيًا.")}</li>
+            </>
+          )}
         </ol>
-        {!canTransfer && !loadingAccounts && <p className={styles.note} data-payment-unavailable>{t("Bookings can't be paid right now. A draft isn't a reservation.", "لا يمكن دفع الحجوزات حاليًا. المسودة ليست حجزًا.")}</p>}
+        {!walletSupported && bankBlocked && !loadingAccounts && <p className={styles.note} data-payment-unavailable>{t("Bookings can't be paid right now. A draft isn't a reservation.", "لا يمكن دفع الحجوزات حاليًا. المسودة ليست حجزًا.")}</p>}
+        {walletNotice && (
+          <p className={styles.draftError} role="alert" data-wallet-notice={walletNotice}>
+            {walletNotice === "changed"
+              ? t("Your wallet balance changed and no longer covers this booking. Nothing was sent or charged. Top up your wallet or choose Bank Transfer.", "تغيّر رصيد محفظتك ولم يعد يكفي لهذا الحجز. لم يُرسل أو يُخصم أي شيء. اشحن محفظتك أو اختر التحويل البنكي.")
+              : t("The wallet couldn't be checked just now, so nothing was sent. Try again in a moment.", "تعذر التحقق من المحفظة الآن، لذلك لم يُرسل أي شيء. حاول مرة أخرى بعد قليل.")}
+          </p>
+        )}
         {failureNote}
         <div className={styles.stepActions}>
           <button type="button" className="button button--outline" disabled={busy} onClick={() => onStage(3)}>{t("Back", "رجوع")}</button>
           {refreshInstead
             ? <button type="button" className="button button--primary" onClick={onRefresh}>{t("Refresh rates", "تحديث الأسعار")}</button>
-            : <button type="button" className="button button--primary" disabled={busy || wait > 0 || loadingAccounts || (canTransfer && !account)} onClick={() => void createDraft()}>{busy ? (canTransfer ? t("Preparing your transfer…", "جارٍ تجهيز التحويل…") : t("Creating draft…", "جارٍ إنشاء المسودة…")) : canTransfer || loadingAccounts ? t("Continue to Bank Transfer", "المتابعة إلى التحويل البنكي") : t("Create booking draft", "إنشاء مسودة حجز")}</button>}
+            : <button type="button" className="button button--primary" data-pay-action={method ?? "none"} disabled={payDisabled} onClick={() => void createDraft(method)}>{payLabel}</button>}
         </div>
       </section>
     )}

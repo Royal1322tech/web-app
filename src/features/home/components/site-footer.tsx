@@ -15,12 +15,6 @@ const links: { route: "/transportation" | "/search" | "/agency" | "/profile" | "
   { route: "/login", icon: "user", en: "Partner Access", ar: "دخول الشركاء" },
 ];
 
-/* Store names only, never the stores' logos: those are licensed for apps that are already listed. */
-const stores = [
-  { name: "App Store", en: "Coming to the", ar: "سيتوفر على" },
-  { name: "Google Play", en: "Coming to", ar: "سيتوفر على" },
-] as const;
-
 export function SiteFooter() {
   const { t } = useLocale();
   const signedIn = useAppSessionActive();
@@ -69,28 +63,6 @@ export function SiteFooter() {
           <h3>{t("Get in touch", "تواصل معنا")}</h3>
           <a href="https://wa.me/201070724143" target="_blank" rel="noopener noreferrer" aria-label={t("WhatsApp: +20 107 072 4143", "واتساب: +20 107 072 4143")}><Icon name="whatsapp" /><bdi>+20 107 072 4143</bdi></a>
           <a href="mailto:royal.travel@royalvacation.online" aria-label={t("Email Royal Vacation", "راسل رويال فاكيشن")}><Icon name="mail" /><bdi>royal.travel@royalvacation.online</bdi></a>
-        </section>
-
-        <section className={styles.footerApps} aria-labelledby="footer-apps-title">
-          <div className={styles.appsHeading}>
-            <h3 id="footer-apps-title">{t("Get the Royal Vacation App", "احصل على تطبيق رويال فاكيشن")}</h3>
-          </div>
-          <p><Text en="Plan, book and follow every client journey from your phone. Our iOS and Android apps are on the way." ar="خطط واحجز وتابع كل رحلة لعملائك من هاتفك. تطبيقاتنا على iOS و Android في الطريق." /></p>
-          {/* Not links: there are no store listings yet. Official store badges replace these once the apps are published. */}
-          <ul className={styles.storeBadges} aria-label={t("App stores, not available yet", "متاجر التطبيقات، غير متاحة بعد")}>
-            {stores.map(({ name, en, ar }) => (
-              <li key={name} className={styles.storeBadge}>
-                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
-                  <path d="M10.5 5.5h3M12 9.5v6m-2.5-2.5L12 15.5l2.5-2.5" />
-                </svg>
-                <span>
-                  <small>{t(en, ar)}</small>
-                  <strong><bdi>{name}</bdi></strong>
-                </span>
-              </li>
-            ))}
-          </ul>
         </section>
       </div>
 

@@ -184,7 +184,8 @@ test.describe("cancellation: real staging reply shape (mocked transport)", () =>
     await page.goto(`${APP}/bookings/${BOOKING}`);
     await expect(page.locator("[data-cancel-state=error]")).toBeVisible();
     fail = false;
-    await page.getByRole("button", { name: "Try again" }).click();
+    // The policy card above and the cancellation card each offer the retry; the cancellation card's is used here.
+    await page.locator("[data-cancel-section]").getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("button", { name: "Cancel booking" })).toBeVisible();
   });
 

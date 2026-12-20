@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Icon, type IconName } from "@/components/ui/icon";
-import type { ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
+import type { BookingPayment, ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
+import { BookingConfirmedView, type ConfirmedStay, type ProgressRow } from "@/features/bookings/live/booking-confirmed-view";
+import { paymentStatusText } from "@/features/bookings/live/booking-result-model";
 import { useLocale } from "@/features/localization/locale-provider";
 import type { Transfer } from "./bank-transfer";
 import { isSettled, paymentProgress, type StageKey, type StageState, type Tone } from "./payment-progress";
@@ -17,6 +19,8 @@ export interface PaymentContext {
   bookingHref: string;
   /** In the checkout the customer can go on to the booking or search again; on the booking page they are already there. */
   inCheckout: boolean;
+  /** The stay as the checkout showed it; with it, a confirmed booking gets the full Booking Confirmed screen. */
+  stay?: ConfirmedStay;
 }
 
 const hero: Record<Tone, { icon: IconName; badge: Text; title: Text; text: Text; notConfirmed: boolean }> = {
@@ -103,10 +107,15 @@ const stageIcon = (state: StageState): IconName => (state === "done" ? "check" :
  * The page a customer lands on once the receipt has been sent, and the same view whenever they come back.
  * It reports; it never confirms. Amounts shown are the customer's selling price only.
  */
-export function PaymentStatusScreen({ transfer, view, customerPrice, context, busy, onRefresh }: {
+export function PaymentStatusScreen({ transfer, view, customerPrice, currency, payment, confirmedAt, bookingId, context, busy, onRefresh }: {
   transfer: Transfer & { status: Exclude<Transfer["status"], "instructions"> };
   view: ConfirmationView | null;
   customerPrice: string | null;
+  currency?: string | null;
+  /** The backend's payment object for the booking, when it was read. */
+  payment?: BookingPayment | null;
+  confirmedAt?: string | null;
+  bookingId?: string;
   context: PaymentContext;
   busy: boolean;
   onRefresh: () => void;
@@ -125,6 +134,27 @@ export function PaymentStatusScreen({ transfer, view, customerPrice, context, bu
       shownFor.current = progress.tone;
     }
   }, [progress.tone]);
+
+  if (progress.tone === "confirmed" && context.stay && context.inCheckout && bookingId) {
+    const rows: ProgressRow[] = progress.stages.map((stage) => ({ key: stage.key, state: stage.state, label: stageLabel[stage.key] }));
+    return (
+      <BookingConfirmedView
+        method="bank_transfer"
+        bookingId={bookingId}
+        bookingNo={context.bookingNo ?? null}
+        orderNo={context.orderNo ?? null}
+        confirmedAt={confirmedAt ?? null}
+        payment={payment}
+        paymentStatus={paymentStatusText(payment, t) ?? t("Approved by Royal", "اعتمدتها رويال")}
+        transferReference={transfer.reference}
+        customerPrice={customerPrice}
+        currency={currency ?? null}
+        stay={context.stay}
+        progress={rows}
+        progressLabel={t("Booking progress", "مراحل الحجز")}
+      />
+    );
+  }
 
   const summary: [string, Text, string | null, "ltr" | "auto"][] = [
     ["booking-number", ["Booking number", "رقم الحجز"], context.bookingNo ?? null, "ltr"],

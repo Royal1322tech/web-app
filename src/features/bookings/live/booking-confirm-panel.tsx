@@ -1,26 +1,17 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useId } from "react";
 import { Link } from "react-router-dom";
-import { b2bSession } from "@/features/auth/b2b-session";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
-import { ApiError } from "@/lib/api/client";
 import {
-  announceFinanceChange,
   canReconcile,
-  classifyConfirmError,
-  confirmBooking,
-  confirmationView,
-  getBookingConfirmation,
-  isPollingView,
   paymentNote,
   type BookingConfirmation,
   type ConfirmFailure,
   type ConfirmationView,
 } from "./b2b-booking-confirm";
+import { useBookingConfirmation } from "./use-booking-confirmation";
 import styles from "./booking-confirm.module.css";
 
-const POLL_EVERY_MS = 7000;
-const POLL_FOR_MS = 3 * 60 * 1000;
 type Text = [string, string];
 
 /** A UTC instant from the backend, in the reader's local time. */
@@ -63,8 +54,8 @@ const failureText: Record<ConfirmFailure, Text> = {
 };
 
 /**
- * Follows a confirmation that has already started (API builds). There is no new wallet confirmation:
- * bookings are paid by bank transfer (owner, 2026-12-13). A booking is shown as confirmed only when the
+ * Follows a confirmation that has already started (Booking Details). A new wallet payment starts only
+ * from the checkout's "Pay with Wallet & Book" click (owner, 2026-12-20). A booking is shown as confirmed only when the
  * backend says confirmed. An unknown outcome is never retried automatically: the status is read, and
  * "Check with supplier" reconciles the same attempt on request.
  */
@@ -75,101 +66,7 @@ export function BookingConfirmPanel({ bookingId, initial }: {
   const { t, locale } = useLocale();
   const id = useId();
   const lang = locale === "ar" ? "ar" : "en";
-  const [state, setState] = useState<BookingConfirmation | null>(initial);
-  const [busy, setBusy] = useState<"confirm" | "status" | null>(null);
-  const [failure, setFailure] = useState<{ kind: ConfirmFailure; retryAt?: number } | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  // A booking opened while the supplier is still working on it is followed automatically too.
-  const [pollUntil, setPollUntil] = useState<number | null>(() => (initial && isPollingView(confirmationView(initial.status, initial.confirmation_state, initial.confirmed_at)) ? Date.now() + POLL_FOR_MS : null));
-  const pending = useRef(false);
-  const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; }, []);
-
-  const view = state ? confirmationView(state.status, state.confirmation_state, state.confirmed_at) : "draft";
-  const viewRef = useRef(view);
-  useEffect(() => { viewRef.current = view; }, [view]);
-  const waitSeconds = failure?.retryAt ? Math.max(0, Math.ceil((failure.retryAt - now) / 1000)) : 0;
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const readStatus = useCallback(async (): Promise<BookingConfirmation | null> => {
-    const token = b2bSession.token();
-    if (!token || pending.current) return null;
-    pending.current = true;
-    setBusy("status");
-    try {
-      const next = await getBookingConfirmation(bookingId, { token, locale: lang });
-      if (!alive.current) return null;
-      setState(next);
-      if (next.confirmation_state) announceFinanceChange();
-      return next;
-    } catch (error) {
-      if (alive.current) setFailure({ kind: error instanceof ApiError && error.status === 404 ? "not_found" : error instanceof ApiError && error.status === 429 ? "rate_limited" : "unavailable" });
-      return null;
-    } finally {
-      pending.current = false;
-      if (alive.current) setBusy(null);
-    }
-  }, [bookingId, lang]);
-
-  // Bounded polling while the supplier works on it; stops on a final state, on timeout or on leaving.
-  const polling = isPollingView(view) && pollUntil !== null && now < pollUntil;
-  useEffect(() => {
-    if (!polling) return;
-    const timer = setInterval(() => { void readStatus(); }, POLL_EVERY_MS);
-    return () => clearInterval(timer);
-  }, [polling, readStatus]);
-
-  // Back online after a drop: an unfinished booking is read again at once and followed for a new window.
-  // A finished one (or no booking state yet) is left alone. Nothing is confirmed again.
-  useEffect(() => {
-    function reconnected() {
-      if (!isPollingView(viewRef.current) && viewRef.current !== "manual_review") return;
-      setPollUntil(Date.now() + POLL_FOR_MS);
-      void readStatus();
-    }
-    window.addEventListener("online", reconnected);
-    return () => window.removeEventListener("online", reconnected);
-  }, [readStatus]);
-
-  async function send() {
-    const token = b2bSession.token();
-    if (!token || pending.current) return;
-    pending.current = true;
-    setBusy("confirm");
-    setFailure(null);
-    try {
-      const next = await confirmBooking(bookingId, { token, locale: lang });
-      if (!alive.current) return;
-      setState(next);
-      announceFinanceChange();
-      setPollUntil(Date.now() + POLL_FOR_MS);
-    } catch (error) {
-      if (!alive.current) return;
-      const kind = classifyConfirmError(error);
-      const wait = kind === "rate_limited" ? (error instanceof ApiError && error.retryAfterSeconds ? error.retryAfterSeconds : 60) : 0;
-      setFailure({ kind, retryAt: wait ? Date.now() + wait * 1000 : undefined });
-      pending.current = false;
-      // A known configuration problem: nothing to follow up with the supplier.
-      if (kind === "contact_configuration") setPollUntil(null);
-      // Outcome unknown, or already confirming: read the status (never resend the confirmation).
-      if (kind === "uncertain" || kind === "conflict") {
-        const next = await readStatus();
-        setPollUntil(Date.now() + POLL_FOR_MS);
-        // A 409 isn't an outcome: the status read decides what is shown. Once that says the booking is
-        // final, "already being confirmed" would contradict it, so only an unfinished booking keeps it.
-        const final = next ? confirmationView(next.status, next.confirmation_state, next.confirmed_at) : null;
-        if (kind === "conflict" && (final === "confirmed" || final === "failed")) setFailure(null);
-      }
-      if (kind === "insufficient_funds") announceFinanceChange();
-    } finally {
-      pending.current = false;
-      if (alive.current) setBusy(null);
-    }
-  }
+  const { state, view, busy, failure, polling, windowEnded, waitSeconds, send, readStatus } = useBookingConfirmation(bookingId, initial, lang);
 
   // "Held in your wallet" is said only when the backend's payment object says held; confirmation_state alone doesn't say it.
   const walletUnconfirmed = view === "wallet_held" && state?.payment?.status !== "held";
@@ -190,7 +87,7 @@ export function BookingConfirmPanel({ bookingId, initial }: {
         </p>
       )}
       {polling && <p className={styles.note}>{t("Checking the status automatically…", "يتم التحقق من الحالة تلقائيًا…")}</p>}
-      {isPollingView(view) && pollUntil !== null && !polling && <p className={styles.note}>{t("Still in progress. Check again later; don't create another booking for the same stay.", "ما زال قيد المعالجة. تحقق لاحقًا، ولا تنشئ حجزًا آخر للإقامة نفسها.")}</p>}
+      {windowEnded && <p className={styles.note}>{t("Still in progress. Check again later; don't create another booking for the same stay.", "ما زال قيد المعالجة. تحقق لاحقًا، ولا تنشئ حجزًا آخر للإقامة نفسها.")}</p>}
 
       <div className={styles.actions}>
         {canReconcile(view) && (

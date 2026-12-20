@@ -430,6 +430,8 @@ test("email states, shared loading/empty/error states, and motion fallback remai
     await page.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(page.locator(".skeleton-group")).toHaveCount(0);
   }
+  // Reduced motion applies whether or not this build has the interface-state previews (the loop above only runs on those).
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await visit(page, "/");
   await page.mouse.move(700, 300);
   await expect(

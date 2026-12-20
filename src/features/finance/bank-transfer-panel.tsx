@@ -319,7 +319,7 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
       )}
 
       {submitted && (
-        <PaymentStatusScreen transfer={submitted} view={view} customerPrice={customerPrice} context={screenContext} busy={busy === "status"} onRefresh={() => void refresh()} />
+        <PaymentStatusScreen transfer={submitted} view={view} customerPrice={customerPrice} currency={currency} payment={booking?.payment ?? null} confirmedAt={booking?.confirmed_at ?? null} bookingId={bookingId} context={screenContext} busy={busy === "status"} onRefresh={() => void refresh()} />
       )}
 
       {transfer && !submitted && (

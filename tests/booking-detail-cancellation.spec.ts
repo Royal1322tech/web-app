@@ -23,7 +23,7 @@ interface Scenario {
 }
 async function mock(page: Page, scenario: Scenario) {
   await page.clock.setFixedTime(new Date("2026-12-02T12:00:00Z")); // the real fixture's 7 Dec deadline is in the future
-  const calls = { booking: 0, policy: 0, status: 0, preview: 0, cancel: [] as Request[], other: [] as string[] };
+  const calls = { booking: 0, policy: 0, status: 0, payment: 0, preview: 0, cancel: [] as Request[], other: [] as string[] };
   await page.addInitScript(({ companyId, locale }) => {
     sessionStorage.setItem("royal-travel.b2b-session.v1", JSON.stringify({ token: "12|x", expiresAt: Date.now() + 3_600_000, companyId }));
     localStorage.setItem("royal-vacation.locale", locale);
@@ -39,6 +39,8 @@ async function mock(page: Page, scenario: Scenario) {
     if (path === "/api/v1/foundation-check") return reply({ locale: "en", direction: "ltr" });
     if (path === `/api/v1/b2b/bookings/${BOOKING}`) { calls.booking += 1; return reply({ data: scenario.booking?.() ?? bookingRecord() }); }
     if (path.endsWith("/tickets")) return reply({ current_page: 1, data: [], last_page: 1, per_page: 20, total: 0 });
+    // Booking Details reads the booking's payment object (GET /status) for its payment card; this spec is about cancellation.
+    if (path === `/api/v1/b2b/bookings/${BOOKING}/status`) { calls.payment += 1; const record = (scenario.booking?.() ?? bookingRecord()) as { status: string }; return reply({ booking_id: BOOKING, status: record.status, confirmation_state: null, confirmed_at: null }); }
     if (path.endsWith("/cancellation-policy")) { calls.policy += 1; const r = scenario.policy?.() ?? { json: REAL_POLICY }; return r.status && r.status >= 300 ? reply(r.json, r.status) : reply({ data: r.json }); }
     if (path.endsWith("/cancellation-status")) { calls.status += 1; const r = scenario.status?.() ?? { json: null }; return r.status && r.status >= 300 ? reply(r.json, r.status) : reply({ data: r.json }); }
     if (path.endsWith("/cancellation-preview")) { calls.preview += 1; return reply({ data: (scenario.policy?.().json ?? REAL_POLICY) }); }
@@ -328,7 +330,7 @@ test.describe("layout and Arabic RTL", () => {
     expect(await noOverflow(page)).toBe(true);
   });
 
-  test("the page keeps a sensible order and no overflow across viewports (header, cancellation, stay, guests)", async ({ page }) => {
+  test("the page keeps a sensible order and no overflow across viewports (header, stay, cancellation, guests)", async ({ page }) => {
     await mock(page, {});
     await open(page);
     for (const size of VIEWPORTS) {
@@ -337,8 +339,9 @@ test.describe("layout and Arabic RTL", () => {
       const y = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y;
       expect(await y("header[aria-labelledby=booking-summary]")).toBeLessThan(await y("[data-cancel-section]"));
       if (size.width < 1024) {
-        expect(await y("[data-cancel-section]")).toBeLessThan(await y("aside[aria-label='Your stay']"));
-        expect(await y("aside[aria-label='Your stay']")).toBeLessThan(await y("#booking-guests"));
+        // One column: the hotel and stay come first (Booking Details redesign), then payment and policy, cancellation, guests.
+        expect(await y("aside[aria-label='Your stay']")).toBeLessThan(await y("[data-cancel-section]"));
+        expect(await y("[data-cancel-section]")).toBeLessThan(await y("#booking-guests"));
       }
       for (const button of await page.locator("[data-booking-actions] .button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
