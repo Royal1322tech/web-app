@@ -12,6 +12,7 @@ import {
   confirmationView,
   getBookingConfirmation,
   isPollingView,
+  paymentNote,
   type BookingConfirmation,
   type ConfirmFailure,
   type ConfirmationView,
@@ -22,13 +23,20 @@ const POLL_EVERY_MS = 7000;
 const POLL_FOR_MS = 3 * 60 * 1000;
 type Text = [string, string];
 
+/** A UTC instant from the backend, in the reader's local time. */
+function formatDeadline(iso: string, lang: "en" | "ar") {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
 const viewText: Record<ConfirmationView, { title: Text; text: Text }> = {
   draft: { title: ["Draft: not confirmed yet", "مسودة: لم يتم التأكيد بعد"], text: ["Nothing has been charged and no reservation has been made.", "لم يتم أي خصم ولم يُنشأ أي حجز."] },
   wallet_held: { title: ["Wallet amount held", "تم حجز المبلغ في المحفظة"], text: ["The amount is held in your wallet while the confirmation is prepared.", "المبلغ محجوز في محفظتك أثناء تجهيز التأكيد."] },
   preparing: { title: ["Preparing confirmation", "جارٍ تجهيز التأكيد"], text: ["The supplier is preparing the booking. This page updates automatically.", "يجهّز المورد الحجز. تتحدث هذه الصفحة تلقائيًا."] },
   processing: { title: ["Supplier processing", "المورد يعالج الحجز"], text: ["The supplier is processing the booking. This page updates automatically.", "يعالج المورد الحجز. تتحدث هذه الصفحة تلقائيًا."] },
   manual_review: { title: ["Manual review", "مراجعة يدوية"], text: ["Royal Vacation is reviewing this booking with the supplier. Don't create another booking for the same stay.", "تراجع رويال فاكيشن هذا الحجز مع المورد. لا تنشئ حجزًا آخر للإقامة نفسها."] },
-  uncertain: { title: ["Outcome not confirmed yet", "لم تتأكد النتيجة بعد"], text: ["The supplier's answer isn't known yet. Check with the supplier below; don't create another booking for the same stay.", "رد المورد غير معروف بعد. تحقّق مع المورد أدناه، ولا تنشئ حجزًا آخر للإقامة نفسها."] },
+  finalizing: { title: ["Finalizing booking outcome", "جارٍ إنهاء نتيجة الحجز"], text: ["The booking wasn't completed. We're finalizing the outcome; this page updates automatically. Don't create another booking for the same stay yet.", "لم يكتمل الحجز. نُنهي النتيجة الآن وتتحدث هذه الصفحة تلقائيًا. لا تنشئ حجزًا آخر للإقامة نفسها بعد."] },
   confirmed: { title: ["Booking confirmed", "تم تأكيد الحجز"], text: ["The supplier confirmed this booking.", "أكد المورد هذا الحجز."] },
   failed: { title: ["Booking not confirmed", "لم يتم تأكيد الحجز"], text: ["The confirmation expired or failed before the supplier finished it.", "انتهت صلاحية التأكيد أو فشل قبل أن يُكمله المورد."] },
   other: { title: ["Status updated", "تم تحديث الحالة"], text: ["See the booking details for its current status.", "اطّلع على تفاصيل الحجز لمعرفة حالته الحالية."] },
@@ -37,7 +45,7 @@ const viewText: Record<ConfirmationView, { title: Text; text: Text }> = {
 /** A status-appropriate icon only; it carries no logic of its own. */
 const viewIcon: Record<ConfirmationView, IconName> = {
   draft: "clock", wallet_held: "lock", preparing: "hourglass", processing: "hourglass",
-  manual_review: "shield", uncertain: "info", confirmed: "check", failed: "close", other: "info",
+  manual_review: "shield", finalizing: "hourglass", confirmed: "check", failed: "close", other: "info",
 };
 
 const failureText: Record<ConfirmFailure, Text> = {
@@ -85,18 +93,20 @@ export function BookingConfirmPanel({ bookingId, initial }: {
     return () => clearInterval(timer);
   }, []);
 
-  const readStatus = useCallback(async () => {
+  const readStatus = useCallback(async (): Promise<BookingConfirmation | null> => {
     const token = b2bSession.token();
-    if (!token || pending.current) return;
+    if (!token || pending.current) return null;
     pending.current = true;
     setBusy("status");
     try {
       const next = await getBookingConfirmation(bookingId, { token, locale: lang });
-      if (!alive.current) return;
+      if (!alive.current) return null;
       setState(next);
       if (next.confirmation_state) announceFinanceChange();
+      return next;
     } catch (error) {
       if (alive.current) setFailure({ kind: error instanceof ApiError && error.status === 404 ? "not_found" : error instanceof ApiError && error.status === 429 ? "rate_limited" : "unavailable" });
+      return null;
     } finally {
       pending.current = false;
       if (alive.current) setBusy(null);
@@ -132,7 +142,14 @@ export function BookingConfirmPanel({ bookingId, initial }: {
       // A known configuration problem: nothing to follow up with the supplier.
       if (kind === "contact_configuration") setPollUntil(null);
       // Outcome unknown, or already confirming: read the status (never resend the confirmation).
-      if (kind === "uncertain" || kind === "conflict") { await readStatus(); setPollUntil(Date.now() + POLL_FOR_MS); }
+      if (kind === "uncertain" || kind === "conflict") {
+        const next = await readStatus();
+        setPollUntil(Date.now() + POLL_FOR_MS);
+        // A 409 isn't an outcome: the status read decides what is shown. Once that says the booking is
+        // final, "already being confirmed" would contradict it, so only an unfinished booking keeps it.
+        const final = next ? confirmationView(next.status, next.confirmation_state, next.confirmed_at) : null;
+        if (kind === "conflict" && (final === "confirmed" || final === "failed")) setFailure(null);
+      }
       if (kind === "insufficient_funds") announceFinanceChange();
     } finally {
       pending.current = false;
@@ -141,10 +158,13 @@ export function BookingConfirmPanel({ bookingId, initial }: {
   }
 
   const copy = viewText[view];
+  const note = view === "confirmed" ? paymentNote(state?.payment, (iso) => formatDeadline(iso, lang)) : null;
   return (
     <section className={styles.panel} aria-labelledby={`${id}-title`} data-confirm-view={view} aria-busy={!!busy}>
       <h3 id={`${id}-title`} className={styles.titleRow}><span className={styles.viewIcon} data-view={view} aria-hidden="true"><Icon name={viewIcon[view]} /></span>{t(...copy.title)}</h3>
       <p role="status" aria-live="polite">{t(...copy.text)}{view === "confirmed" && state?.confirmed_at && <> <bdi dir="ltr">{state.confirmed_at.slice(0, 16).replace("T", " ")} UTC</bdi></>}</p>
+      {/* Payment wording comes from the backend's payment object, and only once the booking is confirmed. */}
+      {note && <p className={styles.note} data-payment-note={note.kind}>{t(...note.text)}</p>}
 
       {failure && (
         <p className={styles.warning} role="alert" data-confirm-failure={failure.kind}>
@@ -158,7 +178,8 @@ export function BookingConfirmPanel({ bookingId, initial }: {
 
       <div className={styles.actions}>
         {canReconcile(view) && (
-          <button type="button" className="button button--primary" disabled={!!busy || waitSeconds > 0} onClick={() => void send()}>
+          // Not while the status is being followed automatically: that is the in-progress window, and a second confirmation must not race it.
+          <button type="button" className="button button--primary" disabled={!!busy || polling || waitSeconds > 0} data-confirm-locked={polling || undefined} onClick={() => void send()}>
             {busy === "confirm" ? t("Checking with supplier…", "جارٍ التحقق مع المورد…") : t("Check with supplier", "التحقق مع المورد")}
           </button>
         )}

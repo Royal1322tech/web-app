@@ -15,18 +15,43 @@ import { ApiError, apiRequest } from "@/lib/api/client";
  *   not an unknown supplier outcome.
  * GET /api/v1/b2b/bookings/{booking}/status
  *   Permission bookings.view, 30 a minute. Reads the state only; it doesn't reconcile.
- * Both return { booking_id, status, confirmation_state, confirmed_at }.
+ * Both return { booking_id, status, confirmation_state, confirmed_at, payment }.
+ *
+ * Backend ETG-01 (royal-travel-backend PR 72): while the supplier outcome is unresolved the state is
+ * `processing` or `finish_unknown`; after a definitive supplier failure it is `failure_received` until the
+ * local settlement finishes, then `failed` (with status `failed`). A confirm that can't finish answers 409
+ * with the current state in its body: the screen reads the status instead of trusting that body or
+ * sending the confirmation again.
  */
-export const confirmationStates = ["prepared", "form_ready", "form_unknown", "finish_unknown", "processing", "confirmed", "abandoned"] as const;
+export const confirmationStates = ["prepared", "form_ready", "form_unknown", "finish_unknown", "processing", "failure_received", "failed", "confirmed", "abandoned"] as const;
 export type ConfirmationState = (typeof confirmationStates)[number];
+
+const optionalText = z.string().nullable().optional().catch(null).transform((value) => value ?? null);
+const flag = z.boolean().optional().catch(false).transform((value) => value ?? false);
+/*
+ * The `payment` object (docs/deferred-booking-payment-client-handoff.md). Only what the messages need is
+ * read: no amount is parsed, so a confirmation screen can't show the agency price by accident.
+ */
+const paymentSchema = z.object({
+  mode: optionalText,
+  status: optionalText,
+  deadline_at: optionalText,
+  paid_at: optionalText,
+  under_review: flag,
+  cancellation_state: optionalText,
+  documents: z.object({ invoice_available: flag, voucher_available: flag }).nullable().optional().catch(null).transform((value) => value ?? { invoice_available: false, voucher_available: false }),
+});
+export type BookingPayment = z.infer<typeof paymentSchema>;
 
 const stateSchema = z.object({
   booking_id: z.string().min(1),
   status: z.string().min(1),
   confirmation_state: z.string().nullable().optional().catch(null).transform((value) => value ?? null),
   confirmed_at: z.string().nullable().optional().catch(null).transform((value) => value ?? null),
+  // Absent on older replies and on offline bookings; a malformed object counts as absent.
+  payment: paymentSchema.nullable().optional().catch(null).transform((value) => value ?? null),
 });
-export type BookingConfirmation = z.infer<typeof stateSchema>;
+export type BookingConfirmation = Omit<z.infer<typeof stateSchema>, "payment"> & { payment?: BookingPayment | null };
 
 type Options = { token: string; signal?: AbortSignal; locale?: "en" | "ar" };
 
@@ -47,11 +72,13 @@ export function getBookingConfirmation(bookingId: string, options: Options): Pro
 
 /** What the screen shows for a booking's status and confirmation state. */
 export type ConfirmationView =
-  | "draft" | "wallet_held" | "preparing" | "manual_review" | "uncertain" | "processing" | "confirmed" | "failed" | "other";
+  | "draft" | "wallet_held" | "preparing" | "manual_review" | "processing" | "finalizing" | "confirmed" | "failed" | "other";
 
 export function confirmationView(status: string, state: string | null, confirmedAt: string | null): ConfirmationView {
   // A booking counts as confirmed only when the backend says so in both fields.
   if (status === "confirmed" && state === "confirmed" && confirmedAt) return "confirmed";
+  // The supplier failed but Royal hasn't finished settling it. Not final yet, and nothing is said about the wallet.
+  if (state === "failure_received") return "finalizing";
   if (status === "failed") return "failed";
   if (status !== "draft") return "other";
   switch (state) {
@@ -59,16 +86,46 @@ export function confirmationView(status: string, state: string | null, confirmed
     case "prepared": return "wallet_held";
     case "form_ready": return "preparing";
     case "form_unknown": return "manual_review";
-    case "finish_unknown": return "uncertain";
+    // Both mean the supplier's answer is still being worked out: one "in progress" view.
+    case "finish_unknown":
     case "processing": return "processing";
     default: return "other";
   }
 }
 
-/** Polling continues only while the supplier is working on it. */
-export const isPollingView = (view: ConfirmationView) => view === "processing" || view === "preparing" || view === "wallet_held";
-/** Asking the confirm endpoint again reconciles this same attempt (no new draft, no new charge). */
-export const canReconcile = (view: ConfirmationView) => view === "processing" || view === "uncertain";
+/** Polling continues only while the outcome can still change: supplier working, or Royal settling a failure. */
+export const isPollingView = (view: ConfirmationView) => view === "processing" || view === "preparing" || view === "wallet_held" || view === "finalizing";
+/**
+ * Asking the confirm endpoint again reconciles this same attempt (no new draft, no new charge). The screen
+ * offers it only while it isn't polling, so a click never races the automatic status reads.
+ */
+export const canReconcile = (view: ConfirmationView) => view === "processing";
+
+type Text = [string, string];
+/**
+ * What the payment object says about a confirmed booking, in the order of the backend's labels. Nothing
+ * here is derived from the booking status or guessed: an absent payment object says nothing, and an unknown
+ * status points to Royal. No amount is shown (Customer Price only on payment screens).
+ */
+export function paymentNote(payment: BookingPayment | null | undefined, formatDeadline: (iso: string) => string): { kind: string; text: Text } | null {
+  if (!payment) return null;
+  if (payment.cancellation_state === "under_verification") return { kind: "cancellation_under_verification", text: ["Cancellation under verification.", "الإلغاء قيد التحقق."] };
+  if (payment.cancellation_state === "completed") return { kind: "cancelled_no_payment", text: ["Cancelled, no payment taken.", "تم الإلغاء دون خصم أي مبلغ."] };
+  if (payment.under_review) return { kind: "under_review", text: ["Payment paused for Royal review.", "تم إيقاف الدفع مؤقتًا لمراجعة رويال."] };
+  switch (payment.status) {
+    case "paid": return payment.documents.voucher_available
+      ? { kind: "paid_vouchered", text: ["Paid and vouchered.", "تم الدفع وإصدار الفاوتشر."] }
+      : { kind: "paid", text: ["Paid. Documents are being prepared.", "تم الدفع. جارٍ تجهيز المستندات."] };
+    case "held": return { kind: "held", text: ["Payment is being finalized.", "جارٍ إنهاء الدفع."] };
+    case "unpaid": return payment.deadline_at
+      ? { kind: "unpaid", text: [`Not paid yet. Pay before ${formatDeadline(payment.deadline_at)}.`, `لم يتم الدفع بعد. ادفع قبل ${formatDeadline(payment.deadline_at)}.`] }
+      : { kind: "unpaid", text: ["Not paid yet.", "لم يتم الدفع بعد."] };
+    case "expired": return { kind: "expired", text: ["The payment deadline has passed.", "انتهت مهلة الدفع."] };
+    case "void": return { kind: "void", text: ["Payment is closed on this booking.", "تم إغلاق الدفع لهذا الحجز."] };
+    case "unknown": return { kind: "unknown", text: ["The payment details are incomplete. Contact Royal.", "تفاصيل الدفع غير مكتملة. تواصل مع رويال."] };
+    default: return null;
+  }
+}
 
 export type ConfirmFailure =
   | "signed_out" | "disabled" | "insufficient_funds" | "conflict"

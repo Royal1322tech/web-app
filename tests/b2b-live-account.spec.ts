@@ -101,7 +101,7 @@ test.describe("bookings (mocked API)", () => {
     // Only incomplete statuses are offered here.
     await expect(page.getByLabel("Status").locator("option")).toHaveText(["All statuses", "Draft", "Pending", "Waiting for supplier"]);
     await expect(list.locator("li").first().locator("[data-resumable=false]")).toContainText("can't be continued");
-    await expect(list.locator("li").nth(1)).toContainText("Outcome uncertain");
+    await expect(list.locator("li").nth(1)).toContainText("Supplier processing");
 
     await page.getByRole("link", { name: "Company Bookings" }).click();
     await expect(list.locator("li").first()).toContainText("HTL-TEST0000000006");

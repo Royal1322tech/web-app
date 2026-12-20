@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { selectLanguage } from "./helpers/header";
 import { guestSlots, isIdempotencyKey, newIdempotencyKey } from "../src/features/hotels/api/b2b-booking-draft";
+import { canReconcile, confirmationView, isPollingView, paymentNote, type BookingPayment } from "../src/features/bookings/live/b2b-booking-confirm";
 
 /*
  * Booking draft after a confirmed price check, and following a confirmation on the booking page, against MOCKED replies that follow the
@@ -336,6 +337,55 @@ test.describe("booking draft (mocked API)", () => {
   });
 });
 
+const WINDOW_MS = 3 * 60 * 1000 + 8000; // the screen's automatic status window (3 minutes) plus a poll
+const CONFIRMED_AT = "2030-12-01T10:00:00.000000Z";
+const payment = (overrides: Record<string, unknown> = {}) => ({
+  mode: "pay_now", status: "paid", amount_minor: 10300, currency: "USD", deadline_at: null, paid_at: CONFIRMED_AT, can_pay: false,
+  under_review: false, cancellation_state: null, documents: { invoice_available: true, voucher_available: true }, ...overrides,
+});
+const withPayment = (reply: Reply, pay: unknown): Reply => ({ ...reply, json: { ...(reply.json as object), payment: pay } });
+/** The n-th call gets the n-th reply; the last reply repeats. */
+const sequence = (...replies: Reply[]) => (_request: Request, call: number): Reply => replies[Math.min(call, replies.length) - 1];
+
+test.describe("booking confirmation states (no browser)", () => {
+  test("the view follows status and confirmation_state: in progress, finalizing, failed, confirmed", () => {
+    const view = (status: string, state: string | null, at: string | null = null) => confirmationView(status, state, at);
+    // processing and finish_unknown are the same "in progress": followed automatically, never final.
+    expect(view("draft", "processing")).toBe("processing");
+    expect(view("draft", "finish_unknown")).toBe("processing");
+    // failure_received is not a failure yet, whatever status accompanies it.
+    expect(view("draft", "failure_received")).toBe("finalizing");
+    expect(view("failed", "failure_received")).toBe("finalizing");
+    expect(view("failed", "failed")).toBe("failed");
+    expect(view("confirmed", "confirmed", CONFIRMED_AT)).toBe("confirmed");
+    // Confirmed needs the backend to say so in both fields.
+    expect(view("confirmed", "processing", CONFIRMED_AT)).toBe("other");
+    for (const polling of ["processing", "finalizing"] as const) expect(isPollingView(polling)).toBe(true);
+    for (const done of ["confirmed", "failed"] as const) expect(isPollingView(done)).toBe(false);
+    // Repeating the confirmation is only ever for an in-progress attempt, never while finalizing.
+    expect(canReconcile("processing")).toBe(true);
+    expect(canReconcile("finalizing")).toBe(false);
+  });
+
+  test("payment wording comes from the payment object only", () => {
+    const note = (overrides: Partial<Record<keyof BookingPayment, unknown>> | null) => paymentNote(overrides === null ? null : ({ mode: "pay_now", status: "paid", deadline_at: null, paid_at: null, under_review: false, cancellation_state: null, documents: { invoice_available: false, voucher_available: false }, ...overrides } as BookingPayment), (iso) => `D(${iso})`)?.kind ?? null;
+    expect(note(null)).toBeNull();
+    expect(note({ status: "paid", documents: { invoice_available: true, voucher_available: true } })).toBe("paid_vouchered");
+    expect(note({ status: "paid" })).toBe("paid");
+    expect(note({ status: "held" })).toBe("held");
+    expect(note({ status: "unpaid", deadline_at: "2030-12-20T12:00:00Z" })).toBe("unpaid");
+    expect(note({ status: "expired" })).toBe("expired");
+    expect(note({ status: "void" })).toBe("void");
+    expect(note({ status: "unknown" })).toBe("unknown");
+    expect(note({ status: "somethingnew" })).toBeNull();
+    // Order of the backend's labels: cancellation, then review, then the payment status.
+    expect(note({ status: "paid", under_review: true })).toBe("under_review");
+    expect(note({ status: "paid", under_review: true, cancellation_state: "under_verification" })).toBe("cancellation_under_verification");
+    expect(note({ status: "unpaid", cancellation_state: "completed" })).toBe("cancelled_no_payment");
+    expect(paymentNote({ mode: null, status: "unpaid", deadline_at: "2030-12-20T12:00:00Z", paid_at: null, under_review: false, cancellation_state: null, documents: { invoice_available: false, voucher_available: false } }, (iso) => `D(${iso})`)?.text[0]).toBe("Not paid yet. Pay before D(2030-12-20T12:00:00Z).");
+  });
+});
+
 test.describe("booking confirmation (mocked API)", () => {
   /** The booking page of a draft, with or without a confirmation already started. */
   async function toBooking(page: Page, confirmationState: string | null) {
@@ -346,6 +396,10 @@ test.describe("booking confirmation (mocked API)", () => {
     await expect(page.locator("#booking-summary")).toContainText("HTL-TEST0000000001");
   }
   const check = (page: Page) => page.getByRole("button", { name: /^(Check with supplier|التحقق مع المورد)$/ });
+  const view = (page: Page, name: string) => page.locator(`[data-confirm-view=${name}]`);
+  /** Lets the automatic status window run out: that is when "Check with supplier" unlocks. */
+  const stalled = (page: Page) => page.clock.runFor(WINDOW_MS);
+  const inProgress = () => state("draft", "processing");
 
   test("a draft offers only the bank transfer: no wallet confirmation", async ({ page }) => {
     const calls = await mockFlow(page, () => created, { confirm: () => state("draft", "processing") });
@@ -357,41 +411,167 @@ test.describe("booking confirmation (mocked API)", () => {
     expect(calls.confirm).toHaveLength(0);
   });
 
-  test("a double click sends one Check with supplier, and only a confirmed reply says confirmed", async ({ page }) => {
+  test("finish_unknown is in progress: polled automatically, and no second confirmation while it is", async ({ page }) => {
+    await page.clock.install();
+    const calls = await mockFlow(page, () => created, { status: () => state("draft", "finish_unknown") });
+    await toBooking(page, "finish_unknown");
+    await expect(view(page, "processing")).toContainText("Supplier processing");
+    await expect(view(page, "uncertain")).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText(confirmedWords);
+    await expect(page.getByText("Checking the status automatically…")).toBeVisible();
+    await expect(check(page)).toBeDisabled();
+    await page.clock.runFor(15_000);
+    await expect.poll(() => calls.status.length).toBeGreaterThanOrEqual(1);
+    expect(calls.confirm).toHaveLength(0);
+  });
+
+  test("a double click sends one Check with supplier once the automatic window has run out, and only a confirmed reply says confirmed", async ({ page }) => {
+    await page.clock.install();
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
-    const calls = await mockFlow(page, () => created, { confirm: () => ({ ...state("confirmed", "confirmed", "2030-12-01T10:00:00.000000Z"), delay: held }) });
+    const calls = await mockFlow(page, () => created, { status: () => state("draft", "finish_unknown"), confirm: () => ({ ...state("confirmed", "confirmed", CONFIRMED_AT), delay: held }) });
     await toBooking(page, "finish_unknown");
-    expect(calls.confirm).toHaveLength(0);
+    await expect(check(page)).toBeDisabled();
+    await stalled(page);
+    await expect(page.getByText("Still in progress. Check again later; don't create another booking for the same stay.")).toBeVisible();
+    await expect(check(page)).toBeEnabled();
     await check(page).dblclick();
     await expect(page.getByRole("button", { name: "Checking with supplier…" })).toBeDisabled();
     release();
-    await expect(page.locator("[data-confirm-view=confirmed]")).toContainText("Booking confirmed");
+    await expect(view(page, "confirmed")).toContainText("Booking confirmed");
     expect(calls.confirm).toHaveLength(1);
     expect(new URL(calls.confirm[0].url()).pathname).toBe(`/api/v1/b2b/bookings/${BOOKING}/confirm`);
     expect(calls.confirm[0].postDataJSON()).toEqual({ accept_price: true });
     expect(calls.confirm[0].headers()["authorization"]).toBe(`Bearer ${TOKEN}`);
   });
 
-  test("200 with processing isn't shown as confirmed; the status is polled until the backend confirms", async ({ page }) => {
-    const calls = await mockFlow(page, () => created, { confirm: () => state("draft", "processing"), status: () => state("confirmed", "confirmed", "2030-12-01T10:00:00.000000Z") });
+  test("200 with processing isn't shown as confirmed; the status is polled until the backend confirms, then polling stops", async ({ page }) => {
+    await page.clock.install();
+    let confirmed = false;
+    const calls = await mockFlow(page, () => created, { confirm: inProgress, status: () => (confirmed ? withPayment(state("confirmed", "confirmed", CONFIRMED_AT), payment()) : inProgress()) });
     await toBooking(page, "finish_unknown");
+    await stalled(page);
     await check(page).click();
-    await expect(page.locator("[data-confirm-view=processing]")).toContainText("Supplier processing");
+    await expect(view(page, "processing")).toContainText("Supplier processing");
     await expect(page.locator("body")).not.toContainText(confirmedWords);
-    await expect(page.locator("[data-confirm-view=confirmed]")).toBeVisible({ timeout: 15000 });
-    expect(calls.status.length).toBeGreaterThanOrEqual(1);
+    confirmed = true;
+    await page.clock.runFor(8000);
+    await expect(view(page, "confirmed")).toContainText("Booking confirmed");
+    await expect(page.locator("[data-payment-note=paid_vouchered]")).toHaveText("Paid and vouchered.");
+    // The payment object's amount is the agency price: never shown.
+    await expect(page.locator("body")).not.toContainText(/103\.00|10300/);
+    const seen = calls.status.length;
+    await page.clock.runFor(60_000);
+    expect(calls.status).toHaveLength(seen);
     expect(calls.confirm).toHaveLength(1);
   });
 
-  test("an unknown outcome is never resent automatically: the status is read", async ({ page }) => {
+  test("unknown outcome, then a definitive failure: finalizing first (nothing said about the wallet), failed only when both fields say so", async ({ page }) => {
+    await page.clock.install();
+    const calls = await mockFlow(page, () => created, { status: sequence(inProgress(), state("draft", "failure_received"), state("draft", "failure_received"), state("failed", "failed")) });
+    await toBooking(page, "finish_unknown");
+    await expect(view(page, "processing")).toBeVisible();
+    await page.clock.runFor(8000); // first poll: still in progress
+    await expect(view(page, "processing")).toBeVisible();
+    await page.clock.runFor(7000); // second poll: failure_received
+    await expect(view(page, "finalizing")).toContainText("Finalizing booking outcome");
+    await expect(view(page, "failed")).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText(/released|refund|not confirmed|failed/i);
+    // Still followed while Royal settles it, and no way to confirm again.
+    await expect(check(page)).toHaveCount(0);
+    await page.clock.runFor(7000); // third poll: still settling
+    await expect(view(page, "finalizing")).toBeVisible();
+    await page.clock.runFor(7000); // fourth poll: failed / failed
+    await expect(view(page, "failed")).toContainText("Booking not confirmed");
+    const seen = calls.status.length;
+    await page.clock.runFor(60_000);
+    expect(calls.status).toHaveLength(seen); // polling stopped
+    expect(calls.confirm).toHaveLength(0);
+  });
+
+  test("failure_received is followed in Arabic too, and a failed status with another state isn't final until settled", async ({ page }) => {
+    await page.clock.install();
+    await mockFlow(page, () => created, { locale: "ar", status: () => state("failed", "failure_received") });
+    await toBooking(page, "failure_received");
+    await expect(view(page, "finalizing")).toContainText("جارٍ إنهاء نتيجة الحجز");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(check(page)).toHaveCount(0);
+  });
+
+  test("an unknown outcome is never resent automatically: the status is read, and the booking stays in progress", async ({ page }) => {
+    await page.clock.install();
     const calls = await mockFlow(page, () => created, { confirm: () => ({ abort: true }), status: () => state("draft", "finish_unknown") });
     await toBooking(page, "finish_unknown");
+    await stalled(page);
+    const before = calls.status.length;
     await check(page).click();
     await expect(page.locator("[data-confirm-failure=uncertain]")).toBeVisible();
-    await expect(page.locator("[data-confirm-view=uncertain]")).toContainText("Outcome not confirmed yet");
+    await expect(view(page, "processing")).toContainText("Supplier processing");
     expect(calls.confirm).toHaveLength(1);
+    expect(calls.status.length - before).toBe(1);
+    await page.clock.runFor(60_000);
+    expect(calls.confirm).toHaveLength(1); // polling reads the status; it never confirms again
+  });
+
+  test("the polling window running out never turns an in-progress booking into a failure; it can be checked later", async ({ page }) => {
+    await page.clock.install();
+    let done = false;
+    const calls = await mockFlow(page, () => created, { status: () => (done ? state("confirmed", "confirmed", CONFIRMED_AT) : inProgress()) });
+    await toBooking(page, "processing");
+    await stalled(page);
+    await expect(view(page, "processing")).toBeVisible();
+    await expect(view(page, "failed")).toHaveCount(0);
+    await expect(page.getByText("Still in progress. Check again later; don't create another booking for the same stay.")).toBeVisible();
+    const seen = calls.status.length;
+    await page.clock.runFor(30_000);
+    expect(calls.status).toHaveLength(seen); // automatic polling has stopped
+    done = true;
+    await page.getByRole("button", { name: "Refresh status" }).click();
+    await expect(view(page, "confirmed")).toBeVisible();
+    expect(calls.confirm).toHaveLength(0);
+  });
+
+  test("a page refresh during processing recovers the status and keeps following it", async ({ page }) => {
+    await page.clock.install();
+    let done = false;
+    const calls = await mockFlow(page, () => created, { status: () => (done ? state("confirmed", "confirmed", CONFIRMED_AT) : inProgress()) });
+    await toBooking(page, "processing");
+    await page.reload();
+    await expect(view(page, "processing")).toBeVisible();
+    await expect(check(page)).toBeDisabled();
+    done = true;
+    await page.clock.runFor(8000);
+    await expect(view(page, "confirmed")).toBeVisible();
+    expect(calls.confirm).toHaveLength(0);
+  });
+
+  test("status requests never overlap: a slow reply holds the next poll", async ({ page }) => {
+    await page.clock.install();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const calls = await mockFlow(page, () => created, { status: (_request, call) => (call === 1 ? { ...inProgress(), delay: held } : inProgress()) });
+    await toBooking(page, "processing");
+    await page.clock.runFor(8000);
+    await expect.poll(() => calls.status.length).toBe(1);
+    // Several poll ticks pass while the first reply is still out (kept under the request timeout): none sends another.
+    await page.clock.runFor(6000);
     expect(calls.status).toHaveLength(1);
+    release();
+    await page.clock.runFor(8000);
+    await expect.poll(() => calls.status.length).toBeGreaterThanOrEqual(2);
+  });
+
+  test("leaving the booking page stops the polling", async ({ page }) => {
+    await page.clock.install();
+    const calls = await mockFlow(page, () => created, { status: inProgress });
+    await toBooking(page, "processing");
+    await page.clock.runFor(8000);
+    await expect.poll(() => calls.status.length).toBeGreaterThanOrEqual(1);
+    await page.getByRole("link", { name: /^Home$/ }).first().click().catch(() => page.goto(`${APP}/`));
+    await expect(page.locator("[data-confirm-view]")).toHaveCount(0);
+    const seen = calls.status.length;
+    await page.clock.runFor(60_000);
+    expect(calls.status).toHaveLength(seen);
   });
 
   for (const [name, reply, failure, text] of [
@@ -399,8 +579,10 @@ test.describe("booking confirmation (mocked API)", () => {
     ["expired prebook (410)", { status: 410, json: { message: "SERVER WORDING" } }, "expired", "has expired"],
   ] as const) {
     test(`${name}: its own message, nothing shown as confirmed`, async ({ page }) => {
-      const calls = await mockFlow(page, () => created, { confirm: () => reply });
+      await page.clock.install();
+      const calls = await mockFlow(page, () => created, { status: inProgress, confirm: () => reply });
       await toBooking(page, "finish_unknown");
+      await stalled(page);
       await check(page).click();
       await expect(page.locator(`[data-confirm-failure=${failure}]`)).toContainText(text);
       await expect(page.getByText("SERVER WORDING")).toHaveCount(0);
@@ -409,14 +591,48 @@ test.describe("booking confirmation (mocked API)", () => {
     });
   }
 
-  test("409 (already confirming): the status is read instead of confirming again", async ({ page }) => {
-    const calls = await mockFlow(page, () => created, { confirm: () => ({ status: 409, json: { message: "x" } }), status: () => state("draft", "form_unknown") });
+  test("409 (already confirming): the status is read, and a still-unfinished booking keeps the explanation and is never confirmed again", async ({ page }) => {
+    await page.clock.install();
+    let conflicted = false;
+    const calls = await mockFlow(page, () => created, { confirm: () => { conflicted = true; return { status: 409, json: { booking_id: BOOKING, confirmation_state: "processing", message: "x" } }; }, status: () => (conflicted ? state("draft", "form_unknown") : inProgress()) });
     await toBooking(page, "finish_unknown");
+    await stalled(page);
+    const before = calls.status.length;
     await check(page).click();
     await expect(page.locator("[data-confirm-failure=conflict]")).toBeVisible();
-    await expect(page.locator("[data-confirm-view=manual_review]")).toContainText("Manual review");
+    await expect(view(page, "manual_review")).toContainText("Manual review");
     expect(calls.confirm).toHaveLength(1);
-    expect(calls.status).toHaveLength(1);
+    expect(calls.status.length - before).toBe(1);
+    await page.clock.runFor(30_000);
+    expect(calls.confirm).toHaveLength(1);
+  });
+
+  test("409, then the status says confirmed: the outcome shown is the status, not the conflict", async ({ page }) => {
+    await page.clock.install();
+    let conflicted = false;
+    const calls = await mockFlow(page, () => created, { confirm: () => { conflicted = true; return { status: 409, json: { message: "x" } }; }, status: () => (conflicted ? withPayment(state("confirmed", "confirmed", CONFIRMED_AT), payment({ documents: { invoice_available: false, voucher_available: false } })) : inProgress()) });
+    await toBooking(page, "finish_unknown");
+    await stalled(page);
+    await check(page).click();
+    await expect(view(page, "confirmed")).toContainText("Booking confirmed");
+    await expect(page.locator("[data-confirm-failure]")).toHaveCount(0);
+    await expect(page.locator("[data-payment-note=paid]")).toHaveText("Paid. Documents are being prepared.");
+    expect(calls.confirm).toHaveLength(1);
+  });
+
+  test("409, then the status says failed: failure is shown without the conflict banner, and polling stops", async ({ page }) => {
+    await page.clock.install();
+    let conflicted = false;
+    const calls = await mockFlow(page, () => created, { confirm: () => { conflicted = true; return { status: 409, json: { message: "x" } }; }, status: () => (conflicted ? state("failed", "failed") : inProgress()) });
+    await toBooking(page, "finish_unknown");
+    await stalled(page);
+    await check(page).click();
+    await expect(view(page, "failed")).toContainText("Booking not confirmed");
+    await expect(page.locator("[data-confirm-failure]")).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText(confirmedWords);
+    const seen = calls.status.length;
+    await page.clock.runFor(60_000);
+    expect(calls.status).toHaveLength(seen);
   });
 
   for (const [locale, message] of [
@@ -425,13 +641,15 @@ test.describe("booking confirmation (mocked API)", () => {
   ] as const) {
     test(`${locale}: 503 BOOKING_CONTACT_CONFIGURATION_UNAVAILABLE explains Royal's configuration and follows nothing up`, async ({ page }) => {
       await page.clock.install();
-      const calls = await mockFlow(page, () => created, { confirm: () => ({ status: 503, json: { code: "BOOKING_CONTACT_CONFIGURATION_UNAVAILABLE", message: "SERVER WORDING" } }), status: () => state("draft", "processing"), locale });
+      const calls = await mockFlow(page, () => created, { confirm: () => ({ status: 503, json: { code: "BOOKING_CONTACT_CONFIGURATION_UNAVAILABLE", message: "SERVER WORDING" } }), status: inProgress, locale });
       await toBooking(page, "finish_unknown");
+      await stalled(page);
+      const before = calls.status.length;
       await check(page).click();
       await expect(page.locator("[data-confirm-failure=contact_configuration]")).toHaveText(message);
       await page.clock.runFor(30_000);
       expect(calls.confirm).toHaveLength(1);
-      expect(calls.status).toHaveLength(0);
+      expect(calls.status).toHaveLength(before);
       await expect(check(page)).toBeEnabled();
       await expect(page.locator("[data-confirm-failure=uncertain]")).toHaveCount(0);
       await expect(page.getByText("SERVER WORDING")).toHaveCount(0);
@@ -440,12 +658,38 @@ test.describe("booking confirmation (mocked API)", () => {
   }
 
   test("any other 503 on confirm is still an unknown outcome: the status is read", async ({ page }) => {
+    await page.clock.install();
     const calls = await mockFlow(page, () => created, { confirm: () => ({ status: 503, json: { code: "SOMETHING_ELSE" } }), status: () => state("draft", "finish_unknown") });
     await toBooking(page, "finish_unknown");
+    await stalled(page);
+    const before = calls.status.length;
     await check(page).click();
     await expect(page.locator("[data-confirm-failure=uncertain]")).toBeVisible();
-    expect(calls.status).toHaveLength(1);
+    expect(calls.status.length - before).toBe(1);
     expect(calls.confirm).toHaveLength(1);
+  });
+
+  for (const [locale, title, note] of [
+    ["en", "Booking confirmed", "Payment paused for Royal review."],
+    ["ar", "تم تأكيد الحجز", "تم إيقاف الدفع مؤقتًا لمراجعة رويال."],
+  ] as const) {
+    test(`${locale}: a confirmed booking's payment wording follows the payment object (paused for review)`, async ({ page }) => {
+      await page.clock.install();
+      await mockFlow(page, () => created, { locale, status: () => withPayment(state("confirmed", "confirmed", CONFIRMED_AT), payment({ under_review: true })) });
+      await toBooking(page, "processing");
+      await page.clock.runFor(8000);
+      await expect(view(page, "confirmed")).toContainText(title);
+      await expect(page.locator("[data-payment-note=under_review]")).toHaveText(note);
+    });
+  }
+
+  test("a confirmed reply without a payment object shows no payment claim", async ({ page }) => {
+    await page.clock.install();
+    await mockFlow(page, () => created, { status: () => state("confirmed", "confirmed", CONFIRMED_AT) });
+    await toBooking(page, "processing");
+    await page.clock.runFor(8000);
+    await expect(view(page, "confirmed")).toBeVisible();
+    await expect(page.locator("[data-payment-note]")).toHaveCount(0);
   });
 
   test("non-USD: the bank transfer isn't offered, a draft still can be saved", async ({ page }) => {
@@ -462,7 +706,7 @@ test.describe("booking confirmation (mocked API)", () => {
     await page.setViewportSize({ width: 375, height: 900 });
     await mockFlow(page, () => created, { locale: "ar" });
     await toBooking(page, "finish_unknown");
-    await expect(page.locator("[data-confirm-view=uncertain]")).toContainText("لم تتأكد النتيجة بعد");
+    await expect(view(page, "processing")).toContainText("المورد يعالج الحجز");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.locator("body")).not.toContainText("103.00");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

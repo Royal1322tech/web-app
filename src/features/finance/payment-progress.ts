@@ -37,10 +37,10 @@ export function paymentProgress(status: Exclude<TransferStatus, "instructions">,
     } else if (view === "failed") {
       states.supplier = "failed";
       tone = "failed";
-    } else if (view === "processing" || view === "preparing" || view === "wallet_held") {
+    } else if (view === "processing" || view === "preparing" || view === "wallet_held" || view === "finalizing") {
       states.supplier = "processing";
       tone = "processing";
-    } else if (view === "manual_review" || view === "uncertain") {
+    } else if (view === "manual_review") {
       states.supplier = "current";
       tone = "attention";
     }

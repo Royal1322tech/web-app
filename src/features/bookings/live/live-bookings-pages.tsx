@@ -22,7 +22,7 @@ export const failureText: Record<BookingFailure | "signed_out", [string, string]
 
 const confirmationLabel: Partial<Record<ConfirmationView, [string, string]>> = {
   wallet_held: ["Wallet held", "المبلغ محجوز"], preparing: ["Preparing confirmation", "جارٍ تجهيز التأكيد"],
-  manual_review: ["Manual review", "مراجعة يدوية"], uncertain: ["Outcome uncertain", "النتيجة غير مؤكدة"],
+  manual_review: ["Manual review", "مراجعة يدوية"], finalizing: ["Finalizing outcome", "جارٍ إنهاء النتيجة"],
   processing: ["Supplier processing", "المورد يعالج الحجز"], failed: ["Expired before confirmation", "انتهت قبل التأكيد"],
 };
 /** The booking's status, with the confirmation progress when there is one. */
