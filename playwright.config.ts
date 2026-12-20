@@ -38,12 +38,14 @@ export default defineConfig({
           // tests/alternative-dates.spec.ts: the chart with test-supplied days (VITE_ENABLE_ALTERNATIVE_DATES=mock, never in a real build).
           // Also the mocked driving route in the hotel location dialog (VITE_ENABLE_DRIVING_ROUTES=mock, never in a real build).
           { port: 4178, outDir: "dist-alt-dates", companyIdEntry: "true", hotelSearch: "api", searchFilters: "server", altDates: "mock", routes: "mock" },
-        ].map(({ port, outDir, companyIdEntry, hotelSearch = "", searchFilters = "", places = "", altDates = "", routes = "" }) => ({
+          // tests/booking-amendments.spec.ts: booking modification requests on (VITE_BOOKING_AMENDMENTS=true). Every other build leaves them out.
+          { port: 4181, outDir: "dist-amendments", companyIdEntry: "true", hotelSearch: "api", searchFilters: "server", amendments: "true" },
+        ].map(({ port, outDir, companyIdEntry, hotelSearch = "", searchFilters = "", places = "", altDates = "", routes = "", amendments = "" }) => ({
           command: `npx vite build --outDir ${outDir} --emptyOutDir && npx vite preview --outDir ${outDir} --host 127.0.0.1 --port ${port} --strictPort`,
           url: `http://127.0.0.1:${port}`,
           reuseExistingServer: false,
           timeout: 120000,
-          env: { ...noReverb, VITE_AUTH_MODE: "api", VITE_AUTH_COMPANY_ID_ENTRY: companyIdEntry, VITE_HOTEL_SEARCH_MODE: hotelSearch, VITE_HOTEL_SEARCH_FILTERS: searchFilters, VITE_ENABLE_PLACES_SEARCH: places, VITE_ENABLE_ALTERNATIVE_DATES: altDates, VITE_ENABLE_DRIVING_ROUTES: routes, VITE_API_BASE_URL: "https://api.royal.test", VITE_ENABLE_CAR_RENTAL_DEMO: "" },
+          env: { ...noReverb, VITE_AUTH_MODE: "api", VITE_AUTH_COMPANY_ID_ENTRY: companyIdEntry, VITE_HOTEL_SEARCH_MODE: hotelSearch, VITE_HOTEL_SEARCH_FILTERS: searchFilters, VITE_ENABLE_PLACES_SEARCH: places, VITE_ENABLE_ALTERNATIVE_DATES: altDates, VITE_ENABLE_DRIVING_ROUTES: routes, VITE_BOOKING_AMENDMENTS: amendments, VITE_API_BASE_URL: "https://api.royal.test", VITE_ENABLE_CAR_RENTAL_DEMO: "" },
         })),
         // tests/car-rental-with-driver.spec.ts: the simulated car-with-driver flow (VITE_ENABLE_CAR_RENTAL_DEMO=true, never in a real build).
         {

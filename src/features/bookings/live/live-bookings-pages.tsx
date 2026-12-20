@@ -10,6 +10,7 @@ import styles from "@/features/customers/customers.module.css";
 import live from "./live-bookings.module.css";
 import { LiveBookingCard } from "./live-booking-ui";
 import { Icon } from "@/components/ui/icon";
+import { bookingAmendmentsEnabled } from "@/features/amendments/amendments-config";
 
 export const failureText: Record<BookingFailure | "signed_out", [string, string]> = {
   signed_out: ["Your session has ended. Sign in again.", "انتهت جلستك. سجّل الدخول مرة أخرى."],
@@ -79,6 +80,7 @@ export function LiveBookingsPage() {
               {statusesFor(scope).map((value) => <option key={value} value={value}>{bookingStatusLabel(value, t)}</option>)}
             </select>
           </label>
+          {bookingAmendmentsEnabled && <Link className="button button--outline" to="/amendments" data-amendments-link>{t("Modification requests", "طلبات التعديل")}</Link>}
           <Link className={`button button--primary ${live.searchHotels}`} to="/search"><Icon name="search" aria-hidden="true" />{t("Search hotels", "ابحث عن فنادق")}</Link>
         </div>
         {state.status === "loading" && <p className={styles.muted} role="status" data-bookings-state="loading">{t("Loading bookings…", "جارٍ تحميل الحجوزات…")}</p>}

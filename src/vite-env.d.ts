@@ -10,6 +10,8 @@ interface ImportMetaEnv {
   readonly VITE_AUTH_COMPANY_ID_ENTRY?: string;
   /** "api" sends hotel searches to the B2C search API; anything else keeps the sample catalogue. */
   readonly VITE_HOTEL_SEARCH_MODE?: string;
+  /** "true" shows booking amendment requests (needs real sign-in). Set it only once the backend's B2B_BOOKING_AMENDMENTS_ENABLED is on. */
+  readonly VITE_BOOKING_AMENDMENTS?: string;
   /** "page" filters only the loaded page; otherwise the sidebar filters and sorting are sent with the search. */
   readonly VITE_HOTEL_SEARCH_FILTERS?: string;
   /** "true" shows "Search for a place" on the map (backend Photon/OpenStreetMap places on the Leaflet map; on in the production build). */

@@ -13,6 +13,8 @@ import { bookingAcceptsTickets } from "@/features/support/b2b-support";
 import { useB2BResource } from "@/lib/api/use-b2b-resource";
 import { classifyBookingError, getBooking, type BookingSpecialRequests, type LiveBooking, type LiveGuest } from "./b2b-bookings";
 import { SpecialRequestsCard } from "./special-requests-card";
+import { bookingAmendmentsEnabled } from "@/features/amendments/amendments-config";
+import { BookingAmendmentsSection } from "@/features/amendments/components/booking-amendments-section";
 import { BookingConfirmPanel } from "./booking-confirm-panel";
 import { CancelBookingSection, CancellationSupportLink } from "./cancel-booking-section";
 import { CancellationPill } from "./cancellation-result";
@@ -135,6 +137,8 @@ function BookingDetail({ booking, refetch }: { booking: BookingDetail; refetch: 
         {!isDraft && (
           <div className={styles.areaCancel}>
             <CancelBookingSection bookingId={booking.booking_id} bookingStatus={booking.status} cancellation={cancellation} support={support} onSubmitted={cancellation.recheck} />
+            {/* Modification requests (MOD-01): only a confirmed supplier booking that isn't being cancelled, and only when the build enables them. */}
+            {bookingAmendmentsEnabled && booking.status === "confirmed" && !cancelled && !hasRequest && <BookingAmendmentsSection bookingId={booking.booking_id} />}
           </div>
         )}
 

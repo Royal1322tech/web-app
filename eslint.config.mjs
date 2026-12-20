@@ -14,6 +14,7 @@ export default tseslint.config(
       "dist-alt-dates/**",
       "dist-car-demo/**",
       "dist-reverb/**",
+      "dist-amendments/**",
       "node_modules/**",
       "playwright-report/**",
       "test-results/**",

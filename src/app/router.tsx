@@ -2,6 +2,7 @@ import { agencyProfileVisible, favouritesVisible } from "./hidden-features";
 import { carRentalDemoEnabled } from "@/features/car-rental/with-driver/config";
 import { apiAuthEnabled } from "@/features/auth/auth-config";
 import { apiHotelSearchEnabled } from "@/features/hotels/hotel-search-config";
+import { bookingAmendmentsEnabled } from "@/features/amendments/amendments-config";
 import { DemoSessionGate } from "@/features/demo/session-gate";
 import {
   PageLoadingState,
@@ -51,7 +52,7 @@ function Root() {
       "/reset-password",
       "/login/verify-otp",
       "/activate-account",
-    ].includes(pathname) || pathname.startsWith("/hotels/rooms/") || pathname.startsWith("/offline-properties/");
+    ].includes(pathname) || pathname.startsWith("/hotels/rooms/") || pathname.startsWith("/offline-properties/") || pathname.startsWith("/amendments");
     if (!privatePage) return;
     const meta = document.createElement("meta");
     meta.name = "robots";
@@ -199,6 +200,19 @@ export const router = createBrowserRouter([
       {
         path: "bookings",
         lazy: page(() => import("@/pages/bookings"), "My Bookings", "حجوزاتي"),
+      },
+      {
+        // Booking modification requests (MOD-01): only when the build turns them on.
+        path: "amendments",
+        ...(bookingAmendmentsEnabled
+          ? { lazy: page(() => import("@/features/amendments/components/amendments-list-page").then((m) => ({ default: m.AmendmentsListPage })), "Modification requests", "طلبات التعديل") }
+          : { element: <Navigate to="/bookings" replace /> }),
+      },
+      {
+        path: "amendments/:id",
+        ...(bookingAmendmentsEnabled
+          ? { lazy: page(() => import("@/features/amendments/components/amendment-detail-page").then((m) => ({ default: m.AmendmentDetailPage })), "Modification request", "طلب التعديل") }
+          : { element: <Navigate to="/bookings" replace /> }),
       },
       {
         // B2B rooms → price check → review for one hotel (signed-in, API builds only).

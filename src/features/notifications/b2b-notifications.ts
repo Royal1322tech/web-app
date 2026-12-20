@@ -88,7 +88,9 @@ export function classifyNotificationError(error: unknown): NotificationFailure {
  * (another origin, a protocol such as javascript:, a path outside the list) is ignored. Without a
  * usable action_url, booking notifications with a booking_id open that booking.
  */
-const SAFE_PATHS = [/^\/bookings(\/[A-Za-z0-9-]{1,64})?$/, /^\/wallet$/, /^\/transactions$/, /^\/points$/, /^\/invoices$/, /^\/profile$/];
+const SAFE_PATHS = [/^\/bookings(\/[A-Za-z0-9-]{1,64})?$/, /^\/amendments\/[A-Za-z0-9-]{1,64}$/, /^\/wallet$/, /^\/transactions$/, /^\/points$/, /^\/invoices$/, /^\/profile$/];
+// Read here, not through the feature's config module, so this file stays loadable without a Vite environment.
+const amendmentsOn = () => import.meta.env?.VITE_BOOKING_AMENDMENTS === "true";
 export function notificationHref(item: Pick<B2BNotification, "action_url" | "type" | "data">, origin = window.location.origin): string | null {
   if (item.action_url) {
     try {
@@ -98,6 +100,9 @@ export function notificationHref(item: Pick<B2BNotification, "action_url" | "typ
       // Unreadable: fall through.
     }
   }
+  // A booking amendment notification (data: amendment_id, booking_id, status) opens that amendment when the feature is on.
+  const amendmentId = item.data.amendment_id;
+  if (item.type === "booking_amendment" && amendmentsOn() && typeof amendmentId === "string" && /^[A-Za-z0-9-]{1,64}$/.test(amendmentId)) return `/amendments/${amendmentId}`;
   const bookingId = item.data.booking_id;
   if (item.type.startsWith("booking.") && (typeof bookingId === "string" || typeof bookingId === "number") && /^[A-Za-z0-9-]{1,64}$/.test(String(bookingId))) {
     return `/bookings/${String(bookingId)}`;

@@ -20,3 +20,4 @@ test-results/
 # Load-test inputs and outputs (never commit test credentials)
 scripts/load-tests/accounts.json
 load-results/
+dist-amendments/
