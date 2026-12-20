@@ -20,6 +20,7 @@
 .option b { color: var(--navy, #02143c); font-weight: 700; overflow-wrap: anywhere; }
 .option small { color: var(--muted, #5b6470); font-size: 13px; overflow-wrap: anywhere; }
 .option:hover, .option[aria-selected="true"] { background: #eef3fa; }
+.group { padding: 8px 10px 2px; color: var(--muted, #5b6470); font-size: 12px; font-weight: 700; }
 .state, .error, .hint { margin: 0; padding: 8px 10px; font-size: 14px; line-height: 1.45; }
 .state, .hint { color: var(--muted, #5b6470); }
 .error { color: var(--danger, #b42318); }

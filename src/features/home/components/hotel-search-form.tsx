@@ -22,6 +22,8 @@ import { adjustedCheckOut, isCalendarDay, minCheckOut, nightsBetween, stayDateIs
 import { DatePicker } from "@/components/ui/date-picker";
 import { HotelNameSearch } from "@/features/hotels/components/hotel-name-search";
 import { citySlug, type HotelSuggestion } from "@/features/hotels/api/b2b-hotel-suggest";
+import type { OfflineProperty } from "@/features/hotels/api/offline-property";
+import { offlineOffersPath } from "@/features/offline/api/offline-cards";
 import { persistHotelSummary, roomsPath, type RoomsHotelSummary } from "@/features/hotels/lib/rooms-route";
 import { stayQuery } from "@/features/hotels/lib/stay-query";
 import { SearchModeSwitch, type SearchMode } from "./search-mode-switch";
@@ -51,6 +53,8 @@ export function HotelSearchForm({
   const [nameError, setNameError] = useState<string | null>(null);
   // Selected from a suggestion only; editing the text afterwards clears it so a stale hid can never be submitted.
   const [selectedHotel, setSelectedHotel] = useState<HotelSuggestion | null>(null);
+  // A Royal offline property picked in the destination list. Typing or choosing a city clears it.
+  const [selectedProperty, setSelectedProperty] = useState<OfflineProperty | null>(null);
   const form = useForm<HotelSearchFormValues, unknown, HotelSearchCriteria>({
     resolver: zodResolver(hotelSearchSchema),
     defaultValues: {
@@ -130,9 +134,18 @@ export function HotelSearchForm({
     const criteria = validateStay(citySlug(selectedHotel.city) || "hotel");
     if (!criteria) return; // validateStay already set the relevant field error(s) and focus
     setNameError(null);
+    // A Royal offline property has its own offers page; it never reaches the supplier rooms flow.
+    if (selectedHotel.source === "offline") { navigate(offlineOffersPath(selectedHotel.property_id, stayQuery(criteria))); return; }
     const summary: RoomsHotelSummary = { hid: selectedHotel.hid, name: selectedHotel.name, address: selectedHotel.address, stars: selectedHotel.stars, image: selectedHotel.image, latitude: selectedHotel.latitude, longitude: selectedHotel.longitude };
     persistHotelSummary(summary);
     navigate(roomsPath(selectedHotel.hid, stayQuery(criteria)), { state: { hotel: summary } });
+  }
+
+  /** Search with an offline property picked in the destination list: validates the stay, then opens its offers. */
+  function searchProperty(property: OfflineProperty) {
+    const criteria = validateStay(citySlug(property.city) || "hotel");
+    if (!criteria) return;
+    navigate(offlineOffersPath(property.property_id, stayQuery(criteria)));
   }
 
   return (
@@ -168,6 +181,7 @@ export function HotelSearchForm({
               // Hotel name mode never falls back to a destination-wide search: it only opens the
               // selected hotel's own rooms (or asks the user to pick one / fix the dates).
               if (mode === "name") { event.preventDefault(); searchHotel(); return; }
+              if (selectedProperty && !fixedDestination) { event.preventDefault(); searchProperty(selectedProperty); return; }
               void handleSubmit(
                 (criteria) => {
                   if (onSearch) onSearch(criteria);
@@ -211,6 +225,7 @@ export function HotelSearchForm({
                       value={destinationValue}
                       error={errors.destination ? t(errors.destination.message || "Check this field.") : undefined}
                       onChange={(id) => setValue("destination", id, { shouldValidate: !!errors.destination, shouldDirty: true })}
+                      onProperty={setSelectedProperty}
                     />
                   </>
                 ) : (
@@ -335,7 +350,7 @@ export function HotelSearchForm({
             </button>
             {searchModes.length > 0 && (
               <div className={styles.modeRow}>
-                <SearchModeSwitch modes={searchModes} value={mode} onChange={(next) => { setMode(next); setNameError(null); setSelectedHotel(null); }} />
+                <SearchModeSwitch modes={searchModes} value={mode} onChange={(next) => { setMode(next); setNameError(null); setSelectedHotel(null); setSelectedProperty(null); }} />
                 {mode === "name" && <p className={styles.modeHint}>{t("Choose a hotel from the suggestions, then Search opens its rooms for these dates and guests.", "اختر فندقًا من الاقتراحات، ثم يفتح «بحث» غرفه لهذه التواريخ والنزلاء.")}</p>}
               </div>
             )}
