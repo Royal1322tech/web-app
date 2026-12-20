@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
+import { parseOfflineProperties, type OfflineProperty } from "./offline-property";
 
 /*
  * GET /api/v1/b2b/destinations?q=&language=&limit= (backend 4fddcfe, API release 2026-11-25).
  * Permission hotels.view, 30 requests a minute. q: 2–100 characters; language en | ar; limit 1–20.
  * 200 { success, code: "OK", scope, data: [{ id, type, name, country, country_code, parent }] }.
- * 503 DESTINATION_SEARCH_UNAVAILABLE when the supplier lookup is down.
+ * 503 DESTINATION_SEARCH_UNAVAILABLE when the supplier lookup is down and no offline property matched.
+ * Matching published Royal offline properties come back apart from `data`, in `offline_properties`
+ * (absent = none), with `source_status.ratehawk` (available | unavailable | excluded) when any match.
  * The selected `id` (a city slug or "region:<id>") is what hotel search takes as `destination`;
  * the display name is never sent in its place. Staging's scope ("sandbox_known") limits the
  * results, but the UI doesn't assume any particular list.
@@ -25,7 +28,19 @@ export const DESTINATION_QUERY_MAX = 100;
 /** IDs the hotel search accepts as `destination`: city slugs and region:<id>. */
 export const isDestinationId = (value: string) => /^[A-Za-z0-9][A-Za-z0-9 :_.'-]{0,119}$/.test(value);
 
-export function fetchDestinations(query: string, language: "en" | "ar", options: { token: string; signal?: AbortSignal; limit?: number }): Promise<ApiDestination[]> {
+/**
+ * What one lookup returns: the supplier cities and regions (`data`) and, apart from them, the
+ * published Royal offline properties that match (`offline_properties`, absent means none).
+ * `supplierAvailable` is false only when the reply says the supplier lookup failed while offline
+ * matches still came back.
+ */
+export interface DestinationLookup {
+  destinations: ApiDestination[];
+  offlineProperties: OfflineProperty[];
+  supplierAvailable: boolean;
+}
+
+export function fetchDestinations(query: string, language: "en" | "ar", options: { token: string; signal?: AbortSignal; limit?: number }): Promise<DestinationLookup> {
   const q = query.trim().slice(0, DESTINATION_QUERY_MAX);
   const params = new URLSearchParams({ q, language, limit: String(Math.min(20, Math.max(1, options.limit ?? 10))) });
   return apiRequest(`api/v1/b2b/destinations?${params}`, {
@@ -33,8 +48,12 @@ export function fetchDestinations(query: string, language: "en" | "ar", options:
     signal: options.signal,
     locale: language,
     parse: (value) => {
-      const data = z.object({ data: z.array(z.unknown()) }).parse(value).data;
-      return data.flatMap((item) => { const parsed = destinationSchema.safeParse(item); return parsed.success && isDestinationId(parsed.data.id) ? [parsed.data] : []; });
+      const reply = z.object({ data: z.array(z.unknown()), offline_properties: z.unknown().optional(), source_status: z.object({ ratehawk: z.string().optional().catch(undefined) }).optional().catch(undefined) }).parse(value);
+      return {
+        destinations: reply.data.flatMap((item) => { const parsed = destinationSchema.safeParse(item); return parsed.success && isDestinationId(parsed.data.id) ? [parsed.data] : []; }),
+        offlineProperties: parseOfflineProperties(reply.offline_properties),
+        supplierAvailable: reply.source_status?.ratehawk !== "unavailable",
+      };
     },
   });
 }

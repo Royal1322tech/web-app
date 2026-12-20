@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { b2bSession } from "@/features/auth/b2b-session";
 import { useLocale } from "@/features/localization/locale-provider";
 import { classifyDestinationError, type DestinationFailure } from "../api/b2b-destinations";
-import { HOTEL_QUERY_MAX, HOTEL_QUERY_MIN, fetchHotelSuggestions, type HotelSuggestion } from "../api/b2b-hotel-suggest";
+import { HOTEL_QUERY_MAX, HOTEL_QUERY_MIN, fetchHotelSuggestions, suggestionKey, type HotelSuggestion } from "../api/b2b-hotel-suggest";
 import styles from "./destination-autocomplete.module.css";
 
 const DEBOUNCE_MS = 400;
@@ -115,17 +115,17 @@ export function HotelNameSearch({ onSelect, onTextChange, error, inputId = "hote
           <ul id={listId} role="listbox" aria-label={t("Hotels", "الفنادق")} className={styles.list} hidden={items.length === 0}>
             {items.map((hotel, index) => (
               <li
-                key={hotel.hid}
+                key={suggestionKey(hotel)}
                 id={optionId(index)}
                 role="option"
                 aria-selected={index === active}
-                data-hotel-hid={hotel.hid}
+                {...(hotel.source === "offline" ? { "data-offline-property-id": hotel.property_id } : { "data-hotel-hid": hotel.hid })}
                 className={styles.option}
                 onClick={() => choose(hotel)}
                 onKeyDown={(event) => { if (event.key === "Enter") choose(hotel); }}
               >
                 <b><bdi>{hotel.name}</bdi></b>
-                <small><bdi>{[hotel.stars ? t(`${Math.round(hotel.stars)}-star`, `${Math.round(hotel.stars)} نجوم`) : null, hotel.address ?? hotel.city].filter(Boolean).join(" · ")}</bdi></small>
+                <small><bdi>{[hotel.source === "supplier" && hotel.stars ? t(`${Math.round(hotel.stars)}-star`, `${Math.round(hotel.stars)} نجوم`) : null, hotel.address ?? hotel.city].filter(Boolean).join(" · ")}</bdi></small>
               </li>
             ))}
           </ul>
