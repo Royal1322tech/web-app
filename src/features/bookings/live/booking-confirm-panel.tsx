@@ -86,6 +86,8 @@ export function BookingConfirmPanel({ bookingId, initial }: {
   useEffect(() => () => { alive.current = false; }, []);
 
   const view = state ? confirmationView(state.status, state.confirmation_state, state.confirmed_at) : "draft";
+  const viewRef = useRef(view);
+  useEffect(() => { viewRef.current = view; }, [view]);
   const waitSeconds = failure?.retryAt ? Math.max(0, Math.ceil((failure.retryAt - now) / 1000)) : 0;
 
   useEffect(() => {
@@ -120,6 +122,18 @@ export function BookingConfirmPanel({ bookingId, initial }: {
     const timer = setInterval(() => { void readStatus(); }, POLL_EVERY_MS);
     return () => clearInterval(timer);
   }, [polling, readStatus]);
+
+  // Back online after a drop: an unfinished booking is read again at once and followed for a new window.
+  // A finished one (or no booking state yet) is left alone. Nothing is confirmed again.
+  useEffect(() => {
+    function reconnected() {
+      if (!isPollingView(viewRef.current) && viewRef.current !== "manual_review") return;
+      setPollUntil(Date.now() + POLL_FOR_MS);
+      void readStatus();
+    }
+    window.addEventListener("online", reconnected);
+    return () => window.removeEventListener("online", reconnected);
+  }, [readStatus]);
 
   async function send() {
     const token = b2bSession.token();
@@ -157,11 +171,13 @@ export function BookingConfirmPanel({ bookingId, initial }: {
     }
   }
 
-  const copy = viewText[view];
+  // "Held in your wallet" is said only when the backend's payment object says held; confirmation_state alone doesn't say it.
+  const walletUnconfirmed = view === "wallet_held" && state?.payment?.status !== "held";
+  const copy = viewText[walletUnconfirmed ? "preparing" : view];
   const note = view === "confirmed" ? paymentNote(state?.payment, (iso) => formatDeadline(iso, lang)) : null;
   return (
     <section className={styles.panel} aria-labelledby={`${id}-title`} data-confirm-view={view} aria-busy={!!busy}>
-      <h3 id={`${id}-title`} className={styles.titleRow}><span className={styles.viewIcon} data-view={view} aria-hidden="true"><Icon name={viewIcon[view]} /></span>{t(...copy.title)}</h3>
+      <h3 id={`${id}-title`} className={styles.titleRow}><span className={styles.viewIcon} data-view={view} aria-hidden="true"><Icon name={viewIcon[walletUnconfirmed ? "preparing" : view]} /></span>{t(...copy.title)}</h3>
       <p role="status" aria-live="polite">{t(...copy.text)}{view === "confirmed" && state?.confirmed_at && <> <bdi dir="ltr">{state.confirmed_at.slice(0, 16).replace("T", " ")} UTC</bdi></>}</p>
       {/* Payment wording comes from the backend's payment object, and only once the booking is confirmed. */}
       {note && <p className={styles.note} data-payment-note={note.kind}>{t(...note.text)}</p>}

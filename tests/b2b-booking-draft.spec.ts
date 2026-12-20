@@ -692,6 +692,64 @@ test.describe("booking confirmation (mocked API)", () => {
     await expect(page.locator("[data-payment-note]")).toHaveCount(0);
   });
 
+  test("'held in your wallet' is said only when the payment object says held", async ({ page }) => {
+    await page.clock.install();
+    let reply: Reply = state("draft", "prepared");
+    await mockFlow(page, () => created, { status: () => reply });
+    await toBooking(page, "prepared");
+    await expect(view(page, "wallet_held")).toContainText("Preparing confirmation");
+    await expect(page.locator("body")).not.toContainText("held in your wallet");
+    reply = withPayment(state("draft", "prepared"), payment({ status: "held", paid_at: null, documents: { invoice_available: false, voucher_available: false } }));
+    await page.clock.runFor(8000);
+    await expect(view(page, "wallet_held")).toContainText("Wallet amount held");
+  });
+
+  test("coming back online reads an unfinished booking again, without confirming again", async ({ page }) => {
+    await page.clock.install();
+    let done = false;
+    const calls = await mockFlow(page, () => created, { status: () => (done ? state("confirmed", "confirmed", CONFIRMED_AT) : inProgress()) });
+    await toBooking(page, "processing");
+    await stalled(page); // the automatic window is over: nothing polls any more
+    await expect(view(page, "processing")).toBeVisible();
+    const seen = calls.status.length;
+    done = true;
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    await expect(view(page, "confirmed")).toBeVisible();
+    expect(calls.status.length).toBeGreaterThan(seen);
+    expect(calls.confirm).toHaveLength(0);
+  });
+
+  // Screenshots of the booking states for review: only when asked (ETG_SHOTS=<folder>), never part of a normal run.
+  for (const [locale, width] of [["en", 1280], ["ar", 390]] as const) {
+    test(`screenshots: booking states (${locale} ${width})`, async ({ page }) => {
+      test.skip(!process.env.ETG_SHOTS, "set ETG_SHOTS to a folder to capture");
+      await page.setViewportSize({ width, height: 900 });
+      await page.clock.install();
+      let reply: Reply = inProgress();
+      await mockFlow(page, () => created, { locale, status: () => reply });
+      await toBooking(page, "processing");
+      const shot = (name: string) => page.locator("[data-confirm-view]").screenshot({ path: `${process.env.ETG_SHOTS}/${name}-${locale}-${width}.png` });
+      await expect(view(page, "processing")).toBeVisible();
+      await shot("1-processing");
+      reply = state("draft", "failure_received");
+      await page.clock.runFor(8000);
+      await expect(view(page, "finalizing")).toBeVisible();
+      await shot("2-finalizing");
+      reply = state("failed", "failed");
+      await page.clock.runFor(8000);
+      await expect(view(page, "failed")).toBeVisible();
+      await shot("3-failed");
+      reply = inProgress();
+      await page.reload();
+      await expect(view(page, "processing")).toBeVisible();
+      reply = withPayment(state("confirmed", "confirmed", CONFIRMED_AT), payment());
+      await page.clock.runFor(8000);
+      await expect(view(page, "confirmed")).toBeVisible();
+      await shot("4-confirmed");
+    });
+  }
+
   test("non-USD: the bank transfer isn't offered, a draft still can be saved", async ({ page }) => {
     await mockFlow(page, () => created, { prebook: { price: { ...price, currency: "EGP" } } });
     await toReview(page);
