@@ -7,8 +7,11 @@
 .hero[data-tone="rejected"], .hero[data-tone="failed"] { --tone: #b42336; --tone-bg: #fdf0f0; --tone-edge: #f0b9bf; }
 .heroIcon { position: relative; display: grid; flex: none; place-items: center; width: clamp(56px, 9vw, 72px); height: clamp(56px, 9vw, 72px); border-radius: 50%; background: #fff; color: var(--tone); box-shadow: 0 0 0 6px color-mix(in srgb, var(--tone) 14%, transparent); }
 .heroIcon svg { width: 52%; height: 52%; }
-.hero[data-tone="pending"] .heroIcon::after, .hero[data-tone="processing"] .heroIcon::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--tone); opacity: 0; animation: hero-pulse 2.4s ease-out infinite; }
-.hero[data-tone="processing"] .heroIcon svg { animation: hero-turn 3s ease-in-out infinite; }
+.hero[data-tone="pending"] .heroIcon::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--tone); opacity: 0; animation: hero-pulse 2.4s ease-out infinite; }
+/* Supplier work: a ring turns around the mark, and a thin bar travels along the foot of the card. */
+.hero[data-tone="processing"] .heroIcon::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--tone) 16%, transparent); border-block-start-color: var(--tone); animation: ring-spin 1.2s linear infinite; }
+.hero[data-tone="processing"], .hero[data-tone="attention"] { position: relative; overflow: hidden; }
+.hero[data-tone="processing"]::before { content: ""; position: absolute; inset-block-end: 0; inset-inline: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--tone), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: bar-run 1.8s ease-in-out infinite; }
 .heroText { display: grid; justify-items: start; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .heroText h3 { margin: 0; color: var(--navy); font-size: clamp(22px, 3.6vw, 28px); line-height: 1.25; }
 .heroText h3:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; border-radius: 6px; }
@@ -18,9 +21,12 @@
 .badge { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 12px; border-radius: 999px; background: var(--tone); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .01em; }
 
 .columns { display: grid; gap: var(--space-4, 16px); min-width: 0; }
-@media (min-width: 880px) { .columns { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } }
+@media (min-width: 880px) { .columns { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; } }
 .card { display: grid; gap: 12px; min-width: 0; padding: clamp(16px, 2.6vw, 22px); border: 1px solid var(--border); border-radius: 16px; background: var(--surface, #fff); }
 .card h4 { margin: 0; color: var(--navy); font-size: 16px; font-weight: 700; }
+.card { animation: stage-in .4s ease-out both; }
+.summary > div[data-emphasis] { margin-block: 4px; padding: 12px 14px; border: 1px solid #c9dcef; border-radius: 12px; background: linear-gradient(135deg, #eaf2fb, #f6faff); }
+.summary > div[data-emphasis] dd { color: var(--navy); font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
 .summary { display: grid; gap: 0; min-width: 0; margin: 0; }
 .summary > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; min-width: 0; padding: 10px 0; border-block-end: 1px solid var(--border); }
@@ -50,11 +56,19 @@
 .timeline > li[data-state="failed"] .mark { border-color: #b42336; background: #b42336; color: #fff; }
 .timeline > li[data-state="failed"] .stageText small { color: #b42336; }
 
+/* Wide screens: the stages run left to right as one compact strip; narrow screens keep the vertical rail. */
+@media (min-width: 768px) {
+  .progressCard .timeline { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
+  .progressCard .timeline > li { flex-direction: column; align-items: center; gap: 8px; padding: 0 6px; text-align: center; }
+  .progressCard .timeline > li:not(:last-child)::before { inset-block: 15px auto; inset-inline-start: calc(50% + 22px); inset-inline-end: calc(-50% + 22px); width: auto; height: 2px; }
+  .progressCard .stageText { justify-items: center; padding-block-start: 0; }
+}
 .receipt { grid-auto-flow: column; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; }
 .receipt p { margin: 2px 0 0; color: #34485f; font-size: 14px; line-height: 1.55; }
 .receiptIcon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #eaf2fb; color: var(--royal, #0b4a8b); }
 .receiptIcon svg { width: 22px; height: 22px; }
-.next ul { display: grid; gap: 8px; margin: 0; padding-inline-start: 20px; color: #34485f; font-size: 14px; line-height: 1.55; }
+.side { display: grid; gap: var(--space-4, 16px); min-width: 0; }
+.nextList, .next ul { display: grid; gap: 8px; margin: 0; padding-inline-start: 20px; color: #34485f; font-size: 14px; line-height: 1.55; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; }
 .actions > :global(.button) { min-height: 48px; }
@@ -66,8 +80,11 @@
 @keyframes screen-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes stage-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes hero-pulse { 0% { opacity: .55; transform: scale(.92); } 70%, 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes ring-spin { to { rotate: 360deg; } }
+@keyframes bar-run { 0% { background-position: -60% 0; } 100% { background-position: 160% 0; } }
 @keyframes hero-turn { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(180deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .screen, .timeline > li, .hero .heroIcon::after, .hero .heroIcon svg, .mark svg { animation: none !important; }
+  .screen, .card, .timeline > li, .hero .heroIcon::after, .hero::before, .hero .heroIcon svg, .mark svg { animation: none !important; }
+  .hero[data-tone="processing"]::before { background-position: 50% 0; }
   .mark, .timeline > li::before { transition: none; }
 }

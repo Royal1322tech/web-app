@@ -6,6 +6,7 @@ import { formatCalendarDate, formatDateTime } from "@/lib/format-date";
 import { formatMoney } from "@/lib/money";
 import type { BookingPayment } from "./b2b-booking-confirm";
 import { documentStates, paymentStatusText, type DocumentState } from "./booking-result-model";
+import type { PolicyKind } from "./cancellation-policy-model";
 import type { PaymentMethod } from "@/features/finance/payment-methods";
 import status from "@/features/finance/payment-status.module.css";
 import styles from "./booking-confirmed.module.css";
@@ -27,6 +28,8 @@ export interface ConfirmedStay {
   children: number | null;
   leadGuest: string | null;
   requests: string | null;
+  /** The cancellation terms the customer accepted in step 3 (the backend's own reading); null when none were supplied. */
+  policy?: { kind: PolicyKind; title: string; detail: string | null; message: string | null } | null;
 }
 
 export interface ProgressRow { key: string; label: Text; state: "done" | "current" | "processing" | "upcoming" | "failed" | "unknown" }
@@ -42,13 +45,13 @@ const stateLabel: Record<ProgressRow["state"], Text> = {
 const stateIcon: Record<ProgressRow["state"], IconName> = { done: "check", current: "clock", processing: "hourglass", upcoming: "clock", failed: "close", unknown: "info" };
 
 /** The timeline both payment methods share. Words as well as colour: the state is never only a colour. */
-export function ProgressTimeline({ rows, label }: { rows: ProgressRow[]; label: string }) {
+export function ProgressTimeline({ rows, label, payment = false }: { rows: ProgressRow[]; label: string; /** The bank transfer's own timeline keeps its marker. */ payment?: boolean }) {
   const { t } = useLocale();
   const id = useId();
   return (
-    <section className={status.card} aria-labelledby={`${id}-progress`}>
+    <section className={`${status.card} ${status.progressCard}`} aria-labelledby={`${id}-progress`}>
       <h4 id={`${id}-progress`}>{label}</h4>
-      <ol className={status.timeline} data-booking-progress>
+      <ol className={status.timeline} data-booking-progress data-payment-timeline={payment || undefined}>
         {rows.map((row, index) => (
           <li key={row.key} data-stage={row.key} data-state={row.state} aria-current={row.state === "current" || row.state === "processing" ? "step" : undefined} style={{ ["--i" as string]: index }}>
             <span className={status.mark} aria-hidden="true"><Icon name={stateIcon[row.state]} /></span>
@@ -94,7 +97,39 @@ export function StaySummary({ stay, titleId }: { stay: ConfirmedStay; titleId: s
         <div><dt>{t("Lead guest", "الضيف الرئيسي")}</dt><dd>{stay.leadGuest ? <bdi>{stay.leadGuest}</bdi> : none}</dd></div>
         {stay.requests && <div className={styles.wide} data-stay-requests><dt>{t("Special requests", "الطلبات الخاصة")}</dt><dd className={styles.requests} dir="auto">{stay.requests}</dd></div>}
       </dl>
+      <PolicyStrip policy={stay.policy ?? null} />
     </section>
+  );
+}
+
+const policyIcon: Record<PolicyKind, IconName> = { free: "check", free_expired: "clock", non_refundable: "close", partial_refund: "info", conditional: "info", unavailable: "shield" };
+
+/** The cancellation terms as accepted in step 3: the title and deadline exactly as the checkout showed them. */
+export function PolicyStrip({ policy }: { policy: ConfirmedStay["policy"] }) {
+  const { t } = useLocale();
+  if (!policy) return null;
+  return (
+    <div className={styles.policy} data-result-policy={policy.kind}>
+      <span className={styles.policyIcon} aria-hidden="true"><Icon name={policyIcon[policy.kind]} /></span>
+      <div>
+        <p className={styles.policyLabel}>{t("Cancellation policy", "سياسة الإلغاء")}</p>
+        <p className={styles.policyTitle}>{policy.title}</p>
+        {policy.detail && <p className={styles.policyDetail} data-result-deadline><bdi>{policy.detail}</bdi></p>}
+        {policy.message && <p className={styles.policyDetail}><bdi>{policy.message}</bdi></p>}
+        {policy.kind === "unavailable" && <p className={styles.policyDetail}>{t("This doesn't mean the booking is non-refundable.", "هذا لا يعني أن الحجز غير قابل للاسترداد.")}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Payment and booking status side by side: two different facts, never one blended message. */
+export function StatusChips({ payment, booking, bookingTone }: { payment: { text: string | null; tone: "good" | "wait" | "bad" | "none" }; booking: string; bookingTone: "good" | "wait" | "bad" }) {
+  const { t } = useLocale();
+  return (
+    <div className={styles.chips} data-status-chips>
+      <span className={styles.chip} data-chip="payment" data-tone={payment.text ? payment.tone : "none"}><small>{t("Payment", "الدفع")}</small><strong>{payment.text ?? t("Not reported yet", "لم يُبلَّغ بعد")}</strong></span>
+      <span className={styles.chip} data-chip="booking" data-tone={bookingTone} data-not-confirmed><small>{t("Booking", "الحجز")}</small><strong>{booking}</strong></span>
+    </div>
   );
 }
 
@@ -195,47 +230,49 @@ export function BookingConfirmedView({ method, bookingId, bookingNo, orderNo, co
     ["confirmed-at", ["Confirmed on", "تاريخ التأكيد"], confirmedAt ? formatDateTime(confirmedAt, lang) : null, "ltr"],
     ["order", ["Order reference", "مرجع الطلب"], orderNo, "ltr"],
   ];
+  const confirmedOn = confirmedAt ? formatDateTime(confirmedAt, lang) : null;
   return (
     <div className={`${status.screen} ${styles.stack}`} data-booking-result="confirmed" data-payment-screen="confirmed" data-result-method={method ?? undefined}>
-      <section className={status.hero} data-tone="confirmed" aria-labelledby={`${id}-title`}>
-        <span className={status.heroIcon} aria-hidden="true">
+      <section className={styles.successHero} aria-labelledby={`${id}-title`}>
+        <span className={styles.successMark} aria-hidden="true">
           <svg className={styles.tick} viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m7.5 12.5 3 3 6-7" /></svg>
         </span>
-        <div className={status.heroText} role="status" aria-live="polite">
-          <span className={status.badge} data-result-badge>{t("Confirmed", "مؤكد")}</span>
+        <div className={styles.successText} role="status" aria-live="polite">
+          <span className={status.badge} data-result-badge style={{ ["--tone" as string]: "var(--success, #12684d)" }}>{t("Confirmed", "مؤكد")}</span>
           <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>{t("Your booking is confirmed!", "تم تأكيد حجزك!")}</h3>
           <p>{t("The hotel booking is confirmed. Keep the booking reference for any question about this stay.", "تم تأكيد حجز الفندق. احتفظ برقم الحجز لأي استفسار عن هذه الإقامة.")}</p>
-          {bookingNo && (
-            <div className={styles.reference}>
-              <span className={styles.refCode} data-booking-reference-value><bdi dir="ltr">{bookingNo}</bdi></span>
-              <button type="button" className={styles.copyBtn} data-copied={copied || undefined} onClick={copy} aria-label={copied ? t("Booking reference copied", "تم نسخ رقم الحجز") : t("Copy booking reference", "نسخ رقم الحجز")}>
-                <Icon name={copied ? "check" : "copy"} aria-hidden="true" />{copied ? t("Copied", "تم النسخ") : t("Copy", "نسخ")}
-              </button>
-            </div>
-          )}
+          {confirmedOn && <p className={styles.confirmedOn} data-confirmed-on><Icon name="calendar" aria-hidden="true" />{t("Confirmed on", "تاريخ التأكيد")} <bdi dir="ltr">{confirmedOn}</bdi></p>}
         </div>
+        {bookingNo && (
+          <div className={styles.reference}>
+            <span className={styles.refLabel}>{t("Booking reference", "رقم الحجز")}</span>
+            <span className={styles.refCode} data-booking-reference-value><bdi dir="ltr">{bookingNo}</bdi></span>
+            <button type="button" className={styles.copyBtn} data-copied={copied || undefined} onClick={copy} aria-label={copied ? t("Booking reference copied", "تم نسخ رقم الحجز") : t("Copy booking reference", "نسخ رقم الحجز")}>
+              <Icon name={copied ? "check" : "copy"} aria-hidden="true" />{copied ? t("Copied", "تم النسخ") : t("Copy", "نسخ")}
+            </button>
+          </div>
+        )}
       </section>
+
+      <ProgressTimeline rows={progress} label={progressLabel} />
 
       <div className={styles.twoCol}>
         <StaySummary stay={stay} titleId={`${id}-stay`} />
-        <div className={styles.stack}>
-          <section className={status.card} aria-labelledby={`${id}-payment`} data-payment-summary>
-            <h4 id={`${id}-payment`}>{t("Payment summary", "ملخص الدفع")}</h4>
-            <dl className={status.summary}>
-              {rows.map(([key, label, value, dir]) => value && (
-                <div key={key} data-summary={key}><dt>{t(...label)}</dt><dd><bdi dir={dir}>{value}</bdi></dd></div>
-              ))}
-            </dl>
-          </section>
-          <ProgressTimeline rows={progress} label={progressLabel} />
-        </div>
+        <section className={status.card} aria-labelledby={`${id}-payment`} data-payment-summary>
+          <h4 id={`${id}-payment`}>{t("Payment summary", "ملخص الدفع")}</h4>
+          <dl className={status.summary}>
+            {rows.map(([key, label, value, dir]) => value && (
+              <div key={key} data-summary={key} data-emphasis={key === "customer-price" || undefined}><dt>{t(...label)}</dt><dd><bdi dir={dir}>{value}</bdi></dd></div>
+            ))}
+          </dl>
+        </section>
       </div>
 
       <DocumentCards payment={payment} bookingHref={bookingHref} />
       {extra}
 
       <div className={status.actions}>
-        <Link className="button button--primary" to={bookingHref} data-action="view-booking">{t("View Booking Details", "عرض تفاصيل الحجز")}</Link>
+        <Link className="button button--primary" to={bookingHref} data-action="view-booking">{t("View My Booking", "عرض حجزي")}</Link>
         <Link className="button button--outline" to="/search">{t("Back to Hotel Search", "العودة إلى بحث الفنادق")}</Link>
       </div>
     </div>

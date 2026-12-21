@@ -29,7 +29,7 @@ const confirmationLabel: Partial<Record<ConfirmationView, [string, string]>> = {
 /** The booking's status, with the confirmation progress when there is one. */
 export function bookingStateText(booking: Pick<LiveBooking, "status" | "confirmation_state" | "confirmed_at"> & Partial<Pick<LiveBooking, "source" | "fulfillment_status" | "cancellation_status">>, t: (en: string, ar: string) => string) {
   if (booking.source === "offline") return offlineHeadline({ status: booking.status, fulfillment_status: booking.fulfillment_status ?? null, cancellation_status: booking.cancellation_status }, t);
-  const view = confirmationView(booking.status, booking.confirmation_state, booking.confirmed_at);
+  const view = confirmationView(booking.status, booking.confirmation_state);
   const extra = confirmationLabel[view];
   return extra && booking.confirmation_state ? `${bookingStatusLabel(booking.status, t)} · ${t(...extra)}` : bookingStatusLabel(booking.status, t);
 }

@@ -97,7 +97,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
   /** The confirmed prices from the price check, exactly as sent (null when not provided). */
   prices: { customer: string; agency: string | null; currency: string };
   /** Display only, for the payment step's booking review; no business logic depends on it. */
-  stay?: { roomName: string | null; hotelName?: string | null; hotelAddress?: string | null; hotelImage?: string | null; mealName?: string | null; checkin: string; checkout: string; cancellation?: string };
+  stay?: { roomName: string | null; hotelName?: string | null; hotelAddress?: string | null; hotelImage?: string | null; mealName?: string | null; checkin: string; checkout: string; cancellation?: string; policy?: ConfirmedStay["policy"] };
 }) {
   const { t, locale } = useLocale();
   const b2b = useB2BSession();
@@ -198,6 +198,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
     children: occupancy.reduce((sum, room) => sum + room.children.length, 0),
     leadGuest: leadName || null,
     requests: reviewRequests || null,
+    policy: stay.policy ?? null,
   } : null;
   if (created && payWith === "wallet" && confirmedStay) {
     return (

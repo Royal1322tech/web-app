@@ -50,14 +50,14 @@ const toPaymentButton = (page: Page) => page.getByRole("button", { name: "Contin
 
 async function toPolicy(page: Page) {
   await page.goto(roomsUrl);
-  await page.getByRole("button", { name: "Select room" }).click();
-  await page.getByRole("button", { name: "Continue to guest details" }).click();
+  await page.getByRole("button", { name: /^(Select room|اختيار الغرفة)$/ }).click();
+  await page.getByRole("button", { name: /^(Continue to guest details|المتابعة إلى بيانات الضيوف)$/ }).click();
   await page.locator("[data-customer-picker]").getByRole("radio", { name: "Nour Adel" }).check();
   await page.locator("[data-draft-contact] input[type=tel]").fill("+201000000001");
   const row = page.locator("[data-guest]").first();
   await row.locator("input:not([type=radio])").nth(0).fill("Laila");
   await row.locator("input:not([type=radio])").nth(1).fill("Hassan");
-  await page.getByRole("button", { name: "Continue to cancellation policy" }).click();
+  await page.getByRole("button", { name: /^(Continue to cancellation policy|المتابعة إلى سياسة الإلغاء)$/ }).click();
 }
 
 test.describe("booking step 3", () => {
@@ -172,6 +172,146 @@ test.describe("booking step 3", () => {
       }
     });
   }
+});
+
+test.describe("booking step 3: redesigned policy card", () => {
+  const timeline = (page: Page) => page.locator("[data-booking-step=policy] [data-policy-timeline]");
+
+  test("free cancellation: date, time and zone are separate, a timeline follows the real dates, and days left are counted", async ({ page }) => {
+    await mock(page, { prebookPolicy: () => policy({ free_cancellation_until: "2030-11-06T20:00:00+00:00" }) });
+    await toPolicy(page);
+    const deadline = card(page).locator("[data-policy-deadline]");
+    await expect(deadline).toContainText("Free cancellation until");
+    await expect(deadline).toContainText("Nov 7, 2030");
+    await expect(deadline).toContainText("Asia/Dubai");
+    await expect(deadline).toContainText(/12:00\sAM/);
+    // 2030-11-01 10:00 → 2030-11-06 20:00 is five days and ten hours.
+    await expect(card(page).locator("[data-policy-left]")).toHaveText("5 days left");
+    await expect(timeline(page)).toBeVisible();
+    await expect(timeline(page)).toContainText("Free cancellation");
+    await expect(timeline(page)).toContainText("Charges may apply. None supplied.");
+    await expect(timeline(page)).toContainText("Dec 10, 2030");
+    // No fee, percentage or amount is invented.
+    await expect(card(page)).not.toContainText(/%|\$|USD|refund of/i);
+  });
+
+  const noTimeline: [string, Scenario, string][] = [
+    ["non-refundable", { ratePolicy: policy({ type: "non_refundable", is_refundable: false, free_cancellation_until: null }) }, "non_refundable"],
+    ["partial refund", { prebookPolicy: () => policy({ type: "partial_refund", is_refundable: true, free_cancellation_until: null }) }, "partial_refund"],
+    ["conditions that apply", { prebookPolicy: () => policy({ type: "partial_charge", is_refundable: true, free_cancellation_until: null }) }, "conditional"],
+    ["missing terms", {}, "unavailable"],
+  ];
+  for (const [name, scenario, kind] of noTimeline) {
+    test(`${name}: its own state, no timeline, and never worded as another state`, async ({ page }) => {
+      await mock(page, scenario);
+      await toPolicy(page);
+      await expect(card(page)).toHaveAttribute("data-policy-kind", kind);
+      await expect(timeline(page)).toHaveCount(0);
+      await expect(card(page).locator("[data-policy-deadline]")).toHaveCount(0);
+      if (kind === "unavailable") await expect(card(page)).toContainText("doesn't mean the rate is non-refundable");
+      else await expect(card(page)).not.toContainText(/not supplied\b.*non-refundable|terms not supplied/i);
+      if (kind !== "non_refundable") await expect(card(page)).not.toContainText(/^Non-refundable$/m);
+    });
+  }
+
+  test("an expired free deadline is drawn as ended, with no days left", async ({ page }) => {
+    await mock(page, { prebookPolicy: () => policy({ free_cancellation_until: "2030-10-01T00:00:00+00:00" }) });
+    await toPolicy(page);
+    await expect(card(page)).toHaveAttribute("data-policy-kind", "free_expired");
+    await expect(card(page).locator("[data-policy-left]")).toHaveCount(0);
+    await expect(timeline(page)).toHaveAttribute("data-expired", "true");
+    await expect(timeline(page)).toContainText("Free period ended");
+  });
+
+  test("acceptance: a hint says why Continue is off, the tile reacts, and unticking turns it off again", async ({ page }) => {
+    await mock(page, { prebookPolicy: () => policy() });
+    await toPolicy(page);
+    const tile = page.locator("[data-policy-acknowledgement]");
+    await expect(page.locator("[data-ack-hint=required]")).toContainText("Tick the box");
+    await expect(toPaymentButton(page)).toBeDisabled();
+    await expect(tile).not.toHaveAttribute("data-checked", "true");
+    await ack(page).check();
+    await expect(tile).toHaveAttribute("data-checked", "true");
+    await expect(page.locator("[data-ack-hint=ready]")).toBeVisible();
+    await expect(toPaymentButton(page)).toBeEnabled();
+    await ack(page).uncheck();
+    await expect(toPaymentButton(page)).toBeDisabled();
+    // The box is reachable and operable from the keyboard.
+    await ack(page).focus();
+    await page.keyboard.press("Space");
+    await expect(ack(page)).toBeChecked();
+    await expect(ack(page)).toHaveAttribute("aria-describedby", "step-policy-ack-hint");
+  });
+
+  test("the price countdown drains and turns amber in the last minute; the sidebar leads with the customer price", async ({ page }) => {
+    await mock(page, { expiresIn: 300, prebookPolicy: () => policy() });
+    await toPolicy(page);
+    const timer = page.locator("[data-timer]");
+    await expect(timer).toContainText("This price check is valid for");
+    await expect(timer).not.toHaveAttribute("data-low", "true");
+    const full = await timer.locator("i").evaluate((node) => (node as HTMLElement).style.width);
+    await page.clock.runFor(120_000);
+    const later = await timer.locator("i").evaluate((node) => (node as HTMLElement).style.width);
+    expect(parseFloat(later)).toBeLessThan(parseFloat(full));
+    await page.clock.runFor(150_000);
+    await expect(timer).toHaveAttribute("data-low", "true");
+    await expect(page.locator("[data-sidebar-price] dd")).toContainText("108.15");
+    await expect(page.locator("[data-booking-summary]")).not.toContainText("103.00");
+  });
+
+  test("reduced motion: the card, timeline and stepper do not animate", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mock(page, { prebookPolicy: () => policy() });
+    await toPolicy(page);
+    const names = await page.evaluate(() => ["[data-booking-step=policy] [data-policy]", "[data-policy-timeline] li span", "[data-booking-stage] ol li[data-state=current] span[aria-hidden]"].map((selector) => getComputedStyle(document.querySelector(selector)!).animationName));
+    expect(names).toEqual(["none", "none", "none"]);
+  });
+
+  for (const locale of ["en", "ar"] as const) {
+    test(`${locale}: the policy step fits at every width with nothing clipped or overlapping`, async ({ page }) => {
+      await mock(page, { locale, prebookPolicy: () => policy() });
+      await toPolicy(page);
+      await ack(page).check();
+      for (const width of [1920, 1440, 1280, 1024, 768, 390, 375, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(over, `${width}`).toBeLessThanOrEqual(0);
+        const boxes = await page.evaluate(() => ["[data-booking-step=policy] [data-policy]", "[data-policy-acknowledgement]"].map((selector) => { const r = document.querySelector(selector)!.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }));
+        expect(boxes[0].bottom, `${width}`).toBeLessThanOrEqual(boxes[1].top + 1);
+        expect(boxes[1].right, `${width}`).toBeLessThanOrEqual(width);
+        const clipped = await page.evaluate(() => [...document.querySelectorAll("[data-policy] *, [data-policy-acknowledgement] *")].filter((node) => { const r = node.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1); }).length);
+        expect(clipped, `${width}`).toBe(0);
+      }
+      if (locale === "ar") await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    });
+  }
+
+  test("screenshots: the three policy states", async ({ browser }) => {
+    const dir = process.env.POLICY_SHOTS;
+    test.skip(!dir, "set POLICY_SHOTS to a folder to capture");
+    test.setTimeout(300_000);
+    const states: [string, Scenario][] = [
+      ["free", { prebookPolicy: () => policy({ free_cancellation_until: "2030-11-06T20:00:00+00:00" }) }],
+      ["non-refundable", { ratePolicy: policy({ type: "non_refundable", is_refundable: false, free_cancellation_until: null }) }],
+      ["partial", { prebookPolicy: () => policy({ type: "partial_refund", is_refundable: true, free_cancellation_until: null, message: "Late changes are reviewed by Royal." }) }],
+    ];
+    for (const locale of ["en", "ar"] as const) {
+      for (const [name, scenario] of states) {
+        const context = await browser.newContext();
+        const shot = await context.newPage();
+        await mock(shot, { ...scenario, locale });
+        await toPolicy(shot);
+        await ack(shot).check();
+        await shot.waitForTimeout(900);
+        for (const width of [1440, 768, 390]) {
+          await shot.setViewportSize({ width, height: 900 });
+          await shot.waitForTimeout(300);
+          await shot.screenshot({ path: `${dir}/${locale}/policy-${name}-${width}.png`, fullPage: true });
+        }
+        await context.close();
+      }
+    }
+  });
 });
 
 test.describe("voucher cancellation policy", () => {

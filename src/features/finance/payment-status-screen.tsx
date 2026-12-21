@@ -2,11 +2,11 @@ import { useEffect, useId, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Icon, type IconName } from "@/components/ui/icon";
 import type { BookingPayment, ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
-import { BookingConfirmedView, type ConfirmedStay, type ProgressRow } from "@/features/bookings/live/booking-confirmed-view";
+import { BookingConfirmedView, ProgressTimeline, StatusChips, StaySummary, type ConfirmedStay, type ProgressRow } from "@/features/bookings/live/booking-confirmed-view";
 import { paymentStatusText } from "@/features/bookings/live/booking-result-model";
 import { useLocale } from "@/features/localization/locale-provider";
 import type { Transfer } from "./bank-transfer";
-import { isSettled, paymentProgress, type StageKey, type StageState, type Tone } from "./payment-progress";
+import { isSettled, paymentProgress, type StageKey, type Tone } from "./payment-progress";
 import styles from "./payment-status.module.css";
 
 type Text = [en: string, ar: string];
@@ -83,15 +83,6 @@ const stageLabel: Record<StageKey, Text> = {
   confirmed: ["Booking confirmed", "تأكيد الحجز"],
 };
 
-/** Words as well as colour: the state is never only a colour. */
-const stateLabel: Record<StageState, Text> = {
-  done: ["Completed", "مكتمل"],
-  current: ["Current", "الحالية"],
-  processing: ["In progress", "قيد التنفيذ"],
-  upcoming: ["Upcoming", "قادمة"],
-  failed: ["Not successful", "لم تنجح"],
-};
-
 const paymentStatusLabel: Record<"pending" | "approved" | "rejected", Text> = {
   pending: ["Pending verification", "قيد التحقق"],
   approved: ["Approved", "تمت الموافقة"],
@@ -100,8 +91,6 @@ const paymentStatusLabel: Record<"pending" | "approved" | "rejected", Text> = {
 
 const bookingStatusLabel = (view: ConfirmationView | null): Text =>
   view === "confirmed" ? ["Confirmed", "مؤكد"] : view === "failed" ? ["Not confirmed", "غير مؤكد"] : ["Not confirmed yet", "لم يتأكد بعد"];
-
-const stageIcon = (state: StageState): IconName => (state === "done" ? "check" : state === "failed" ? "close" : state === "processing" ? "hourglass" : state === "current" ? "clock" : "clock");
 
 /**
  * The page a customer lands on once the receipt has been sent, and the same view whenever they come back.
@@ -182,6 +171,8 @@ export function PaymentStatusScreen({ transfer, view, customerPrice, currency, p
   const showSupport = progress.tone === "rejected" || progress.tone === "failed" || progress.tone === "attention";
   const reason = transfer.status === "rejected" ? transfer.rejection_reason : null;
 
+  const rows: ProgressRow[] = progress.stages.map((stage) => ({ key: stage.key, state: stage.state, label: stageLabel[stage.key] }));
+  const bookingTone = view === "failed" ? "bad" : "wait";
   return (
     <div className={styles.screen} data-payment-screen={progress.tone} data-payment-status={transfer.status} aria-busy={busy}>
       <section className={styles.hero} data-tone={progress.tone} aria-labelledby={`${id}-title`}>
@@ -190,52 +181,52 @@ export function PaymentStatusScreen({ transfer, view, customerPrice, currency, p
           <span className={styles.badge} data-payment-badge>{t(...content.badge)}</span>
           <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>{t(...content.title)}</h3>
           <p>{t(...content.text)}</p>
-          {content.notConfirmed && <p className={styles.notConfirmed} data-not-confirmed>{t("Your hotel booking is not confirmed yet.", "حجز الفندق لم يتأكد بعد.")}</p>}
+          <StatusChips
+            payment={{ text: t(...paymentStatusLabel[transfer.status]), tone: transfer.status === "approved" ? "good" : transfer.status === "rejected" ? "bad" : "wait" }}
+            booking={t(...bookingStatusLabel(view))}
+            bookingTone={bookingTone}
+          />
           {reason && <p className={styles.reason} data-rejection-reason>{t("Reason", "السبب")}: <bdi>{reason}</bdi></p>}
         </div>
       </section>
 
-      <div className={styles.columns}>
-        <section className={styles.card} aria-labelledby={`${id}-summary`}>
-          <h4 id={`${id}-summary`}>{t("Transaction summary", "ملخص العملية")}</h4>
-          <dl className={styles.summary}>
-            {summary.map(([key, label, value, dir]) => value && (
-              <div key={key} data-transfer-detail={key} data-summary={key}>
-                <dt>{t(...label)}</dt>
-                <dd><bdi dir={dir}>{value}</bdi></dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+      <ProgressTimeline rows={rows} label={t("Payment progress", "مراحل الدفع")} payment />
 
-        <section className={styles.card} aria-labelledby={`${id}-timeline`}>
-          <h4 id={`${id}-timeline`}>{t("Payment progress", "مراحل الدفع")}</h4>
-          <ol className={styles.timeline} data-payment-timeline>
-            {progress.stages.map((stage, index) => (
-              <li key={stage.key} data-stage={stage.key} data-state={stage.state} aria-current={stage.state === "current" || stage.state === "processing" ? "step" : undefined} style={{ ["--i" as string]: index }}>
-                <span className={styles.mark} aria-hidden="true"><Icon name={stageIcon(stage.state)} /></span>
-                <span className={styles.stageText}>
-                  <strong>{t(...stageLabel[stage.key])}</strong>
-                  <small>{t(...stateLabel[stage.state])}</small>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
+      <div className={styles.columns}>
+        {context.stay && context.inCheckout ? <StaySummary stay={context.stay} titleId={`${id}-stay`} /> : (
+          <section className={styles.card} aria-labelledby={`${id}-next`}>
+            <h4 id={`${id}-next`}>{t("What happens next?", "ماذا بعد؟")}</h4>
+            <ul className={styles.nextList}>{next.map((line) => <li key={line[0]}>{t(...line)}</li>)}</ul>
+          </section>
+        )}
+        <div className={styles.side}>
+          <section className={styles.card} aria-labelledby={`${id}-summary`}>
+            <h4 id={`${id}-summary`}>{t("Transaction summary", "ملخص العملية")}</h4>
+            <dl className={styles.summary}>
+              {summary.map(([key, label, value, dir]) => value && (
+                <div key={key} data-transfer-detail={key} data-summary={key} data-emphasis={key === "customer-price" || undefined}>
+                  <dt>{t(...label)}</dt>
+                  <dd><bdi dir={dir}>{value}</bdi></dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <section className={`${styles.card} ${styles.receipt}`} aria-labelledby={`${id}-receipt`} data-receipt-card>
+            <span className={styles.receiptIcon} aria-hidden="true"><Icon name="document" /></span>
+            <div>
+              <h4 id={`${id}-receipt`}>{t("Submitted receipt", "الإيصال المرسل")}</h4>
+              <p>{t("Royal received your receipt. It can't be replaced from here, and this page doesn't show the image.", "استلمت رويال إيصالك. لا يمكن استبداله من هنا، ولا تعرض هذه الصفحة صورته.")}</p>
+            </div>
+          </section>
+        </div>
       </div>
 
-      <section className={`${styles.card} ${styles.receipt}`} aria-labelledby={`${id}-receipt`} data-receipt-card>
-        <span className={styles.receiptIcon} aria-hidden="true"><Icon name="document" /></span>
-        <div>
-          <h4 id={`${id}-receipt`}>{t("Submitted receipt", "الإيصال المرسل")}</h4>
-          <p>{t("Royal received your receipt. It can't be replaced from here, and this page doesn't show the image.", "استلمت رويال إيصالك. لا يمكن استبداله من هنا، ولا تعرض هذه الصفحة صورته.")}</p>
-        </div>
-      </section>
-
-      <section className={`${styles.card} ${styles.next}`} aria-labelledby={`${id}-next`}>
-        <h4 id={`${id}-next`}>{t("What happens next?", "ماذا بعد؟")}</h4>
-        <ul>{next.map((line) => <li key={line[0]}>{t(...line)}</li>)}</ul>
-      </section>
+      {context.stay && context.inCheckout && (
+        <section className={`${styles.card} ${styles.next}`} aria-labelledby={`${id}-next`}>
+          <h4 id={`${id}-next`}>{t("What happens next?", "ماذا بعد؟")}</h4>
+          <ul>{next.map((line) => <li key={line[0]}>{t(...line)}</li>)}</ul>
+        </section>
+      )}
 
       <div className={styles.actions}>
         {context.inCheckout && <Link className="button button--primary" to={context.bookingHref}>{t("View My Booking", "عرض حجزي")}</Link>}

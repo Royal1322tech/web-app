@@ -353,7 +353,7 @@ const sequence = (...replies: Reply[]) => (_request: Request, call: number): Rep
 
 test.describe("booking confirmation states (no browser)", () => {
   test("the view follows status and confirmation_state: in progress, finalizing, failed, confirmed", () => {
-    const view = (status: string, state: string | null, at: string | null = null) => confirmationView(status, state, at);
+    const view = (status: string, state: string | null) => confirmationView(status, state);
     // processing and finish_unknown are the same "in progress": followed automatically, never final.
     expect(view("draft", "processing")).toBe("processing");
     expect(view("draft", "finish_unknown")).toBe("processing");
@@ -361,9 +361,10 @@ test.describe("booking confirmation states (no browser)", () => {
     expect(view("draft", "failure_received")).toBe("finalizing");
     expect(view("failed", "failure_received")).toBe("finalizing");
     expect(view("failed", "failed")).toBe("failed");
-    expect(view("confirmed", "confirmed", CONFIRMED_AT)).toBe("confirmed");
+    expect(view("confirmed", "confirmed")).toBe("confirmed");
+    // The confirmation time only dates it: both authoritative fields confirmed is enough.
     // Confirmed needs the backend to say so in both fields.
-    expect(view("confirmed", "processing", CONFIRMED_AT)).toBe("other");
+    expect(view("confirmed", "processing")).toBe("other");
     for (const polling of ["processing", "finalizing"] as const) expect(isPollingView(polling)).toBe(true);
     for (const done of ["confirmed", "failed"] as const) expect(isPollingView(done)).toBe(false);
     // Repeating the confirmation is only ever for an in-progress attempt, never while finalizing.
@@ -475,17 +476,18 @@ test.describe("booking confirmation (mocked API)", () => {
     const calls = await mockFlow(page, () => created, { status: sequence(inProgress(), state("draft", "failure_received"), state("draft", "failure_received"), state("failed", "failed")) });
     await toBooking(page, "finish_unknown");
     await expect(view(page, "processing")).toBeVisible();
-    await page.clock.runFor(8000); // first poll: still in progress
+    // Reads start quickly (1.5 s, then +2 s, +3 s, +4 s…), one at a time.
+    await page.clock.runFor(2000); // first poll (1.5 s): still in progress
     await expect(view(page, "processing")).toBeVisible();
-    await page.clock.runFor(7000); // second poll: failure_received
+    await page.clock.runFor(2000); // second poll (3.5 s): failure_received
     await expect(view(page, "finalizing")).toContainText("Finalizing booking outcome");
     await expect(view(page, "failed")).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(/released|refund|not confirmed|failed/i);
     // Still followed while Royal settles it, and no way to confirm again.
     await expect(check(page)).toHaveCount(0);
-    await page.clock.runFor(7000); // third poll: still settling
+    await page.clock.runFor(3000); // third poll (6.5 s): still settling
     await expect(view(page, "finalizing")).toBeVisible();
-    await page.clock.runFor(7000); // fourth poll: failed / failed
+    await page.clock.runFor(4500); // fourth poll (10.5 s): failed / failed
     await expect(view(page, "failed")).toContainText("Booking not confirmed");
     const seen = calls.status.length;
     await page.clock.runFor(60_000);

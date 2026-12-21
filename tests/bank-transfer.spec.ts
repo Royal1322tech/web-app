@@ -218,7 +218,12 @@ test("request → bank details → receipt → Admin review → approval is foll
   await expect(panel(page).locator("input[type=file]")).toHaveCount(0); // no replacement
   // The pending screen: not confirmed, a five-stage timeline from the backend's state, no upload form.
   const screen = panel(page).locator("[data-payment-screen=pending]");
-  await expect(screen).toContainText("Your hotel booking is not confirmed yet.");
+  await expect(screen.locator("[data-chip=booking]")).toContainText("Not confirmed yet");
+  await expect(screen.locator("[data-chip=payment]")).toContainText("Pending verification");
+  // The Result step has no summary sidebar; the stay is in the page itself.
+  await expect(page.locator("[data-booking-summary]")).toHaveCount(0);
+  await expect(screen.locator("[data-stay-summary]")).toContainText("Test Room");
+  await expect(screen.locator("[data-result-policy]")).toBeVisible();
   await expect(screen.locator("[data-summary=customer-price]")).toContainText("450.00");
   await expect(screen.locator("[data-payment-timeline] li")).toHaveCount(5);
   await expect(screen.locator("[data-stage=receipt]")).toHaveAttribute("data-state", "done");
@@ -233,7 +238,7 @@ test("request → bank details → receipt → Admin review → approval is foll
   await expect(panel(page)).toHaveAttribute("data-bank-transfer", "approved");
   // Approval alone never reads as a confirmed booking.
   const after = panel(page).locator("[data-payment-screen=processing]");
-  await expect(after).toContainText("Your hotel booking is not confirmed yet.");
+  await expect(after.locator("[data-chip=booking]")).toContainText("Not confirmed yet");
   await expect(after.locator("[data-stage=verification]")).toHaveAttribute("data-state", "done");
   await expect(after.locator("[data-stage=supplier]")).toHaveAttribute("data-state", "processing");
   await expect(after.locator("[data-stage=confirmed]")).toHaveAttribute("data-state", "upcoming");
@@ -249,6 +254,9 @@ test("request → bank details → receipt → Admin review → approval is foll
   await expect(panel(page)).toHaveAttribute("data-bank-transfer", "approved");
   expect(calls.instructions).toHaveLength(1);
   await page.getByRole("link", { name: "Back to my bookings" }).click();
+  await expect(page).toHaveURL(/\/bookings(\?.*)?$/);
+  await expect(panel(page)).toHaveCount(0);
+  await page.clock.runFor(1_000); // anything already in flight has been sent
   const left = calls.show.length;
   await page.clock.runFor(60_000);
   expect(calls.show).toHaveLength(left);
@@ -335,25 +343,24 @@ test("after approval the supplier's real state decides: confirming, confirmed, o
   await expect(failed.getByRole("link", { name: "Contact Support" })).toBeVisible();
 });
 
-test("confirmed shows only when status, state and the confirmation time all say so", async ({ page }) => {
-  let confirmed: string | null = null;
+test("confirmed shows when status and state both say so; the confirmation time only dates it", async ({ page }) => {
   await mock(page, {
     show: () => ({ json: request("approved", { confirmation_state: "confirmed" }) }),
-    status: () => ({ json: { booking_id: BOOKING, status: "confirmed", confirmation_state: "confirmed", confirmed_at: confirmed } }),
+    status: () => ({ json: { booking_id: BOOKING, status: "confirmed", confirmation_state: "confirmed", confirmed_at: null } }),
   });
   await toPayment(page);
   await create(page);
   await sendReceipt(page);
-  // No confirmation time: not confirmed.
+  // No confirmation time: still confirmed (the date is left out, nothing is invented).
   await button(page, "Refresh status", "تحديث الحالة").click();
-  await expect(panel(page).locator("[data-payment-screen=approved]")).toBeVisible();
-  await expect(panel(page).locator("[data-payment-screen=confirmed]")).toHaveCount(0);
-  confirmed = "2026-12-17T10:00:00Z";
-  await button(page, "Refresh status", "تحديث الحالة").click();
-  const done = panel(page).locator("[data-payment-screen=confirmed]");
-  await expect(done).toContainText("Your booking is confirmed!");
-  await expect(done.locator("[data-stage=confirmed]")).toHaveAttribute("data-state", "done");
-  await expect(done.locator("[data-not-confirmed]")).toHaveCount(0);
+  const undated = panel(page).locator("[data-payment-screen=confirmed]");
+  await expect(undated).toContainText("Your booking is confirmed!");
+  await expect(undated.locator("[data-confirmed-on]")).toHaveCount(0);
+  await expect(page.locator("[data-booking-summary]")).toHaveCount(0);
+  await expect(undated.locator("[data-stay-summary]")).toBeVisible();
+  await expect(undated.locator("[data-result-policy]")).toBeVisible();
+  await expect(undated.locator("[data-stage=confirmed]")).toHaveAttribute("data-state", "done");
+  await expect(undated.locator("[data-not-confirmed]")).toHaveCount(0);
 });
 
 test("a submitted receipt is not expired by a timer and a refresh keeps the pending screen", async ({ page }) => {

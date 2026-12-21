@@ -74,9 +74,10 @@ export function getBookingConfirmation(bookingId: string, options: Options): Pro
 export type ConfirmationView =
   | "draft" | "wallet_held" | "preparing" | "manual_review" | "processing" | "finalizing" | "confirmed" | "failed" | "other";
 
-export function confirmationView(status: string, state: string | null, confirmedAt: string | null): ConfirmationView {
-  // A booking counts as confirmed only when the backend says so in both fields.
-  if (status === "confirmed" && state === "confirmed" && confirmedAt) return "confirmed";
+export function confirmationView(status: string, state: string | null): ConfirmationView {
+  // A booking counts as confirmed only when the backend says so in both fields. `confirmed_at` is
+  // descriptive metadata (it only dates the confirmation): its absence never holds back a confirmed booking.
+  if (status === "confirmed" && state === "confirmed") return "confirmed";
   // The supplier failed but Royal hasn't finished settling it. Not final yet, and nothing is said about the wallet.
   if (state === "failure_received") return "finalizing";
   if (status === "failed") return "failed";

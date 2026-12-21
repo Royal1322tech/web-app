@@ -4,8 +4,8 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
 import { formatMoney } from "@/lib/money";
 import status from "@/features/finance/payment-status.module.css";
-import { canReconcile, type ConfirmFailure, type ConfirmationView } from "./b2b-booking-confirm";
-import { BookingConfirmedView, ProgressTimeline, StaySummary, type ConfirmedStay, type ProgressRow } from "./booking-confirmed-view";
+import { canReconcile, type BookingPayment, type ConfirmFailure, type ConfirmationView } from "./b2b-booking-confirm";
+import { BookingConfirmedView, ProgressTimeline, StaySummary, StatusChips, type ConfirmedStay, type ProgressRow } from "./booking-confirmed-view";
 import { paymentStatusText, walletProgress, type WalletStage } from "./booking-result-model";
 import { useBookingConfirmation } from "./use-booking-confirmation";
 import styles from "./booking-confirmed.module.css";
@@ -15,8 +15,8 @@ type Tone = "pending" | "processing" | "attention" | "failed";
 
 const stageLabel: Record<WalletStage["key"], Text> = {
   created: ["Booking created", "تم إنشاء الحجز"],
-  wallet: ["Wallet payment processed", "تمت معالجة الدفع من المحفظة"],
-  supplier: ["Supplier confirmed", "تأكيد المورد"],
+  wallet: ["Wallet payment", "الدفع من المحفظة"],
+  supplier: ["Supplier confirmation", "تأكيد المورد"],
   confirmed: ["Booking confirmed", "تأكيد الحجز"],
 };
 
@@ -54,6 +54,10 @@ const failureScreen: Partial<Record<ConfirmFailure, Screen & { retry?: boolean; 
 
 const bookingStatus = (view: ConfirmationView): Text =>
   view === "confirmed" ? ["Confirmed", "مؤكد"] : view === "failed" ? ["Not confirmed", "غير مؤكد"] : ["Not confirmed yet", "لم يتأكد بعد"];
+
+/** The payment chip's colour, from the payment object only: paid is good, a pause or an unpaid state is not. */
+const paymentTone = (payment: BookingPayment | null): "good" | "wait" | "bad" | "none" =>
+  !payment ? "none" : payment.under_review ? "wait" : payment.status === "paid" ? "good" : payment.status === "held" ? "wait" : payment.status === "expired" || payment.status === "void" ? "bad" : "none";
 
 /**
  * The result of "Pay with Wallet & Book". The confirmation request is sent once, by the click that
@@ -119,39 +123,45 @@ export function WalletBookingResult({ bookingId, bookingNo, orderNo, customerTot
     ["payment-status", ["Payment status", "حالة الدفع"], paymentStatusText(payment, t) ?? t("Not reported yet", "لم يُبلَّغ بعد"), "auto"],
     ["booking-status", ["Booking status", "حالة الحجز"], t(...bookingStatus(view)), "auto"],
   ];
+  const alert = !!failed || priceChanged;
   return (
     <div className={`${status.screen} ${styles.stack}`} data-booking-result={priceChanged ? "price-changed" : failed ? "failure" : view} data-result-method="wallet" aria-busy={!!busy}>
       <section className={status.hero} data-tone={screen.tone} aria-labelledby={`${id}-title`}>
         <span className={status.heroIcon} aria-hidden="true"><Icon name={screen.icon} /></span>
-        <div className={status.heroText} role={failed || priceChanged ? "alert" : "status"} aria-live={failed || priceChanged ? "assertive" : "polite"}>
+        <div className={status.heroText} role={alert ? "alert" : "status"} aria-live={alert ? "assertive" : "polite"}>
           <span className={status.badge} data-result-badge>{t(...screen.badge)}</span>
           <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>{t(...screen.title)}</h3>
           <p>{t(...screen.text)}</p>
-          {open && <span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>}
-          {!priceChanged && view !== "failed" && view !== "other" && <p className={status.notConfirmed} data-not-confirmed>{t("Your hotel booking is not confirmed yet.", "حجز الفندق لم يتأكد بعد.")}</p>}
+          {!priceChanged && !failed && <StatusChips payment={{ text: paymentStatusText(payment, t), tone: paymentTone(payment) }} booking={t(...bookingStatus(view))} bookingTone={view === "failed" ? "bad" : "wait"} />}
+          {!priceChanged && failed && view !== "failed" && <p className={status.notConfirmed} data-not-confirmed>{t("Your hotel booking is not confirmed yet.", "حجز الفندق لم يتأكد بعد.")}</p>}
         </div>
       </section>
 
-      {failure && !failed && (
-        <div className={styles.warn} role="alert" data-confirm-failure={failure.kind}>
-          <p>{failure.kind === "conflict" ? t("This booking is already being confirmed. Its current status is shown here.", "هذا الحجز قيد التأكيد بالفعل. حالته الحالية معروضة هنا.")
-            : failure.kind === "uncertain" ? t("We couldn't get the supplier's answer, so we're reading the booking status instead of confirming again.", "تعذر الحصول على رد المورد، لذلك نقرأ حالة الحجز بدلًا من التأكيد مرة أخرى.")
-            : t("The booking status couldn't be read just now. Try refreshing it.", "تعذرت قراءة حالة الحجز الآن. حاول تحديثها.")}</p>
+      {(failure && !failed) || polling || windowEnded ? (
+        <div className={styles.notes}>
+          {failure && !failed && (
+            <div className={styles.warn} role="alert" data-confirm-failure={failure.kind}>
+              <p>{failure.kind === "conflict" ? t("This booking is already being confirmed. Its current status is shown here.", "هذا الحجز قيد التأكيد بالفعل. حالته الحالية معروضة هنا.")
+                : failure.kind === "uncertain" ? t("We couldn't get the supplier's answer, so we're reading the booking status instead of confirming again.", "تعذر الحصول على رد المورد، لذلك نقرأ حالة الحجز بدلًا من التأكيد مرة أخرى.")
+                : t("The booking status couldn't be read just now. Try refreshing it.", "تعذرت قراءة حالة الحجز الآن. حاول تحديثها.")}</p>
+            </div>
+          )}
+          {polling && <p className={styles.panelNote}>{t("Checking the status automatically…", "يتم التحقق من الحالة تلقائيًا…")}</p>}
+          {windowEnded && <p className={styles.panelNote}>{t("Still in progress. Check again later; don't create another booking for the same stay.", "ما زال قيد المعالجة. تحقق لاحقًا، ولا تنشئ حجزًا آخر للإقامة نفسها.")}</p>}
         </div>
-      )}
-      {polling && <p className={styles.panelNote}>{t("Checking the status automatically…", "يتم التحقق من الحالة تلقائيًا…")}</p>}
-      {windowEnded && <p className={styles.panelNote}>{t("Still in progress. Check again later; don't create another booking for the same stay.", "ما زال قيد المعالجة. تحقق لاحقًا، ولا تنشئ حجزًا آخر للإقامة نفسها.")}</p>}
+      ) : null}
+
+      <ProgressTimeline rows={rows} label={t("Booking progress", "مراحل الحجز")} />
 
       <div className={styles.twoCol}>
+        <StaySummary stay={stay} titleId={`${id}-stay`} />
         <section className={status.card} aria-labelledby={`${id}-summary`}>
           <h4 id={`${id}-summary`}>{t("Booking summary", "ملخص الحجز")}</h4>
           <dl className={status.summary}>
-            {summary.map(([key, label, value, dir]) => value && <div key={key} data-summary={key}><dt>{t(...label)}</dt><dd><bdi dir={dir}>{value}</bdi></dd></div>)}
+            {summary.map(([key, label, value, dir]) => value && <div key={key} data-summary={key} data-emphasis={key === "customer-price" || undefined}><dt>{t(...label)}</dt><dd><bdi dir={dir}>{value}</bdi></dd></div>)}
           </dl>
         </section>
-        <ProgressTimeline rows={rows} label={t("Booking progress", "مراحل الحجز")} />
       </div>
-      <StaySummary stay={stay} titleId={`${id}-stay`} />
 
       <div className={status.actions}>
         {screen.retry && (

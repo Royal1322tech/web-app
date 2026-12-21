@@ -557,6 +557,18 @@ function Money({ amount, currency }: { amount: string; currency: string }) {
   return <bdi dir="ltr" className={styles.money}>{formatMoney(amount, currency)}</bdi>;
 }
 
+/** The price check's remaining validity: the time, and a bar that drains with it. It turns amber in the last minute. The seconds are not announced. */
+function PriceTimer({ remaining, total }: { remaining: number; total: number }) {
+  const { t } = useLocale();
+  const share = total > 0 ? Math.min(100, Math.max(0, (remaining / total) * 100)) : 0;
+  return (
+    <div className={styles.priceTimer} data-timer data-low={remaining <= 60 || undefined}>
+      <p className={styles.timer}><Icon name="clock" />{t("This price check is valid for", "التحقق من السعر صالح لمدة")} <strong><Countdown seconds={remaining} /></strong></p>
+      <span className={styles.timerTrack} aria-hidden="true"><i style={{ width: `${share}%` }} /></span>
+    </div>
+  );
+}
+
 function Countdown({ seconds }: { seconds: number }) {
   const minutes = Math.floor(seconds / 60);
   return <bdi dir="ltr">{minutes}:{String(seconds % 60).padStart(2, "0")}</bdi>;
@@ -694,10 +706,10 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
         </p>
       ) : !draftCreated && (
         // The review_token expires; this isn't a price hold or a reservation.
-        <p className={styles.timer}><Icon name="clock" />{t("This price check is valid for", "التحقق من السعر صالح لمدة")} <strong><Countdown seconds={remaining} /></strong></p>
+        <PriceTimer remaining={remaining} total={review.expires_in_seconds} />
       )}
 
-      <div className={styles.bookingGrid}>
+      <div className={styles.bookingGrid} data-result={shown === 5 || undefined}>
         <div className={styles.bookingMain}>
           {shown === 1 && (
             <section className={styles.stepCard} data-booking-step="summary" aria-labelledby={`${ackId}-summary`}>
@@ -754,12 +766,14 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
 
           {shown === 3 && (
             <section className={styles.policyStep} data-booking-step="policy" aria-labelledby={`${ackId}-policy`}>
-              <p className={styles.stepEyebrow}>{t("03 · CANCELLATION POLICY", "٠٣ · سياسة الإلغاء")}</p>
-              <h3 id={`${ackId}-policy`} ref={stageHeading} tabIndex={-1} className={styles.policyTitle}>{t("Cancellation Policy", "سياسة الإلغاء")}</h3>
-              <p className={styles.note}>{t("Review the conditions supplied for your selected room and rate.", "راجع الشروط المقدمة للغرفة والسعر المحددين.")}</p>
-              <BookingPolicyCard selected={selectedPolicy} roomName={roomName ?? t("Room type not provided", "لم يُذكر نوع الغرفة")} mealName={step.rate.meal_name ? mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en") : null} />
+              <div className={styles.policyIntro}>
+                <p className={styles.stepEyebrow}>{t("03 · CANCELLATION POLICY", "٠٣ · سياسة الإلغاء")}</p>
+                <h3 id={`${ackId}-policy`} ref={stageHeading} tabIndex={-1} className={styles.policyTitle}>{t("Cancellation Policy", "سياسة الإلغاء")}</h3>
+                <p className={styles.note}>{t("Review the conditions supplied for your selected room and rate.", "راجع الشروط المقدمة للغرفة والسعر المحددين.")}</p>
+              </div>
+              <BookingPolicyCard selected={selectedPolicy} now={now} checkin={request.checkin} roomName={roomName ?? t("Room type not provided", "لم يُذكر نوع الغرفة")} mealName={step.rate.meal_name ? mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en") : null} />
               <PolicyAcknowledgement selected={selectedPolicy} checked={policyReviewed} onChange={(checked) => setAcknowledged(checked ? policySignature : null)}>
-                <div className={styles.stepActions}>
+                <div className={styles.stepActions} data-policy-actions>
                   <button type="button" className="button button--outline" onClick={() => go(2)}>{t("Back to guest details", "العودة إلى بيانات الضيوف")}</button>
                   <button type="button" className="button button--primary" disabled={expired || !policyReviewed} onClick={() => go(4)}>{t("Continue to Payment Details", "المتابعة إلى بيانات الدفع")}</button>
                 </div>
@@ -781,12 +795,13 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
               onConfirmView={setConfirmView}
               onTransferStatus={setTransferStatus}
               prices={{ customer: latest.amount, agency: latest.agencyAmount ?? null, currency: latest.currency }}
-              stay={{ roomName: roomName ?? null, hotelName: summary?.name ?? null, hotelAddress: summary?.address ?? null, hotelImage: hotelImage ?? null, mealName: step.rate.meal_name ? mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en") : null, checkin: request.checkin, checkout: request.checkout, cancellation: [policySummary.title, policySummary.detail].filter(Boolean).join(" · ") }}
+              stay={{ roomName: roomName ?? null, hotelName: summary?.name ?? null, hotelAddress: summary?.address ?? null, hotelImage: hotelImage ?? null, mealName: step.rate.meal_name ? mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en") : null, checkin: request.checkin, checkout: request.checkout, cancellation: [policySummary.title, policySummary.detail].filter(Boolean).join(" · "), policy: { kind, title: policySummary.title, detail: policySummary.detail, message: checkedPolicy?.message ?? null } }}
             />
           )}
         </div>
 
-        <aside className={styles.bookingSidebar} aria-label={t("Your booking", "حجزك")} data-booking-summary data-collapsed={summaryCollapsed || undefined}>
+        {/* The Result step carries the whole booking itself, so the summary isn't repeated beside it. */}
+        {shown !== 5 && <aside className={styles.bookingSidebar} aria-label={t("Your booking", "حجزك")} data-booking-summary data-collapsed={summaryCollapsed || undefined}>
           {phone && (
             <button type="button" className={styles.sidebarToggle} aria-expanded={!summaryCollapsed} aria-controls={`${ackId}-stay`} onClick={() => setSummaryOpen((open) => !open)} data-summary-toggle>
               <span className={styles.sidebarToggleText}>
@@ -827,7 +842,7 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
             {policySummary.detail && <span>{policySummary.detail}</span>}
           </div>
           </div>
-        </aside>
+        </aside>}
       </div>
     </section>
   );

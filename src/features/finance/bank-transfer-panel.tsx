@@ -31,7 +31,9 @@ import { PaymentStatusScreen, type PaymentContext } from "./payment-status-scree
 import { ReceiptUpload } from "./receipt-upload";
 import styles from "./bank-transfer.module.css";
 
+/** Waiting for Royal's finance team is slow human work; once approved, only the supplier is left, so it is followed faster. */
 const POLL_EVERY_MS = 15_000;
+const POLL_APPROVED_EVERY_MS = 5_000;
 const POLL_FOR_MS = 10 * 60_000;
 type Text = [en: string, ar: string];
 /** Always read left to right, whatever the page's direction; names follow their own text. */
@@ -211,7 +213,7 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
   }, []);
 
   const status = transfer?.status ?? null;
-  const view = booking ? confirmationView(booking.status, booking.confirmation_state, booking.confirmed_at) : null;
+  const view = booking ? confirmationView(booking.status, booking.confirmation_state) : null;
   useEffect(() => { if (view) onViewChange?.(view); }, [view, onViewChange]);
   useEffect(() => { if (status) onStatusChange?.(status); }, [status, onStatusChange]);
   const waitUntil = failure?.retryAt ?? 0;
@@ -219,9 +221,9 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
   const polling = watching && now < pollUntil;
   useEffect(() => {
     if (!polling) return;
-    const timer = setInterval(() => { if (!document.hidden && Date.now() >= waitUntil) void refresh(); }, POLL_EVERY_MS);
+    const timer = setInterval(() => { if (!document.hidden && Date.now() >= waitUntil) void refresh(); }, status === "approved" ? POLL_APPROVED_EVERY_MS : POLL_EVERY_MS);
     return () => clearInterval(timer);
-  }, [polling, refresh, waitUntil]);
+  }, [polling, refresh, waitUntil, status]);
   // Coming back to the screen reads once and opens a new polling window.
   useEffect(() => {
     if (!status || status === "rejected") return;

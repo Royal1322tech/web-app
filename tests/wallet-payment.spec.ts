@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { pollDelay } from "../src/features/bookings/live/poll-schedule";
 import { walletReadiness, walletSupportsCurrency } from "../src/features/finance/wallet-rules";
 import { documentStates, paymentStatusText, walletProgress } from "../src/features/bookings/live/booking-result-model";
 
@@ -23,12 +24,13 @@ const finance = (availableCents: number, currency = "USD") => ({ account: { curr
 const confirmedReply = (extra: Record<string, unknown> = {}) => ({ booking_id: BOOKING, status: "confirmed", confirmation_state: "confirmed", confirmed_at: "2030-12-01T10:00:00+00:00", payment: { mode: "pay_now", status: "paid", deadline_at: null, paid_at: "2030-12-01T09:59:30+00:00", under_review: false, cancellation_state: null, documents: { invoice_available: true, voucher_available: false } }, ...extra });
 const processingReply = (extra: Record<string, unknown> = {}) => ({ booking_id: BOOKING, status: "draft", confirmation_state: "processing", confirmed_at: null, payment: null, ...extra });
 
-type Reply = { status?: number; json?: unknown; abort?: boolean };
+type Reply = { status?: number; json?: unknown; abort?: boolean; delay?: number };
 type Handler = (request: Request, call: number) => Reply;
 interface Options { locale?: "en" | "ar"; finance?: Handler; confirm?: Handler; status?: Handler; draft?: Handler; price?: typeof price }
 
 async function mock(page: Page, options: Options = {}) {
-  const calls = { finance: [] as Request[], confirm: [] as Request[], status: [] as Request[], draft: [] as Request[] };
+  const calls = { finance: [] as Request[], confirm: [] as Request[], status: [] as Request[], draft: [] as Request[], maxStatusInflight: 0 };
+  let inflight = 0;
   await page.addInitScript(({ token, companyId, locale }) => {
     if (!sessionStorage.getItem("royal-travel.b2b-session.v1")) sessionStorage.setItem("royal-travel.b2b-session.v1", JSON.stringify({ token, expiresAt: Date.now() + 3_600_000, companyId }));
     localStorage.setItem("royal-vacation.locale", locale);
@@ -38,8 +40,15 @@ async function mock(page: Page, options: Options = {}) {
     const incoming = route.request();
     if (incoming.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const path = new URL(incoming.url()).pathname;
-    const reply = (value: Reply) => (value.abort ? route.abort("connectionrefused") : route.fulfill({ status: value.status ?? 200, headers: cors, json: value.json ?? {} }));
-    const handle = (name: keyof typeof calls, handler: Handler | undefined, fallback: Reply) => { calls[name].push(incoming); return reply(handler ? handler(incoming, calls[name].length) : fallback); };
+    const reply = async (value: Reply) => {
+      if (value.delay) await new Promise((resolve) => setTimeout(resolve, value.delay));
+      return value.abort ? route.abort("connectionrefused") : route.fulfill({ status: value.status ?? 200, headers: cors, json: value.json ?? {} });
+    };
+    const handle = async (name: "finance" | "confirm" | "status" | "draft", handler: Handler | undefined, fallback: Reply) => {
+      calls[name].push(incoming);
+      if (name === "status") { inflight += 1; calls.maxStatusInflight = Math.max(calls.maxStatusInflight, inflight); }
+      try { return await reply(handler ? handler(incoming, calls[name].length) : fallback); } finally { if (name === "status") inflight -= 1; }
+    };
     if (path === "/api/v1/b2b/me") return reply({ json: profile });
     if (path === "/api/v1/b2b/notifications/unread-count") return reply({ json: { unread_count: 0 } });
     if (path === "/api/v1/foundation-check") return reply({ json: { locale: "en", direction: "ltr" } });
@@ -225,7 +234,7 @@ test("paying with the wallet confirms once and goes straight to Booking Confirme
   await expect(screen.locator("[data-document=voucher]")).toHaveAttribute("data-document-state", "preparing");
   await expect(screen.locator("[data-booking-progress] li")).toHaveCount(4);
   await expect(screen).not.toContainText(/payment under review|manual|approval/i);
-  await expect(screen.getByRole("link", { name: "View Booking Details" })).toHaveAttribute("href", `/bookings/${BOOKING}`);
+  await expect(screen.getByRole("link", { name: "View My Booking" })).toHaveAttribute("href", `/bookings/${BOOKING}`);
   await expect(page.locator("body")).not.toContainText("414.18");
   // The balance isn't touched by the screen: no read after paying beyond the one before it.
   expect(calls.finance.length).toBeLessThanOrEqual(3);
@@ -265,9 +274,9 @@ test("a draft with another price than the accepted one is never confirmed", asyn
   expect(calls.confirm).toHaveLength(0);
 });
 
-test("a processing booking stays pending, is followed every 7 seconds, and confirms only when the backend says so", async ({ page }) => {
+test("a processing booking stays pending, is followed from 1.5 seconds on, and confirms only when the backend says so", async ({ page }) => {
   await page.clock.install();
-  const calls = await mock(page, { confirm: () => ({ json: processingReply() }), status: (_request, call) => ({ json: call < 2 ? processingReply() : confirmedReply() }) });
+  const calls = await mock(page, { confirm: () => ({ json: processingReply() }), status: (_request, call) => ({ json: call < 3 ? processingReply() : confirmedReply() }) });
   await toPayment(page);
   await chooseWallet(page);
   await payButton(page).click();
@@ -276,12 +285,17 @@ test("a processing booking stays pending, is followed every 7 seconds, and confi
   await expect(result(page)).not.toContainText("Your booking is confirmed");
   await expect(result(page).locator("[data-summary=payment-status]")).toContainText("Not reported yet");
   await expect(result(page).getByRole("link", { name: "Back to Hotel Search" })).toHaveCount(0);
-  await page.clock.runFor(7_100);
+  // The first read comes after 1.5 s (not 7 s), the next after 2 s more, the next after 3 s more.
+  await page.clock.runFor(1_600);
   await expect(result(page)).toHaveAttribute("data-booking-result", "processing");
-  await page.clock.runFor(7_100);
+  expect(calls.status).toHaveLength(1);
+  await page.clock.runFor(2_100);
+  await expect(result(page)).toHaveAttribute("data-booking-result", "processing");
+  expect(calls.status).toHaveLength(2);
+  await page.clock.runFor(3_100);
   await expect(result(page)).toHaveAttribute("data-booking-result", "confirmed");
   expect(calls.confirm).toHaveLength(1);
-  expect(calls.status.length).toBeGreaterThanOrEqual(2);
+  expect(calls.status).toHaveLength(3);
 });
 
 test("Wallet amount held is said only when the payment object says held", async ({ page }) => {
@@ -346,7 +360,7 @@ test("a dropped connection during the confirmation reads the status and never re
   await toPayment(page);
   await chooseWallet(page);
   await payButton(page).click();
-  await expect(result(page)).toContainText("Your hotel booking is not confirmed yet");
+  await expect(result(page).locator("[data-chip=booking]")).toContainText("Not confirmed yet");
   await expect(result(page)).not.toContainText("Booking not confirmed");
   await page.clock.runFor(15_000);
   await expect(result(page)).toHaveAttribute("data-booking-result", "confirmed");
@@ -381,9 +395,9 @@ test("ETG-02: failure_received is finalizing, polling continues, and the settled
   await payButton(page).click();
   await expect(result(page)).toContainText("Finalizing booking outcome");
   await expect(result(page)).not.toContainText("Booking not confirmed");
-  await page.clock.runFor(7_100);
+  await page.clock.runFor(2_000); // first read (1.5 s): still failure_received
   await expect(result(page)).toContainText("Finalizing booking outcome");
-  await page.clock.runFor(7_100);
+  await page.clock.runFor(7_000); // the next reads settle it
   await expect(result(page)).toHaveAttribute("data-booking-result", "confirmed");
   expect(calls.confirm).toHaveLength(1);
 });
@@ -395,8 +409,8 @@ test("ETG-02: coming back online reads the status once and never confirms again"
   await toPayment(page);
   await chooseWallet(page);
   await payButton(page).click();
-  await expect(result(page)).toContainText("Your hotel booking is not confirmed yet");
-  await page.clock.runFor(7_100); // the first status read: still processing
+  await expect(result(page).locator("[data-chip=booking]")).toContainText("Not confirmed yet");
+  await page.clock.runFor(1_600); // the first status read: still processing
   await expect(result(page)).toHaveAttribute("data-booking-result", "processing");
   const seen = calls.status.length;
   settled = true;
@@ -407,8 +421,22 @@ test("ETG-02: coming back online reads the status once and never confirms again"
   expect(calls.confirm).toHaveLength(1);
 });
 
-test("ETG-02: a confirmed status without a confirmation time is not shown as confirmed", async ({ page }) => {
-  await mock(page, { confirm: () => ({ json: confirmedReply({ confirmed_at: null }) }) });
+test("a confirmed status and state without the optional confirmation time still show Booking Confirmed at once", async ({ page }) => {
+  const calls = await mock(page, { confirm: () => ({ json: confirmedReply({ confirmed_at: null }) }) });
+  await toPayment(page);
+  await chooseWallet(page);
+  await payButton(page).click();
+  await expect(result(page)).toHaveAttribute("data-booking-result", "confirmed");
+  await expect(result(page)).toContainText("Your booking is confirmed");
+  // The date row is simply left out; nothing is invented, and nothing is read again or sent again.
+  await expect(result(page).locator("[data-confirmed-on]")).toHaveCount(0);
+  await expect(result(page).locator("[data-summary=confirmed-at]")).toHaveCount(0);
+  expect(calls.confirm).toHaveLength(1);
+  expect(calls.status).toHaveLength(0);
+});
+
+test("a confirmed status with the state still processing is not shown as confirmed", async ({ page }) => {
+  await mock(page, { confirm: () => ({ json: confirmedReply({ confirmation_state: "processing" }) }) });
   await toPayment(page);
   await chooseWallet(page);
   await payButton(page).click();
@@ -481,6 +509,150 @@ test("keyboard: the payment methods are one radio group", async ({ page }) => {
   await expect(methodRadio(page, "wallet")).toBeChecked();
   await page.keyboard.press("ArrowDown");
   await expect(methodRadio(page, "bank")).toBeChecked();
+});
+
+test("polling schedule: quick start, backing off, never above the status limit", () => {
+  expect(pollDelay(0)).toBe(1500);
+  const delays = Array.from({ length: 40 }, (_, attempt) => pollDelay(attempt));
+  for (let i = 1; i < delays.length; i += 1) expect(delays[i]).toBeGreaterThanOrEqual(delays[i - 1]);
+  expect(delays.at(-1)).toBe(10_000);
+  // Any 60 seconds hold at most 12 reads (the endpoint allows 30 a minute).
+  let busiest = 0;
+  for (let from = 0; from < delays.length; from += 1) {
+    let at = 0, count = 0;
+    for (let i = from; i < delays.length && at < 60_000; i += 1) { at += delays[i]; if (at <= 60_000) count += 1; }
+    busiest = Math.max(busiest, count);
+  }
+  expect(busiest).toBeLessThanOrEqual(12);
+});
+
+test("status reads never overlap, even when the reply is slow", async ({ page }) => {
+  await page.clock.install();
+  const calls = await mock(page, { confirm: () => ({ json: processingReply() }), status: () => ({ json: processingReply(), delay: 1200 }) });
+  await toPayment(page);
+  await chooseWallet(page);
+  await payButton(page).click();
+  await expect(result(page)).toHaveAttribute("data-booking-result", "processing");
+  for (let i = 0; i < 6; i += 1) { await page.clock.runFor(5_000); await page.waitForTimeout(1_400); }
+  expect(calls.status.length).toBeGreaterThanOrEqual(2);
+  expect(calls.maxStatusInflight).toBe(1);
+  expect(calls.confirm).toHaveLength(1);
+});
+
+test("polling stops at a terminal state and at the end of the three-minute window", async ({ page }) => {
+  await page.clock.install();
+  const done = await mock(page, { confirm: () => ({ json: processingReply() }), status: () => ({ json: confirmedReply() }) });
+  await toPayment(page);
+  await chooseWallet(page);
+  await payButton(page).click();
+  await page.clock.runFor(2_000);
+  await expect(result(page)).toHaveAttribute("data-booking-result", "confirmed");
+  const seen = done.status.length;
+  await page.clock.runFor(120_000);
+  expect(done.status).toHaveLength(seen);
+});
+
+test("a supplier that stays quiet: the reads stop after three minutes, and nothing is confirmed again", async ({ page }) => {
+  await page.clock.install();
+  const calls = await mock(page, { confirm: () => ({ json: processingReply() }), status: () => ({ json: processingReply() }) });
+  await toPayment(page);
+  await chooseWallet(page);
+  await payButton(page).click();
+  await page.clock.runFor(185_000);
+  await expect(result(page).getByText("Still in progress. Check again later")).toBeVisible();
+  const seen = calls.status.length;
+  expect(seen).toBeLessThanOrEqual(30);
+  await page.clock.runFor(120_000);
+  expect(calls.status).toHaveLength(seen);
+  expect(calls.confirm).toHaveLength(1);
+  // The manual refresh stays available, and it reads (it never confirms).
+  await result(page).getByRole("button", { name: "Refresh Status" }).click();
+  await expect.poll(() => calls.status.length).toBe(seen + 1);
+  expect(calls.confirm).toHaveLength(1);
+});
+
+/* The Result step has no booking-summary sidebar in any state; the earlier steps keep it. */
+const resultStates: [string, Options][] = [
+  ["supplier processing", { confirm: () => ({ json: processingReply() }) }],
+  ["finalizing", { confirm: () => ({ json: processingReply({ confirmation_state: "failure_received" }) }) }],
+  ["manual review", { confirm: () => ({ json: processingReply({ confirmation_state: "form_unknown" }) }) }],
+  ["failed", { confirm: () => ({ json: { booking_id: BOOKING, status: "failed", confirmation_state: "failed", confirmed_at: null, payment: null } }) }],
+  ["confirmed", { confirm: () => ({ json: confirmedReply() }) }],
+  ["backend refusal (insufficient funds)", { confirm: () => ({ status: 422, json: { errors: { wallet: ["Insufficient wallet balance."] } } }) }],
+];
+for (const [name, options] of resultStates) {
+  test(`Result step, ${name}: no summary sidebar, everything essential in the page, no agency price`, async ({ page }) => {
+    await mock(page, options);
+    await toPayment(page);
+    // Step 4 still has the sidebar.
+    await expect(page.locator("[data-booking-summary]")).toBeVisible();
+    await chooseWallet(page);
+    await payButton(page).click();
+    await expect(result(page)).toBeVisible();
+    await expect(page.locator("[data-booking-stage]")).toHaveAttribute("data-booking-stage", "5");
+    await expect(page.locator("[data-booking-summary]")).toHaveCount(0);
+    await expect(page.locator("[data-booking-stage] aside")).toHaveCount(0);
+    for (const fact of ["Test Room", "Dec 10, 2030", "Dec 12, 2030", "Laila Hassan"]) await expect(result(page)).toContainText(fact);
+    await expect(result(page).locator("[data-result-policy]")).toContainText("Cancellation policy");
+    await expect(result(page).locator("[data-summary=customer-price], [data-stay-summary]").first()).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(/414\.18|agency (purchase )?price|amount payable|remaining balance/i);
+  });
+}
+
+test("Booking Confirmed: success hero, reference copy with feedback, stay, payment, documents and the actions", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await mock(page, { confirm: () => ({ json: confirmedReply() }) });
+  await toPayment(page);
+  await chooseWallet(page);
+  await payButton(page).click();
+  const screen = result(page);
+  await expect(screen).toHaveAttribute("data-booking-result", "confirmed");
+  await expect(screen.getByRole("heading", { name: "Your booking is confirmed!" })).toBeVisible();
+  await expect(screen.locator("[data-confirmed-on]")).toContainText("Dec 1, 2030");
+  await expect(screen.locator("[data-booking-reference-value]")).toHaveText("HTL-TEST0000000001");
+  await screen.getByRole("button", { name: "Copy booking reference" }).click();
+  await expect(screen.getByRole("button", { name: "Booking reference copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("HTL-TEST0000000001");
+  for (const fact of ["Hotel and stay", "Meal plan", "Nights", "Lead guest", "Laila Hassan", "Payment summary", "Royal Wallet", "Paid", "USD 450.00", "Booking documents"]) await expect(screen).toContainText(fact);
+  await expect(screen.locator("[data-document=invoice]")).toHaveAttribute("data-document-state", "issued");
+  await expect(screen.locator("[data-document=voucher]")).toHaveAttribute("data-document-state", "preparing");
+  await expect(screen.getByRole("link", { name: "View My Booking" })).toHaveAttribute("href", `/bookings/${BOOKING}`);
+  await expect(screen.getByRole("link", { name: "Back to Hotel Search" })).toBeVisible();
+});
+
+for (const locale of ["en", "ar"] as const) {
+  test(`${locale}: every result screen fits all eight widths, with no horizontal scroll or overlapping cards`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await mock(page, { locale, confirm: () => ({ json: processingReply() }), status: () => ({ json: processingReply() }) });
+    await toPayment(page);
+    await chooseWallet(page);
+    await payButton(page).click();
+    await expect(result(page)).toBeVisible();
+    for (const width of [1920, 1440, 1280, 1024, 768, 390, 375, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(150);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}`).toBeLessThanOrEqual(0);
+      const cards = await page.evaluate(() => [...document.querySelectorAll("[data-booking-result] > section, [data-booking-result] > div")].map((node) => { const r = node.getBoundingClientRect(); return [r.top, r.bottom, r.left, r.right]; }));
+      for (let i = 1; i < cards.length; i += 1) expect(cards[i][0], `${width} card ${i}`).toBeGreaterThanOrEqual(cards[i - 1][0] - 1);
+      expect(cards.every(([, , left, right]) => left >= -1 && right <= width + 1), `${width}`).toBe(true);
+    }
+    if (locale === "ar") await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  });
+}
+
+test("reduced motion: the processing ring, the progress bar and the entrance do not animate", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mock(page, { confirm: () => ({ json: processingReply() }), status: () => ({ json: processingReply() }) });
+  await toPayment(page);
+  await chooseWallet(page);
+  await payButton(page).click();
+  await expect(result(page)).toBeVisible();
+  const names = await page.evaluate(() => {
+    const hero = document.querySelector("[data-booking-result] section")!;
+    const mark = hero.querySelector("span[aria-hidden]")!;
+    return [getComputedStyle(document.querySelector("[data-booking-result]")!).animationName, getComputedStyle(mark, "::after").animationName, getComputedStyle(hero, "::before").animationName];
+  });
+  expect(names).toEqual(["none", "none", "none"]);
 });
 
 /*

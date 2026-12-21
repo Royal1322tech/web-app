@@ -30,6 +30,16 @@
 .timer { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: var(--font-size-sm); }
 .timer svg { width: 15px; height: 15px; }
 .timer strong { color: var(--rv-navy); font-variant-numeric: tabular-nums; }
+/* The price check's validity: a pill with a bar that drains as the time runs out (amber in the last minute). */
+.priceTimer { --timer: var(--primary); display: grid; gap: 8px; min-width: 0; padding: 10px 16px 12px; border: 1px solid color-mix(in srgb, var(--timer) 22%, var(--border)); border-radius: 14px; background: color-mix(in srgb, var(--timer) 6%, #fff); transition: border-color .3s ease, background-color .3s ease; }
+.priceTimer[data-low] { --timer: #b86e00; }
+.priceTimer .timer { color: var(--navy); font-size: 14px; font-weight: var(--weight-semibold); }
+.priceTimer .timer svg { color: var(--timer); }
+.priceTimer[data-low] .timer strong { color: var(--timer); }
+.timerTrack { display: block; height: 5px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--timer) 16%, transparent); }
+.timerTrack i { display: block; height: 100%; border-radius: inherit; background: var(--timer); transition: width 1s linear, background-color .3s ease; }
+:global([dir="rtl"]) .timerTrack i { margin-inline-start: auto; }
+@media (prefers-reduced-motion: reduce) { .priceTimer, .timerTrack i { transition: none; } }
 .note { margin: 0; color: var(--muted); font-size: var(--font-size-sm); }
 .rates { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 /* Rate cards share the search cards' look: white, rounded, a gold accent when the rate can be chosen. */
@@ -259,6 +269,13 @@
 .bookingSteps li[data-state="current"] .bookingStepMark { background: var(--primary); color: var(--on-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent); }
 .bookingSteps li[data-state="done"] .bookingStepMark { background: var(--success); color: #fff; box-shadow: none; }
 .bookingStepMark svg { width: 15px; height: 15px; }
+/* The connector fills as steps are completed; the current step breathes; a finished step pops in. */
+.bookingSteps li + li::before { transition: background-color .4s ease; }
+.bookingSteps li[data-state="current"] .bookingStepMark { animation: step-ring 2.8s ease-in-out infinite; }
+.bookingSteps li[data-state="done"] .bookingStepMark svg { animation: step-pop .35s var(--ease, ease-out) both; }
+@keyframes step-ring { 0%, 100% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent); } 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--primary) 8%, transparent); } }
+@keyframes step-pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bookingSteps li[data-state] .bookingStepMark, .bookingSteps li[data-state] .bookingStepMark svg { animation: none; } .bookingSteps li + li::before { transition: none; } }
 
 .bookingGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: var(--space-5); align-items: start; }
 .bookingMain { display: grid; gap: var(--space-4); min-width: 0; }
@@ -307,9 +324,16 @@
 .sidebarFacts > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 8px; border-block-end: 1px solid #e6edf2; }
 .sidebarFacts dt { color: var(--muted); }
 .sidebarFacts dd { margin: 0; font-weight: var(--weight-semibold); text-align: end; }
+/* The final customer price is the one number the sidebar leads with. */
+.sidebarFacts[data-sidebar-price] { margin-block: 2px; }
+.sidebarFacts[data-sidebar-price] > .sidebarTotal { align-items: center; padding: 14px 16px; border: 1px solid #c9dcef; border-radius: 12px; background: linear-gradient(135deg, #eaf2fb, #f6faff); }
 .sidebarTotal dt { color: var(--rv-navy) !important; font-weight: var(--weight-semibold); }
-.sidebarTotal dd { color: var(--navy) !important; font-size: 18px; font-weight: var(--weight-semibold) !important; }
-.sidebarPolicy { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid #dce6ee; border-radius: 10px; background: #f4f8fa; font-size: var(--font-size-sm); }
+.sidebarTotal dd { color: var(--navy) !important; font-size: clamp(22px, 3vw, 26px); font-weight: var(--weight-semibold) !important; font-variant-numeric: tabular-nums; }
+.sidebarPolicy { --tone: #5b6b80; display: grid; gap: 4px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--tone) 24%, #dce6ee); border-inline-start: 4px solid var(--tone); border-radius: 10px; background: color-mix(in srgb, var(--tone) 7%, #fff); font-size: var(--font-size-sm); }
+.sidebarPolicy[data-sidebar-policy="free"] { --tone: var(--success); }
+.sidebarPolicy[data-sidebar-policy="non_refundable"] { --tone: var(--error); }
+.sidebarPolicy[data-sidebar-policy="free_expired"], .sidebarPolicy[data-sidebar-policy="partial_refund"], .sidebarPolicy[data-sidebar-policy="conditional"] { --tone: #b86e00; }
+.sidebarPolicy > span:nth-of-type(1) { color: var(--tone); font-weight: var(--weight-bold); }
 .sidebarPolicy span { color: var(--muted); }
 .draftDoneGroup .stepEyebrow { margin: 0; }
 
@@ -322,9 +346,26 @@
 .bookingFlow .price strong, .bookingFlow .compare dd:not(:has(s)) { color: var(--navy); font-size: var(--font-size-lg); font-weight: var(--weight-semibold); }
 .bookingFlow .price[data-emphasis] strong { font-size: 22px; }
 .bookingFlow .ack .money { color: var(--navy); font-weight: var(--weight-semibold); }
-.policyStep { display: grid; gap: var(--space-3); min-width: 0; }
+.policyStep { display: grid; gap: var(--space-4); min-width: 0; }
+.policyIntro { display: grid; gap: 6px; }
+.policyIntro .stepEyebrow { margin: 0; }
+.policyIntro .note { margin: 0; }
+.policyStep [data-policy-actions] { padding-block-start: 4px; }
+.policyStep [data-policy-actions] :global(.button) { min-height: 48px; padding-inline: 22px; font-weight: var(--weight-bold); }
+.policyStep [data-policy-actions] :global(.button--primary):not(:disabled) { box-shadow: 0 8px 20px color-mix(in srgb, var(--primary) 28%, transparent); }
+.policyStep [data-policy-actions] :global(.button--primary):disabled { opacity: .55; }
+/* Each step eases in when it opens. */
+.stepCard, .policyStep { animation: step-in .32s var(--ease, ease-out) both; }
+/* The guest form only fades: a moving form would shift the fields while they are being used. */
+.bookingMain > .draftForm { animation: step-fade .28s ease-out both; }
+@keyframes step-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes step-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .stepCard, .policyStep, .bookingMain > .draftForm { animation: none; } }
 .policyTitle { margin: 0; color: var(--navy); font-size: var(--font-size-lg); font-weight: var(--weight-semibold); outline: none; }
 .policyTitle:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 4px; }
+
+/* The Result step has no summary beside it: it uses the whole width. */
+.bookingGrid[data-result] { grid-template-columns: minmax(0, 1fr); }
 
 /* Tablets: the summary moves under the steps. */
 @media (max-width: 1023px) {

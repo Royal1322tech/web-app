@@ -149,7 +149,7 @@ test.describe("five booking steps (mocked API)", () => {
     // The Result step opens once the receipt is in (the screen says "not confirmed yet"); it never means confirmed.
     await expect(current(page)).toContainText("Result");
     await expect(page.locator("[data-booking-step=result]")).toContainText("05 · RESULT");
-    await expect(panel.locator("[data-not-confirmed]")).toContainText("not confirmed yet");
+    await expect(panel.locator("[data-not-confirmed]")).toContainText(/not confirmed yet/i);
     // The timeline's own "Booking confirmed" stage is still upcoming; nothing else may claim a confirmation.
     await expect(panel.locator("[data-stage=confirmed]")).toHaveAttribute("data-state", "upcoming");
     const outsideTimeline = await page.evaluate(() => { const copy = document.body.cloneNode(true) as HTMLElement; copy.querySelectorAll("[data-payment-timeline]").forEach((node) => node.remove()); return copy.textContent ?? ""; });

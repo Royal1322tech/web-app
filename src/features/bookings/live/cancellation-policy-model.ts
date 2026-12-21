@@ -26,6 +26,18 @@ export function policyDeadline(policy: Pick<CancellationPolicy, "free_cancellati
   try { return format(policy.timezone || "UTC"); } catch { return format("UTC"); }
 }
 
+/** The same instant as `policyDeadline`, in the same zone, split for display: the date, the time and the zone. */
+export function policyDeadlineParts(policy: Pick<CancellationPolicy, "free_cancellation_until" | "timezone">, locale: string): { date: string; time: string; zone: string } | null {
+  const iso = policy.free_cancellation_until;
+  if (!iso || Number.isNaN(Date.parse(iso))) return null;
+  const format = (zone: string) => ({
+    date: new Date(iso).toLocaleDateString(locale, { dateStyle: "medium", timeZone: zone }),
+    time: new Date(iso).toLocaleTimeString(locale, { timeStyle: "short", timeZone: zone }),
+    zone,
+  });
+  try { return format(policy.timezone || "UTC"); } catch { return format("UTC"); }
+}
+
 /**
  * The Royal cancellation deadline as Booking Details shows it: the backend's instant, written in UTC.
  * A value that doesn't say its own offset is not used, since it would be read in the browser's zone.
