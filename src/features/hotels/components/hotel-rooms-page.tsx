@@ -40,6 +40,7 @@ import { alternativeDatesSource, shiftedStay } from "../lib/alternative-dates";
 import { HotelsYouMayLike, LiveHotelIntro } from "./live-hotel-details";
 import { readStayQuery, stayQuery } from "../lib/stay-query";
 import type { TransferStatus } from "@/features/finance/bank-transfer";
+import { minorToDecimal } from "@/features/finance/currency-checkout";
 import { BookingDraftForm, type BookingStage } from "./booking-draft-form";
 // The original booking flow's cancellation card and policy sections, shown with what the API supplies (nothing yet).
 import { CancellationPolicySummary } from "@/features/bookings/live/cancellation-policy-view";
@@ -643,7 +644,7 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
   const [reached, setReached] = useState<BookingStage>(1);
   const [draftCreated, setDraftCreated] = useState(false);
   // A wallet payment goes straight to the Result step: the confirmation is already on its way.
-  const [paidWith, setPaidWith] = useState<"wallet" | "bank_transfer" | null>(null);
+  const [paidWith, setPaidWith] = useState<"wallet" | "bank_transfer" | "pay_later" | null>(null);
   const [confirmView, setConfirmView] = useState<ConfirmationView>("draft");
   // A receipt that is in (pending, approved or rejected) is the end of the payment step, whatever the booking says yet.
   const [transferStatus, setTransferStatus] = useState<TransferStatus | null>(null);
@@ -660,10 +661,10 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
   const policySummary = policyLine(checkedPolicy, kind, locale, t);
   const stageHeading = useRef<HTMLHeadingElement>(null);
   // The Result step opens when the backend reports a receipt received, or a booking that is no longer a plain draft. It never says "confirmed" by itself.
-  const resultReady = confirmView !== "draft" || paidWith === "wallet" || (transferStatus !== null && transferStatus !== "instructions");
+  const resultReady = confirmView !== "draft" || paidWith === "wallet" || paidWith === "pay_later" || (transferStatus !== null && transferStatus !== "instructions");
   const shown: BookingStage = draftCreated && resultReady ? 5 : draftCreated ? 4 : stage;
   const go = useCallback((next: BookingStage) => { setStage(next); setReached((current) => (next > current ? next : current)); }, []);
-  const onCreated = useCallback((method: "wallet" | "bank_transfer") => { setPaidWith(method); setDraftCreated(true); setReached(4); }, []);
+  const onCreated = useCallback((method: "wallet" | "bank_transfer" | "pay_later") => { setPaidWith(method); setDraftCreated(true); setReached(4); }, []);
   // Moving between steps puts focus on the new step's heading (the first view keeps it on the page heading).
   const firstStage = useRef(true);
   useEffect(() => {
@@ -795,6 +796,8 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
               onConfirmView={setConfirmView}
               onTransferStatus={setTransferStatus}
               prices={{ customer: latest.amount, agency: latest.agencyAmount ?? null, currency: latest.currency }}
+              checkout={review.checkout}
+              paymentOptions={review.payment_options}
               stay={{ roomName: roomName ?? null, hotelName: summary?.name ?? null, hotelAddress: summary?.address ?? null, hotelImage: hotelImage ?? null, mealName: step.rate.meal_name ? mealLabel(step.rate.meal_name, locale === "ar" ? "ar" : "en") : null, checkin: request.checkin, checkout: request.checkout, cancellation: [policySummary.title, policySummary.detail].filter(Boolean).join(" · "), policy: { kind, title: policySummary.title, detail: policySummary.detail, message: checkedPolicy?.message ?? null } }}
             />
           )}
@@ -835,6 +838,9 @@ function Review({ headingRef, step, now, onAccept, onChooseAnother, onRefresh, s
           {/* The checked price, exactly as sent (the step's own price block carries the details). */}
           <dl className={styles.sidebarFacts} data-sidebar-price>
             <div className={styles.sidebarTotal}><dt>{t("Customer price", "سعر العميل")}</dt><dd><Money amount={latest.amount} currency={latest.currency} /></dd></div>
+            {review.checkout && review.checkout.currency === latest.currency && review.checkout.currency !== "USD" && (
+              <div data-sidebar-wallet-charge><dt>{t("Charged to your wallet (USD)", "يُخصم من محفظتك (دولار)")}</dt><dd><Money amount={minorToDecimal(review.checkout.wallet_amount_minor)} currency="USD" /></dd></div>
+            )}
           </dl>
           <div className={styles.sidebarPolicy} data-sidebar-policy={kind}>
             <strong>{t("Cancellation terms", "شروط الإلغاء")}</strong>

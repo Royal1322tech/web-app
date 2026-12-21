@@ -2,19 +2,22 @@ import { useId, useState } from "react";
 import confirmStyles from "@/features/bookings/live/booking-confirm.module.css";
 import { useLocale } from "@/features/localization/locale-provider";
 import { BankAccountChoice, chosenAccount } from "./bank-account-choice";
+import type { Checkout } from "./currency-checkout";
 import { useBankAccounts } from "./use-bank-accounts";
 
 /** A draft with no transfer request yet (booking page): choose the account, then ask for the details. */
-export function BankTransferStart({ amount, currency, onStart }: {
+export function BankTransferStart({ amount, currency, checkout, onStart }: {
   /** The amount the request would be created for. It's the agency price: never render it. */
   amount: string | null;
   currency: string | null;
+  /** The draft's server settlement; the transfer is then in its currency. */
+  checkout?: Checkout | null;
   onStart: (bankAccountId: number) => void;
 }) {
   const { t, locale } = useLocale();
   const id = useId();
-  const payable = !!amount && currency?.toUpperCase() === "USD";
-  const accounts = useBankAccounts(payable, locale === "ar" ? "ar" : "en");
+  const payable = !!checkout || (!!amount && currency?.toUpperCase() === "USD");
+  const accounts = useBankAccounts(payable, locale === "ar" ? "ar" : "en", checkout?.currency ?? "USD");
   const [accountId, setAccountId] = useState<number | null>(null);
   const account = chosenAccount(accounts.state, accountId);
   return (

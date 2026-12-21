@@ -14,7 +14,7 @@ const snapshotSchema = z.object({
   image: z.string().url().max(600).nullable(),
   roomName: text,
   mealName: text,
-  method: z.enum(["wallet", "bank_transfer"]).nullable(),
+  method: z.enum(["wallet", "bank_transfer", "pay_later"]).nullable(),
 });
 export type StaySnapshot = z.infer<typeof snapshotSchema>;
 

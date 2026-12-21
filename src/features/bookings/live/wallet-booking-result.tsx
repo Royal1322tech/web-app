@@ -65,12 +65,14 @@ const paymentTone = (payment: BookingPayment | null): "good" | "wait" | "bad" | 
  * again on its own. It reports the backend's answer: confirmed only when the backend says confirmed, and
  * an unresolved supplier outcome is followed (7 s status reads for 3 minutes), never shown as a failure.
  */
-export function WalletBookingResult({ bookingId, bookingNo, orderNo, customerTotal, currency, stay, priceChanged, onRefreshRates, onViewChange }: {
+export function WalletBookingResult({ bookingId, bookingNo, orderNo, customerTotal, currency, method = "wallet", stay, priceChanged, onRefreshRates, onViewChange }: {
   bookingId: string;
   bookingNo: string | null;
   orderNo: string | null;
   customerTotal: string | null;
   currency: string | null;
+  /** "pay_later": the booking is confirmed first and paid afterwards from the booking page. */
+  method?: "wallet" | "pay_later";
   stay: ConfirmedStay;
   /** The draft's customer total differs from the price the customer accepted: nothing is sent. */
   priceChanged: boolean;
@@ -96,7 +98,7 @@ export function WalletBookingResult({ bookingId, bookingNo, orderNo, customerTot
   if (view === "confirmed") {
     return (
       <BookingConfirmedView
-        method="wallet"
+        method={method}
         bookingId={bookingId}
         bookingNo={bookingNo}
         orderNo={orderNo}
@@ -118,14 +120,14 @@ export function WalletBookingResult({ bookingId, bookingNo, orderNo, customerTot
   const open = !priceChanged && !failed && (view === "draft" || view === "wallet_held" || view === "preparing" || view === "processing" || view === "finalizing");
   const summary: [string, Text, string | null, "ltr" | "auto"][] = [
     ["booking-number", ["Booking reference", "مرجع الحجز"], bookingNo, "ltr"],
-    ["method", ["Payment method", "طريقة الدفع"], t("Royal Wallet", "محفظة رويال"), "auto"],
+    ["method", ["Payment method", "طريقة الدفع"], method === "pay_later" ? t("Pay Later", "ادفع لاحقًا") : t("Royal Wallet", "محفظة رويال"), "auto"],
     ["customer-price", ["Customer selling price", "سعر البيع للعميل"], customerTotal ? formatMoney(customerTotal, currency) : null, "ltr"],
     ["payment-status", ["Payment status", "حالة الدفع"], paymentStatusText(payment, t) ?? t("Not reported yet", "لم يُبلَّغ بعد"), "auto"],
     ["booking-status", ["Booking status", "حالة الحجز"], t(...bookingStatus(view)), "auto"],
   ];
   const alert = !!failed || priceChanged;
   return (
-    <div className={`${status.screen} ${styles.stack}`} data-booking-result={priceChanged ? "price-changed" : failed ? "failure" : view} data-result-method="wallet" aria-busy={!!busy}>
+    <div className={`${status.screen} ${styles.stack}`} data-booking-result={priceChanged ? "price-changed" : failed ? "failure" : view} data-result-method={method} aria-busy={!!busy}>
       <section className={status.hero} data-tone={screen.tone} aria-labelledby={`${id}-title`}>
         <span className={status.heroIcon} aria-hidden="true"><Icon name={screen.icon} /></span>
         <div className={status.heroText} role={alert ? "alert" : "status"} aria-live={alert ? "assertive" : "polite"}>

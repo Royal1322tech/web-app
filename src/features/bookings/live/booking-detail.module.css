@@ -82,3 +82,5 @@
   .total { grid-column: 1 / -1; }
   .toolbar :global(.button) { flex: 1 1 calc(50% - 4px); justify-content: center; }
 }
+.payLater { display: grid; gap: 10px; margin-top: 12px; justify-items: start; }
+.payLater > div[role="alert"] { width: 100%; }

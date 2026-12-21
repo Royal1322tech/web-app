@@ -12,8 +12,11 @@ export type BankAccountsState =
   | { status: "error" };
 
 /** GET /bank-accounts, only once the bank transfer is chosen. */
-export function useBankAccounts(wanted: boolean, locale: "en" | "ar"): { state: BankAccountsState; retry: () => void } {
-  const [result, setResult] = useState<BankAccountsState | null>(null);
+export function useBankAccounts(wanted: boolean, locale: "en" | "ar", currency = "USD"): { state: BankAccountsState; retry: () => void } {
+  const [loaded, setLoaded] = useState<{ currency: string; state: BankAccountsState } | null>(null);
+  // A result for another currency is never reused: switching currency asks again.
+  const result = loaded?.currency === currency ? loaded.state : null;
+  const setResult = (state: BankAccountsState | null) => setLoaded(state ? { currency, state } : null);
   const [attempt, setAttempt] = useState(0);
   const needed = wanted && !result && !isBankTransferDisabled();
 
@@ -24,7 +27,7 @@ export function useBankAccounts(wanted: boolean, locale: "en" | "ar"): { state: 
     const timer = setTimeout(() => {
       const token = b2bSession.token();
       if (!token) return;
-      listBankAccounts({ token, locale, signal: controller.signal })
+      listBankAccounts({ token, locale, currency, signal: controller.signal })
         .then((accounts) => { if (!controller.signal.aborted) setResult(accounts.length ? { status: "ready", accounts } : { status: "unavailable" }); })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
@@ -34,7 +37,8 @@ export function useBankAccounts(wanted: boolean, locale: "en" | "ar"): { state: 
         });
     }, 0);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [needed, locale, attempt]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needed, locale, attempt, currency]);
 
   const state: BankAccountsState = isBankTransferDisabled() ? { status: "unavailable" } : result ?? (wanted ? { status: "loading" } : { status: "idle" });
   return { state, retry: () => { setResult(null); setAttempt((value) => value + 1); } };

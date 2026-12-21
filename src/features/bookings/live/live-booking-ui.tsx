@@ -20,7 +20,9 @@ export function bookingNights(booking: Pick<LiveBooking, "check_in" | "check_out
   const nights = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
   return Number.isFinite(nights) && nights > 0 ? nights : null;
 }
-export const bookingTotal = (booking: Pick<LiveBooking, "customer_total" | "currency">) => (booking.customer_total ? formatMoney(booking.customer_total, booking.currency) : null);
+/** The customer selling price: the checkout's selected-currency total when the booking has one, else the record's own total (USD). */
+export const bookingTotal = (booking: Pick<LiveBooking, "customer_total" | "currency"> & { checkout?: LiveBooking["checkout"] }) =>
+  booking.checkout ? formatMoney(booking.checkout.amount, booking.checkout.currency) : booking.customer_total ? formatMoney(booking.customer_total, booking.currency) : null;
 export const bookingIsConfirmed = (booking: Pick<LiveBooking, "status">) => booking.status === "confirmed" || booking.status === "completed";
 
 const badgeTone: Record<string, string> = { confirmed: "confirmed", completed: "completed", draft: "pending", pending: "pending", pending_supplier: "pending", failed: "failed", cancelled: "cancelled" };

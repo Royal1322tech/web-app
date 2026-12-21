@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
 import { hotelFlags } from "@/features/favourites/hotel-flags";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
+import { checkoutField, paymentOptionsField } from "@/features/finance/currency-checkout";
 import { isB2BSearchCurrency, type B2BSearchCurrency } from "./b2b-hotel-search";
 
 /*
@@ -147,6 +148,10 @@ const prebookSchema = z.object({
   price: priceSchema,
   booking_enabled: z.boolean().catch(false),
   cancellation_policy: z.unknown().nullable().optional().catch(null).transform(readCancellationPolicy),
+  // The server's settlement for this review (selected currency plus the USD wallet charge), and the payment
+  // modes it offers. Absent on a review made before multi-currency; a malformed block counts as absent.
+  checkout: checkoutField,
+  payment_options: paymentOptionsField,
 });
 export type PrebookResult = z.infer<typeof prebookSchema>;
 

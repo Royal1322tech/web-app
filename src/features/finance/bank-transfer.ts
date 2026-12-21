@@ -28,14 +28,17 @@ const accountSchema = z.object({
   account_name: z.string().trim().min(1),
   account_number: z.string().trim().min(1),
   iban: text,
+  // Accounts are per currency (multi-currency checkout). An older reply has neither field: a USD account, active.
+  currency: z.string().trim().toUpperCase().optional().catch("USD").transform((value) => value || "USD"),
+  is_active: z.boolean().optional().catch(true).transform((value) => value ?? true),
 });
 export type BankAccount = z.infer<typeof accountSchema>;
 
-/** A plain JSON array; items without the expected shape are dropped. */
-export function parseBankAccounts(value: unknown): BankAccount[] {
+/** A plain JSON array; items without the expected shape, inactive accounts and accounts of another currency are dropped. */
+export function parseBankAccounts(value: unknown, currency = "USD"): BankAccount[] {
   return z.array(z.unknown()).parse(value).flatMap((item) => {
     const parsed = accountSchema.safeParse(item);
-    return parsed.success ? [parsed.data] : [];
+    return parsed.success && parsed.data.is_active && parsed.data.currency === currency.toUpperCase() ? [parsed.data] : [];
   });
 }
 
@@ -61,6 +64,9 @@ const transferSchema = z.object({
   reference: z.string().trim().min(1),
   amount_cents: z.number().int().positive(),
   currency: z.string().trim().min(1),
+  // The USD the wallet is credited on approval (frozen for a linked draft) and the rate used; shown as the server sent them.
+  wallet_credit_cents: z.number().int().positive().nullable().optional().catch(null).transform((value) => value ?? null),
+  exchange_rate: z.union([z.string(), z.number()]).nullable().optional().catch(null).transform((value) => (value === null || value === undefined ? null : String(value))),
   bank_snapshot: text,
   status: z.enum(transferStatuses),
   expires_at: text,
@@ -75,9 +81,14 @@ export const parseTransfer = (value: unknown): Transfer => transferSchema.parse(
 
 type Options = { token: string; signal?: AbortSignal; locale?: "en" | "ar" };
 
-export const listBankAccounts = (options: Options) => apiRequest(`${PATH}/bank-accounts`, { ...options, parse: parseBankAccounts });
+/** The active accounts for one currency (default USD). */
+export const listBankAccounts = (options: Options & { currency?: string }) => {
+  const { currency = "USD", ...request } = options;
+  return apiRequest(`${PATH}/bank-accounts?currency=${encodeURIComponent(currency)}`, { ...request, parse: (value) => parseBankAccounts(value, currency) });
+};
 
-export function createTransfer(body: { bank_account_id: number; booking_id: string; amount_cents: number; request_key: string }, options: Options) {
+/** `amount_cents` is in the transfer's own currency (for a linked draft: exactly the checkout's `amount_minor`). `currency` is left out for USD. */
+export function createTransfer(body: { bank_account_id: number; booking_id: string; amount_cents: number; request_key: string; currency?: string }, options: Options) {
   return apiRequest(`${PATH}/instructions`, { method: "POST", body, timeoutMs: 60000, ...options, parse: parseTransfer });
 }
 
@@ -111,6 +122,8 @@ export function newRequestKey(): string {
 export interface TransferRecord {
   bankAccountId: number;
   amountCents: number;
+  /** The transfer's currency; a record saved before multi-currency is USD. */
+  currency: string;
   requestKey: string;
   transferId: string | null;
 }
@@ -118,6 +131,7 @@ const recordKey = (scope: string, bookingId: string) => `royal-vacation.bank-tra
 const recordSchema = z.object({
   bankAccountId: z.number().int().positive(),
   amountCents: z.number().int().positive(),
+  currency: z.string().min(3).max(3).optional().catch("USD").transform((value) => value ?? "USD"),
   requestKey: z.string().min(1).max(100),
   transferId: z.string().min(1).nullable(),
 });

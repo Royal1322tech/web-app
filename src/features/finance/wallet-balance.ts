@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { b2bSession } from "@/features/auth/b2b-session";
 import { ApiError } from "@/lib/api/client";
-import { WALLET_PAYMENT_CURRENCY, walletIsStale, walletReadiness, walletSupportsCurrency } from "./wallet-rules";
+import { WALLET_PAYMENT_CURRENCY, walletChargeCents, walletIsStale, walletReadiness, walletReadinessFor, walletSupportsCurrency } from "./wallet-rules";
 import { fetchFinance } from "./b2b-finance";
 
 /*
@@ -20,7 +20,7 @@ export type WalletBalance =
   | { status: "restricted" }
   | { status: "error"; failure: "network" | "unavailable" | "rate_limited" };
 
-export { WALLET_PAYMENT_CURRENCY, walletIsStale, walletReadiness, walletSupportsCurrency };
+export { WALLET_PAYMENT_CURRENCY, walletChargeCents, walletIsStale, walletReadiness, walletReadinessFor, walletSupportsCurrency };
 export type { WalletReadiness } from "./wallet-rules";
 
 async function readBalance(signal?: AbortSignal): Promise<WalletBalance> {

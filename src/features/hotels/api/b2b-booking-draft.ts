@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
 import type { RoomsRequest } from "./b2b-hotel-rooms";
+import { paymentSchema } from "@/features/bookings/live/b2b-booking-confirm";
+import { checkoutField, type PaymentMode } from "@/features/finance/currency-checkout";
 
 /*
  * POST /api/v1/b2b/bookings/draft: saves a booking DRAFT from a price review. A draft is not a confirmed
@@ -77,6 +79,10 @@ const draftSchema = z.object({
   agency_purchase_price: decimal,
   currency: z.string().nullable().optional().catch(null).transform((value) => value ?? null),
   next_step: z.string().nullable().optional().catch(null).transform((value) => value ?? null),
+  // The server's settlement for this draft (selected currency and USD wallet charge) and its payment object;
+  // both are absent on a draft made before multi-currency.
+  checkout: checkoutField,
+  payment: paymentSchema.nullable().optional().catch(null).transform((value) => value ?? null),
 });
 export type DraftCreated = z.infer<typeof draftSchema>;
 
@@ -89,18 +95,20 @@ export function createBookingDraft(
   contact: DraftContact,
   specialRequests: string | null,
   idempotencyKey: string,
-  options: { token: string; signal?: AbortSignal; locale?: "en" | "ar" },
+  options: { token: string; signal?: AbortSignal; locale?: "en" | "ar"; paymentMode?: PaymentMode },
 ): Promise<DraftCreated> {
   if (!isIdempotencyKey(idempotencyKey) || !isReviewToken(reviewToken)) return Promise.reject(new ApiError("validation"));
   // Blank means no request: the field is left out rather than sent empty.
   const requests = specialRequests?.trim() || null;
   if (requests && specialRequestsLength(requests) > SPECIAL_REQUESTS_MAX) return Promise.reject(new ApiError("validation"));
+  const { paymentMode, ...request } = options;
   return apiRequest("api/v1/b2b/bookings/draft", {
     method: "POST",
-    body: { review_token: reviewToken, ...customer, ...contact, guests, ...(requests ? { special_requests: requests } : {}) },
+    // payment_mode is sent only for Pay Later (the default, pay now, is left to the server).
+    body: { review_token: reviewToken, ...(paymentMode === "pay_later" ? { payment_mode: paymentMode } : {}), ...customer, ...contact, guests, ...(requests ? { special_requests: requests } : {}) },
     headers: { "Idempotency-Key": idempotencyKey },
     timeoutMs: 60000,
-    ...options,
+    ...request,
     parse: (value) => draftSchema.parse(value),
   });
 }

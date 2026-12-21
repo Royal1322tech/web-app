@@ -218,7 +218,7 @@ export function BookingConfirmedView({ method, bookingId, bookingNo, orderNo, co
     if (!bookingNo) return;
     void navigator.clipboard?.writeText(bookingNo).then(() => setCopied(true), () => setCopied(false));
   }
-  const methodLabel = method === "wallet" ? t("Royal Wallet", "محفظة رويال") : method === "bank_transfer" ? t("Bank Transfer", "تحويل بنكي") : null;
+  const methodLabel = method === "wallet" ? t("Royal Wallet", "محفظة رويال") : method === "bank_transfer" ? t("Bank Transfer", "تحويل بنكي") : method === "pay_later" ? t("Pay Later", "ادفع لاحقًا") : null;
   const payLine = paymentStatus ?? paymentStatusText(payment, t);
   const paidAt = payment?.paid_at ? formatDateTime(payment.paid_at, lang) : null;
   const rows: [string, Text, string | null, "ltr" | "auto"][] = [

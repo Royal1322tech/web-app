@@ -7,7 +7,7 @@ import { formatMoney } from "@/lib/money";
 import { WALLET_PAYMENT_CURRENCY, type WalletBalance, type WalletReadiness } from "./wallet-balance";
 import styles from "./payment-methods.module.css";
 
-export type PaymentMethod = "wallet" | "bank_transfer";
+export type PaymentMethod = "wallet" | "bank_transfer" | "pay_later";
 
 export interface WalletCardState {
   /** The booking's currency. Actual wallet payments are USD only. */
@@ -18,6 +18,16 @@ export interface WalletCardState {
   readiness: WalletReadiness | null;
   stale: boolean;
   onRefresh: () => void;
+  /** The server's USD wallet charge when the booking isn't in USD (`checkout.wallet_amount_minor`), as a decimal; null otherwise. */
+  chargeUsd?: string | null;
+}
+
+/** Pay Later, offered only when the price check advertises it. */
+export interface PayLaterCardState {
+  /** The payment deadline (server time), or null when none was given. */
+  deadline: string | null;
+  /** The USD wallet charge due at payment, as a decimal; null when unknown. */
+  chargeUsd: string | null;
 }
 
 /**
@@ -25,12 +35,13 @@ export interface WalletCardState {
  * is created. Wallet: the available balance and whether it can cover the booking, never the amount
  * charged (that is the agency price) and never a remaining balance. Bank transfer: the account choice.
  */
-export function PaymentMethods({ value, onChange, disabled, wallet, bank }: {
+export function PaymentMethods({ value, onChange, disabled, wallet, bank, payLater }: {
   value: PaymentMethod | null;
   onChange: (method: PaymentMethod) => void;
   disabled?: boolean;
   wallet: WalletCardState;
   bank: { available: boolean; unavailable: { text: string; currency: boolean } | null; children: ReactNode };
+  payLater?: PayLaterCardState | null;
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -69,8 +80,37 @@ export function PaymentMethods({ value, onChange, disabled, wallet, bank }: {
       >
         {bank.children}
       </Option>
+      {payLater && (
+        <Option
+          method="pay_later"
+          name={name}
+          selected={value === "pay_later"}
+          blocked={false}
+          onChange={onChange}
+          icon="clock"
+          title={t("Pay Later", "ادفع لاحقًا")}
+          description={t("Book now and pay from your Royal Wallet afterwards, before the payment deadline.", "احجز الآن وادفع من محفظة رويال لاحقًا قبل انتهاء مهلة الدفع.")}
+        >
+          <PayLaterDetails payLater={payLater} />
+        </Option>
+      )}
       {bank.unavailable && <p className={styles.note} data-bank-method-unavailable data-confirm-blocked={bank.unavailable.currency ? "currency" : undefined}>{bank.unavailable.text}</p>}
     </fieldset>
+  );
+}
+
+function PayLaterDetails({ payLater }: { payLater: PayLaterCardState }) {
+  const { t, locale } = useLocale();
+  const deadline = payLater.deadline ? new Date(payLater.deadline) : null;
+  const deadlineText = deadline && Number.isFinite(deadline.getTime()) ? deadline.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : null;
+  return (
+    <div data-pay-later-details>
+      <dl className={styles.facts}>
+        {deadlineText && <div><dt>{t("Payment deadline", "مهلة الدفع")}</dt><dd><bdi>{deadlineText}</bdi></dd></div>}
+        {payLater.chargeUsd && <div><dt>{t("Wallet charge when you pay (USD)", "الخصم من المحفظة عند الدفع (دولار)")}</dt><dd data-pay-later-charge><bdi dir="ltr">{formatMoney(payLater.chargeUsd, WALLET_PAYMENT_CURRENCY)}</bdi></dd></div>}
+      </dl>
+      <p className={styles.note}>{t("Nothing is taken from your wallet now. The booking is confirmed with the supplier first, then you pay it from the booking page. Pay Later never switches to a bank transfer by itself: if your wallet is short, top it up before the deadline.", "لا يُخصم أي مبلغ من محفظتك الآن. يتأكد الحجز مع المورد أولًا، ثم تدفعه من صفحة الحجز. لا يتحول الدفع لاحقًا إلى تحويل بنكي تلقائيًا: إذا لم يكفِ رصيد محفظتك فاشحنها قبل المهلة.")}</p>
+    </div>
   );
 }
 
@@ -80,14 +120,14 @@ function Option({ method, name, selected, blocked, onChange, icon, title, descri
   selected: boolean;
   blocked: boolean;
   onChange: (method: PaymentMethod) => void;
-  icon: "wallet" | "building";
+  icon: "wallet" | "building" | "clock";
   title: string;
   description: string;
   children: ReactNode;
 }) {
   const id = useId();
   return (
-    <div className={styles.option} data-payment-method={method === "wallet" ? "wallet" : "bank-transfer"} data-selected={selected || undefined} data-disabled={blocked || undefined}>
+    <div className={styles.option} data-payment-method={method === "wallet" ? "wallet" : method === "pay_later" ? "pay-later" : "bank-transfer"} data-selected={selected || undefined} data-disabled={blocked || undefined}>
       <label className={styles.head} htmlFor={id}>
         <input id={id} type="radio" name={name} value={method} checked={selected} disabled={blocked} onChange={() => onChange(method)} aria-describedby={`${id}-desc`} />
         <span className={styles.icon} aria-hidden="true"><Icon name={icon} /></span>
@@ -151,6 +191,7 @@ function WalletDetails({ wallet, onChoose }: { wallet: WalletCardState; onChoose
       <dl className={styles.facts}>
         <div><dt>{t("Available balance", "الرصيد المتاح")}</dt><dd className={styles.balance} data-wallet-balance>{money(balance.availableCents, balance.currency)}</dd></div>
         <div><dt>{t("Payment currency", "عملة الدفع")}</dt><dd><bdi dir="ltr">{WALLET_PAYMENT_CURRENCY}</bdi></dd></div>
+        {wallet.chargeUsd && <div><dt>{t("Charged to your wallet (USD)", "يُخصم من محفظتك (دولار)")}</dt><dd data-wallet-charge><bdi dir="ltr">{formatMoney(wallet.chargeUsd, WALLET_PAYMENT_CURRENCY)}</bdi></dd></div>}
         <div><dt>{t("Balance status", "حالة الرصيد")}</dt><dd><span className={styles.chip} data-tone={chip.tone} data-wallet-chip={readiness ?? "unknown"}><Icon name={chip.icon} aria-hidden="true" />{chip.text}</span></dd></div>
       </dl>
       {balance.currency !== WALLET_PAYMENT_CURRENCY && <p className={styles.note} data-wallet-currency-mismatch>{t("Your wallet isn't held in USD, so it can't pay this booking.", "محفظتك ليست بالدولار الأمريكي، لذلك لا يمكنها دفع هذا الحجز.")}</p>}

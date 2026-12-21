@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
+import { checkoutField, type Checkout } from "@/features/finance/currency-checkout";
 
 /*
  * Booking confirmation and status (API release 2026-11-25, backend 4fddcfe). USD only; sandbox only.
@@ -30,18 +31,21 @@ const optionalText = z.string().nullable().optional().catch(null).transform((val
 const flag = z.boolean().optional().catch(false).transform((value) => value ?? false);
 /*
  * The `payment` object (docs/deferred-booking-payment-client-handoff.md). Only what the messages need is
- * read: no amount is parsed, so a confirmation screen can't show the agency price by accident.
+ * read: `payment.amount_minor` is deliberately not parsed (the amounts shown come from `checkout`, the customer
+ * price), so a confirmation screen can't show the agency price by accident.
  */
-const paymentSchema = z.object({
+export const paymentSchema = z.object({
   mode: optionalText,
   status: optionalText,
   deadline_at: optionalText,
   paid_at: optionalText,
   under_review: flag,
+  // Pay Later: the booking can be paid now (confirmed, inside its deadline). The backend decides, never the screen.
+  can_pay: flag,
   cancellation_state: optionalText,
   documents: z.object({ invoice_available: flag, voucher_available: flag }).nullable().optional().catch(null).transform((value) => value ?? { invoice_available: false, voucher_available: false }),
 });
-export type BookingPayment = z.infer<typeof paymentSchema>;
+export type BookingPayment = Omit<z.infer<typeof paymentSchema>, "can_pay"> & { can_pay?: boolean };
 
 const stateSchema = z.object({
   booking_id: z.string().min(1),
@@ -50,8 +54,10 @@ const stateSchema = z.object({
   confirmed_at: z.string().nullable().optional().catch(null).transform((value) => value ?? null),
   // Absent on older replies and on offline bookings; a malformed object counts as absent.
   payment: paymentSchema.nullable().optional().catch(null).transform((value) => value ?? null),
+  // The settlement (selected currency and USD wallet charge); absent on drafts made before multi-currency.
+  checkout: checkoutField,
 });
-export type BookingConfirmation = Omit<z.infer<typeof stateSchema>, "payment"> & { payment?: BookingPayment | null };
+export type BookingConfirmation = Omit<z.infer<typeof stateSchema>, "payment" | "checkout"> & { payment?: BookingPayment | null; checkout?: Checkout | null };
 
 type Options = { token: string; signal?: AbortSignal; locale?: "en" | "ar" };
 
@@ -64,6 +70,39 @@ export function confirmBooking(bookingId: string, options: Options): Promise<Boo
     ...options,
     parse: (value) => stateSchema.parse(value),
   });
+}
+
+/** Pay Later: the explicit payment of a confirmed booking, from the wallet, inside its deadline. No body; sent only from the user's click. */
+export function payBooking(bookingId: string, options: Options): Promise<{ booking_id: string; payment: BookingPayment | null }> {
+  return apiRequest(`api/v1/b2b/bookings/${encodeURIComponent(bookingId)}/pay`, {
+    method: "POST",
+    timeoutMs: 60000,
+    ...options,
+    parse: (value) => z.object({ data: z.object({ booking_id: z.string().min(1), payment: paymentSchema.nullable().optional().catch(null).transform((payment) => payment ?? null) }) }).parse(value).data,
+  });
+}
+
+export type PayLaterFailure = "signed_out" | "insufficient_wallet" | "unavailable_now" | "terms_changed" | "window_expired" | "not_payable" | "not_found" | "rate_limited" | "uncertain" | "unavailable";
+
+/** The backend's business codes (409/422) first, then the status. A dropped connection or 5xx leaves the outcome unknown: read the status, don't pay again. */
+export function classifyPayError(error: unknown): PayLaterFailure {
+  if (!(error instanceof ApiError)) return "uncertain";
+  if (error.kind === "network" || error.kind === "timeout" || error.kind === "invalid_response") return "uncertain";
+  switch (error.code) {
+    case "INSUFFICIENT_WALLET_BALANCE": return "insufficient_wallet";
+    case "PAY_LATER_UNAVAILABLE": return "unavailable_now";
+    case "PAY_LATER_TERMS_CHANGED": return "terms_changed";
+    case "PAYMENT_WINDOW_EXPIRED": return "window_expired";
+    case "BOOKING_NOT_PAYABLE": return "not_payable";
+  }
+  switch (error.status) {
+    case 401: return "signed_out";
+    case 404: return "not_found";
+    case 409: return "not_payable";
+    case 422: return "insufficient_wallet";
+    case 429: return "rate_limited";
+    default: return (error.status ?? 0) >= 500 ? "uncertain" : "unavailable";
+  }
 }
 
 export function getBookingConfirmation(bookingId: string, options: Options): Promise<BookingConfirmation> {

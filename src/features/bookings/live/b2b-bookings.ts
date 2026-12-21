@@ -1,3 +1,4 @@
+import { checkoutField } from "@/features/finance/currency-checkout";
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
 
@@ -44,6 +45,8 @@ const bookingSchema = z.object({
   fulfillment_status: text,
   cancellation_status: text,
   hotel_name: text,
+  /** The multi-currency settlement (selected currency and USD wallet charge); absent on historical and offline records. */
+  checkout: checkoutField,
 });
 export type LiveBooking = z.infer<typeof bookingSchema>;
 

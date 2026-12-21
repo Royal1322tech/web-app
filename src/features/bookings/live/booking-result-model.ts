@@ -16,6 +16,8 @@ export function walletProgress(view: ConfirmationView, payment: BookingPayment |
   const held = payment?.status === "held";
   let wallet: ResultStageState;
   if (paid || held) wallet = "done";
+  // Pay Later takes nothing at confirmation: the wallet stage waits for the explicit payment, whatever the supplier is doing.
+  else if (payment?.mode === "pay_later" && payment.status === "unpaid" && view !== "failed") wallet = "upcoming";
   else if (view === "confirmed") wallet = "unknown"; // confirmed, but the backend didn't report the payment: not guessed
   else if (view === "failed") wallet = "failed";
   else if (view === "draft") wallet = "processing"; // the request is on its way

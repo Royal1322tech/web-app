@@ -9,7 +9,8 @@ import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
 import { BankAccountChoice, chosenAccount } from "@/features/finance/bank-account-choice";
 import { amountToCents, type TransferStatus } from "@/features/finance/bank-transfer";
 import { PaymentMethods, type PaymentMethod } from "@/features/finance/payment-methods";
-import { WALLET_PAYMENT_CURRENCY, useWalletBalance, walletIsStale, walletReadiness, walletSupportsCurrency } from "@/features/finance/wallet-balance";
+import { WALLET_PAYMENT_CURRENCY, useWalletBalance, walletChargeCents, walletIsStale, walletReadinessFor } from "@/features/finance/wallet-balance";
+import { minorToDecimal, payLaterOption, sameCheckout, type Checkout, type PaymentOption } from "@/features/finance/currency-checkout";
 import { writeStaySnapshot } from "@/features/bookings/lib/stay-snapshot";
 import type { ConfirmedStay } from "@/features/bookings/live/booking-confirmed-view";
 import { WalletBookingResult } from "@/features/bookings/live/wallet-booking-result";
@@ -79,7 +80,7 @@ interface DraftMemo { contact: { email: string; phone: string } | null; customer
 let remembered: { scope: string; value: DraftMemo } | null = null;
 b2bSession.subscribe(() => { if (b2bSession.getSnapshot().status !== "active") remembered = null; });
 
-export function BookingDraftForm({ reviewToken, occupancy, nationality, expired, onRefresh, stage, onStage, onCreated, onConfirmView, onTransferStatus, prices, stay }: {
+export function BookingDraftForm({ reviewToken, occupancy, nationality, expired, onRefresh, stage, onStage, onCreated, onConfirmView, onTransferStatus, prices, checkout: reviewCheckout, paymentOptions, stay }: {
   reviewToken: string;
   occupancy: RoomsRequest["guests"];
   /** The stay's nationality (search residency), sent as each guest's nationality_code. */
@@ -96,6 +97,10 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
   onTransferStatus?: (status: TransferStatus) => void;
   /** The confirmed prices from the price check, exactly as sent (null when not provided). */
   prices: { customer: string; agency: string | null; currency: string };
+  /** The price check's server settlement (selected currency plus the USD wallet charge); null on a review made before multi-currency. */
+  checkout?: Checkout | null;
+  /** The payment modes the price check advertises. Pay Later is offered only when it is listed. */
+  paymentOptions?: PaymentOption[];
   /** Display only, for the payment step's booking review; no business logic depends on it. */
   stay?: { roomName: string | null; hotelName?: string | null; hotelAddress?: string | null; hotelImage?: string | null; mealName?: string | null; checkin: string; checkout: string; cancellation?: string; policy?: ConfirmedStay["policy"] };
 }) {
@@ -122,7 +127,13 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
   const [created, setCreated] = useState<DraftCreated | null>(null);
   // Royal Wallet and Bank Transfer are the two ways to pay (owner, 2026-12-20). Choosing one sends nothing:
   // the draft is created only by the pay button, and the bank account is chosen before it.
-  const usd = prices.currency === "USD";
+  // The server's settlement is used only when it agrees with the price that was reviewed; otherwise it counts as absent.
+  const checkout = reviewCheckout && reviewCheckout.currency === prices.currency ? reviewCheckout : null;
+  // Without a settlement only a USD review can be paid (wallet or bank); EGP/SAR need the server's frozen amounts.
+  const payCurrency = checkout?.currency ?? (prices.currency === "USD" ? "USD" : null);
+  const usd = payCurrency !== null;
+  const chargeCents = walletChargeCents(checkout, prices.customer, prices.currency);
+  const chargeUsd = chargeCents === null ? null : minorToDecimal(chargeCents);
   const [choice, setChoice] = useState<PaymentMethod | null>(null);
   const [payWith, setPayWith] = useState<PaymentMethod | null>(null);
   // The created wallet booking is held back, not confirmed, when its price differs from the one the customer accepted.
@@ -130,21 +141,22 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
   const [walletNotice, setWalletNotice] = useState<"changed" | "unavailable" | null>(null);
   const [accountId, setAccountId] = useState<number | null>(null);
   const [transferAccount, setTransferAccount] = useState<number | null>(null);
-  const bankAccounts = useBankAccounts(usd && stage === 4 && !created, locale === "ar" ? "ar" : "en");
+  const [transferCheckout, setTransferCheckout] = useState<Checkout | null>(null);
+  const bankAccounts = useBankAccounts(usd && stage === 4 && !created, locale === "ar" ? "ar" : "en", payCurrency ?? "USD");
   const account = chosenAccount(bankAccounts.state, accountId);
   const canTransfer = usd && bankAccounts.state.status === "ready";
   const loadingAccounts = usd && (bankAccounts.state.status === "idle" || bankAccounts.state.status === "loading");
-  const walletSupported = walletSupportsCurrency(prices.currency);
+  const walletSupported = chargeCents !== null;
   const { balance, refresh: refreshBalance } = useWalletBalance(walletSupported && stage === 4 && !created);
   const bankBlocked = !usd || bankAccounts.state.status === "unavailable";
-  // One usable method needs no choosing; with both, nothing is chosen until the customer does.
-  const method: PaymentMethod | null = choice === "wallet" && walletSupported ? "wallet"
-    : choice === "bank_transfer" && !bankBlocked ? "bank_transfer"
-    : walletSupported && bankBlocked ? "wallet"
-    : !walletSupported && !bankBlocked ? "bank_transfer"
-    : null;
+  // Pay Later: only when the price check lists it with a deadline still ahead, and the USD charge is known.
+  const [payLaterNow] = useState(clock);
+  const payLater = walletSupported ? payLaterOption(paymentOptions ?? [], payLaterNow) : null;
+  // One usable method needs no choosing; with several, nothing is chosen until the customer does.
+  const usable = [walletSupported && "wallet", !bankBlocked && "bank_transfer", payLater && "pay_later"].filter(Boolean) as PaymentMethod[];
+  const method: PaymentMethod | null = choice && usable.includes(choice) ? choice : usable.length === 1 ? usable[0] : null;
   const walletCurrencyOk = balance.status !== "ready" || balance.currency === WALLET_PAYMENT_CURRENCY;
-  const readiness = balance.status !== "ready" ? null : !walletCurrencyOk ? "insufficient" as const : walletReadiness(balance.availableCents, prices.customer);
+  const readiness = balance.status !== "ready" ? null : !walletCurrencyOk ? "insufficient" as const : walletReadinessFor(balance.availableCents, chargeCents);
   const walletBlocksPay = readiness === "insufficient" || readiness === "zero" || balance.status === "loading" || balance.status === "idle" || balance.status === "error";
   const [customer, setCustomer] = useState<CustomerChoice>(restored?.customer ?? { mode: "existing", customer: null });
   useEffect(() => {
@@ -200,7 +212,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
     requests: reviewRequests || null,
     policy: stay.policy ?? null,
   } : null;
-  if (created && payWith === "wallet" && confirmedStay) {
+  if (created && (payWith === "wallet" || payWith === "pay_later") && confirmedStay) {
     return (
       <div className={styles.draftDoneGroup} data-booking-step="result">
         <p className={styles.stepEyebrow}>{t("05 · RESULT", "٠٥ · النتيجة")}</p>
@@ -208,8 +220,9 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
           bookingId={created.booking_id}
           bookingNo={created.booking_no}
           orderNo={created.order_no}
-          customerTotal={prices.customer}
-          currency={created.currency ?? prices.currency}
+          customerTotal={checkout?.amount ?? prices.customer}
+          currency={checkout?.currency ?? created.currency ?? prices.currency}
+          method={payWith}
           stay={confirmedStay}
           priceChanged={priceChanged}
           onRefreshRates={onRefresh}
@@ -246,6 +259,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
             amount={created.agency_purchase_price}
             customerTotal={created.customer_total}
             currency={created.currency}
+            checkout={transferCheckout}
             bankAccountId={transferAccount}
             onRefreshRates={onRefresh}
             onViewChange={onConfirmView}
@@ -354,7 +368,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
     const token = b2bSession.token();
     if (!token) return;
     // Same submission (unchanged after a failure that's safe to retry): same key. Anything else: new key.
-    const payload = JSON.stringify([reviewToken, guests, draftCustomer, draftContact, specialRequests]);
+    const payload = JSON.stringify([reviewToken, guests, draftCustomer, draftContact, specialRequests, chosen === "pay_later" ? "pay_later" : "pay_now"]);
     const key = submitted.current?.payload === payload ? submitted.current.key : newIdempotencyKey();
     submitted.current = { payload, key };
     pending.current = true;
@@ -367,7 +381,7 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
         const fresh = await refreshBalance();
         if (fresh.status === "error") { setWalletNotice("unavailable"); return; }
         if (fresh.status === "ready") {
-          const current = fresh.currency !== WALLET_PAYMENT_CURRENCY ? "insufficient" : walletReadiness(fresh.availableCents, prices.customer);
+          const current = fresh.currency !== WALLET_PAYMENT_CURRENCY ? "insufficient" : walletReadinessFor(fresh.availableCents, chargeCents);
           if (current === "insufficient" || current === "zero") {
             if (before === "sufficient" || before === "unknown") setWalletNotice("changed");
             return;
@@ -375,12 +389,22 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
         }
       }
       setTransferAccount(chosen === "bank_transfer" ? account!.id : null);
-      const draft = await createBookingDraft(reviewToken, guests, draftCustomer, draftContact, specialRequests, key, { token, locale: locale === "ar" ? "ar" : "en" });
-      if (chosen === "wallet") {
-        // The draft's customer total must still be the price that was accepted; a different one is never accepted for the customer.
-        const accepted = amountToCents(prices.customer), drafted = amountToCents(draft.customer_total);
-        setPriceChanged(accepted !== null && drafted !== null && accepted !== drafted);
+      const draft = await createBookingDraft(reviewToken, guests, draftCustomer, draftContact, specialRequests, key, { token, locale: locale === "ar" ? "ar" : "en", paymentMode: chosen === "pay_later" ? "pay_later" : "pay_now" });
+      // The server's settlement for the draft must be the one that was reviewed; a different one is never accepted for the customer.
+      const moved = checkout
+        ? (draft.checkout ? !sameCheckout(checkout, draft.checkout) : prices.currency !== "USD")
+        : false;
+      if (chosen === "bank_transfer" && moved) {
+        // Nothing was paid; the transfer would be for another amount. Ask for fresh rates instead.
+        submitted.current = null;
+        setFailure({ kind: "conflict", text: t(...MESSAGES.conflict) });
+        return;
       }
+      if (chosen === "wallet" || chosen === "pay_later") {
+        const accepted = amountToCents(prices.customer), drafted = amountToCents(draft.customer_total);
+        setPriceChanged(moved || (!checkout && accepted !== null && drafted !== null && accepted !== drafted));
+      }
+      setTransferCheckout(chosen === "bank_transfer" ? draft.checkout ?? checkout : null);
       writeStaySnapshot(snapshotScope, draft.booking_id, {
         hotelName: stay?.hotelName ?? null, address: stay?.hotelAddress ?? null, image: stay?.hotelImage ?? null,
         roomName: stay?.roomName ?? null, mealName: stay?.mealName ?? null, method: chosen,
@@ -447,14 +471,16 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
   const neitherUsable = !walletSupported && bankBlocked;
   const bankPending = method === "bank_transfer" && (loadingAccounts || !canTransfer || !account);
   const payDisabled = busy || wait > 0 || (method === null && !neitherUsable) || bankPending || (method === "wallet" && walletBlocksPay);
-  const payLabel = method === "wallet"
+  const payLabel = method === "pay_later"
+    ? (busy ? t("Booking…", "جارٍ الحجز…") : t("Book now & Pay Later", "احجز الآن وادفع لاحقًا"))
+    : method === "wallet"
     ? (busy ? t("Paying…", "جارٍ الدفع…") : t("Pay with Wallet & Book", "ادفع بالمحفظة واحجز"))
     : method === "bank_transfer"
       ? (busy ? t("Preparing your transfer…", "جارٍ تجهيز التحويل…") : t("Continue to Bank Transfer", "المتابعة إلى التحويل البنكي"))
       : neitherUsable
         ? (busy ? t("Creating draft…", "جارٍ إنشاء المسودة…") : t("Create booking draft", "إنشاء مسودة حجز"))
         : t("Choose a payment method", "اختر طريقة الدفع");
-  const money = (amount: string) => <bdi dir="ltr">{formatMoney(amount, prices.currency)}</bdi>;
+  const money = (amount: string) => <bdi dir="ltr">{formatMoney(amount, checkout?.currency ?? prices.currency)}</bdi>;
   return (
     <>
     {/* Kept mounted (hidden) on the other steps, so the details and the customer list stay as entered. */}
@@ -555,18 +581,28 @@ export function BookingDraftForm({ reviewToken, occupancy, nationality, expired,
           value={method}
           onChange={(next) => { setChoice(next); setWalletNotice(null); }}
           disabled={busy}
-          wallet={{ currency: prices.currency, supported: walletSupported, balance, readiness, stale: balanceStale, onRefresh: () => { void refreshBalance(); } }}
+          wallet={{ currency: prices.currency, supported: walletSupported, balance, readiness, stale: balanceStale, onRefresh: () => { void refreshBalance(); }, chargeUsd: checkout && checkout.currency !== WALLET_PAYMENT_CURRENCY ? chargeUsd : null }}
+          payLater={payLater ? { deadline: payLater.deadline_at, chargeUsd } : null}
           bank={{
             available: !bankBlocked,
-            unavailable: !usd ? { text: t("Bank transfer is available for USD bookings only.", "التحويل البنكي متاح لحجوزات الدولار الأمريكي فقط."), currency: true } : bankBlocked ? { text: t("Bank transfer is currently unavailable", "التحويل البنكي غير متاح حاليًا"), currency: false } : null,
+            unavailable: !usd ? { text: t("This price has no payment settlement yet, so it cannot be paid by bank transfer. Refresh the rates.", "هذا السعر ليس له تسوية دفع بعد، لذلك لا يمكن دفعه بالتحويل البنكي. حدّث الأسعار."), currency: true } : bankBlocked ? { text: t("Bank transfer is currently unavailable", "التحويل البنكي غير متاح حاليًا"), currency: false } : null,
             children: usd ? <BankAccountChoice state={bankAccounts.state} selectedId={accountId} onSelect={setAccountId} onRetry={bankAccounts.retry} name={`${formId}-bank-account`} disabled={busy} /> : null,
           }}
         />
         <dl className={styles.paymentPrices}>
-          <div data-price="customer-preview"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd>{money(prices.customer)}</dd></div>
+          <div data-price="customer-preview"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd>{money(checkout?.amount ?? prices.customer)}</dd></div>
+          {checkout && checkout.currency !== WALLET_PAYMENT_CURRENCY && chargeUsd && (method === "wallet" || method === "pay_later") && (
+            <div data-price="wallet-charge"><dt>{t("Charged to your wallet (USD)", "يُخصم من محفظتك (دولار)")}</dt><dd><bdi dir="ltr">{formatMoney(chargeUsd, WALLET_PAYMENT_CURRENCY)}</bdi></dd></div>
+          )}
         </dl>
         <ol className={styles.paymentSteps}>
-          {method === "wallet" ? (
+          {method === "pay_later" ? (
+            <>
+              <li>{t("Booking creates your booking and confirms it with the supplier. Nothing is taken from your wallet now.", "الحجز ينشئ حجزك ويؤكده مع المورد. لا يُخصم أي مبلغ من محفظتك الآن.")}</li>
+              <li>{t("Then you pay it from your Royal Wallet on the booking page, before the payment deadline.", "ثم تدفعه من محفظة رويال في صفحة الحجز قبل مهلة الدفع.")}</li>
+              <li>{t("Your voucher and invoice are issued after payment.", "تصدر القسيمة والفاتورة بعد الدفع.")}</li>
+            </>
+          ) : method === "wallet" ? (
             <>
               <li>{t("Paying creates your booking and pays from your company wallet.", "الدفع ينشئ حجزك ويدفع من محفظة شركتك.")}</li>
               <li>{t("Royal confirms the booking with the supplier automatically. No approval step is needed.", "تؤكد رويال الحجز مع المورد تلقائيًا. لا حاجة إلى خطوة موافقة.")}</li>

@@ -26,6 +26,7 @@ import {
   type TransferRecord,
   type TransferStatus,
 } from "./bank-transfer";
+import { isCheckoutCurrency, minorToDecimal, type Checkout } from "./currency-checkout";
 import { isBankTransferDisabled, markBankTransferDisabled } from "./bank-transfer-availability";
 import { PaymentStatusScreen, type PaymentContext } from "./payment-status-screen";
 import { ReceiptUpload } from "./receipt-upload";
@@ -79,13 +80,18 @@ const failureOf = (error: unknown): Failure => ({
  * The bank transfer for one booking draft: request, bank details, receipt, then the Admin review
  * and the booking's own status. It never confirms a booking.
  */
-export function BankTransferPanel({ bookingId, amount, customerTotal, currency, bankAccountId, context, onRefreshRates, onViewChange, onStatusChange }: {
+export function BankTransferPanel({ bookingId, amount, customerTotal, currency: draftCurrency, checkout, bankAccountId, context, onRefreshRates, onViewChange, onStatusChange }: {
   bookingId: string;
   /** The amount the request is created for, as the draft gave it. It's the agency price: never render it. */
   amount: string | null;
   /** The only price shown. */
   customerTotal: string | null;
   currency: string | null;
+  /**
+   * The draft's server settlement (multi-currency). When present, the transfer is for exactly its `amount_minor` in its
+   * own currency and the price shown is its `amount`; without it (a legacy USD draft) `amount` and `currency` apply.
+   */
+  checkout?: Checkout | null;
   /** The chosen account, for a new request. */
   bankAccountId: number | null;
   /** Names the booking on the result screen; what's missing is left out. */
@@ -98,6 +104,8 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
 }) {
   const { t, locale } = useLocale();
   const lang = locale === "ar" ? "ar" : "en";
+  // What the customer pays by transfer: the server's checkout currency, or the legacy draft's.
+  const currency = checkout?.currency ?? draftCurrency;
   const id = useId();
   const session = useB2BSession();
   const scope = session.status === "active" ? `${session.identity.company.id}:${session.identity.user.id}` : "";
@@ -165,9 +173,10 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
     if (!token || pending.current || isBankTransferDisabled()) return;
     let current = record.current;
     if (!current) {
-      const amountCents = amountToCents(amount);
-      if (!amountCents || !bankAccountId || currency?.toUpperCase() !== "USD") { setFailure({ kind: "blocked" }); return; }
-      current = { bankAccountId, amountCents, requestKey: newRequestKey(), transferId: null };
+      const amountCents = checkout ? checkout.amount_minor : amountToCents(amount);
+      const transferCurrency = (checkout?.currency ?? currency ?? "").toUpperCase();
+      if (!amountCents || !bankAccountId || (checkout ? !isCheckoutCurrency(transferCurrency) : transferCurrency !== "USD")) { setFailure({ kind: "blocked" }); return; }
+      current = { bankAccountId, amountCents, currency: transferCurrency, requestKey: newRequestKey(), transferId: null };
       remember(current);
     }
     pending.current = true;
@@ -175,12 +184,12 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
     setFailure(null);
     try {
       const next = await createTransfer(
-        { bank_account_id: current.bankAccountId, booking_id: bookingId, amount_cents: current.amountCents, request_key: current.requestKey },
+        { bank_account_id: current.bankAccountId, booking_id: bookingId, amount_cents: current.amountCents, request_key: current.requestKey, ...(current.currency !== "USD" ? { currency: current.currency } : {}) },
         { token, locale: lang, signal: signal.current },
       );
       if (signal.current?.aborted) return;
       // Instructions for another amount must never be shown.
-      if (next.amount_cents !== current.amountCents) throw new ApiError("invalid_response");
+      if (next.amount_cents !== current.amountCents || next.currency.toUpperCase() !== current.currency) throw new ApiError("invalid_response");
       remember({ ...current, transferId: next.id });
       show(next);
     } catch (error) {
@@ -194,7 +203,7 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
       pending.current = false;
       if (!signal.current?.aborted) setBusy(null);
     }
-  }, [amount, bankAccountId, bookingId, currency, lang, remember, show]);
+  }, [amount, bankAccountId, bookingId, checkout, currency, lang, remember, show]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -241,7 +250,10 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
   const wait = waitUntil ? Math.max(0, Math.ceil((waitUntil - now) / 1000)) : 0;
   const retry = () => void (record.current?.transferId ? refresh() : request());
   const bank = parseBankSnapshot(transfer?.bank_snapshot ?? null);
-  const customerPrice = customerTotal ? formatMoney(customerTotal, currency) : null;
+  const shownTotal = checkout?.amount ?? customerTotal;
+  const customerPrice = shownTotal ? formatMoney(shownTotal, currency) : null;
+  // The USD credited to the wallet on approval, as the server froze it; only worth saying when the transfer isn't in USD.
+  const walletCredit = transfer?.wallet_credit_cents && transfer.currency.toUpperCase() !== "USD" ? formatMoney(minorToDecimal(transfer.wallet_credit_cents), "USD") : null;
 
   function choose(next: File | undefined) {
     const typeOk = !!next && RECEIPT_TYPES.includes(next.type);
@@ -331,6 +343,7 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency, 
             <p className={styles.stepHelp}>{t("Your booking request has been created. Your hotel reservation is not confirmed yet.", "تم إنشاء طلب حجزك. حجز الفندق لم يتأكد بعد.")}</p>
             <dl className={styles.amount}>
               {customerPrice && <div data-transfer-detail="customer-price"><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd><bdi dir="ltr">{customerPrice}</bdi></dd></div>}
+              {walletCredit && <div data-transfer-detail="wallet-credit"><dt>{t("Credited to your wallet (USD)", "يُضاف إلى محفظتك (دولار)")}</dt><dd><bdi dir="ltr">{walletCredit}</bdi></dd></div>}
               {expiresText && (
                 <div data-transfer-detail="expires" className={styles.expires}>
                   <dt>{t("Transfer request expires", "ينتهي طلب التحويل في")}</dt>

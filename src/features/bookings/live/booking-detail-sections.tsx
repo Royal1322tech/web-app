@@ -3,6 +3,9 @@ import { Link } from "react-router-dom";
 import { Icon } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
 import { formatCalendarDate, formatDateTime } from "@/lib/format-date";
+import { minorToDecimal } from "@/features/finance/currency-checkout";
+import { formatMoney } from "@/lib/money";
+import { PayLaterAction } from "./pay-later-action";
 import type { ResourceState } from "@/lib/api/use-b2b-resource";
 import type { StaySnapshot } from "../lib/stay-snapshot";
 import type { CancellationFailure, CancellationPolicy, CancellationStatus } from "./b2b-cancellation";
@@ -74,7 +77,7 @@ export function HotelInfoCard({ booking, snapshot, invoiceHotelName = null }: { 
 }
 
 const methodLabel = (method: StaySnapshot["method"] | undefined, t: (en: string, ar: string) => string) =>
-  method === "wallet" ? t("Royal Wallet", "محفظة رويال") : method === "bank_transfer" ? t("Bank Transfer", "تحويل بنكي") : null;
+  method === "wallet" ? t("Royal Wallet", "محفظة رويال") : method === "bank_transfer" ? t("Bank Transfer", "تحويل بنكي") : method === "pay_later" ? t("Pay Later", "ادفع لاحقًا") : null;
 
 /**
  * Payment information. The method is the one the checkout used in this tab (the booking record doesn't say);
@@ -90,7 +93,14 @@ export function PaymentInfoCard({ booking, snapshot, payment, retry }: {
   const lang = locale === "ar" ? "ar" : "en";
   const id = useId();
   const read = payment.status === "done" ? payment.data?.payment ?? null : null;
-  const total = bookingTotal(booking);
+  // While the status is read again (after a Pay Later attempt) the last answer stays on screen, so the attempt's message isn't lost.
+  const [lastRead, setLastRead] = useState<typeof read>(null);
+  if (read && read !== lastRead) setLastRead(read);
+  const shownRead = read ?? (payment.status === "loading" ? lastRead : null);
+  // The settlement may come with the booking record or with its payment status; either is the server's.
+  const checkout = booking.checkout ?? (payment.status === "done" ? payment.data?.checkout ?? null : null);
+  const total = bookingTotal({ ...booking, checkout });
+  const walletCharge = checkout && checkout.currency !== "USD" ? formatMoney(minorToDecimal(checkout.wallet_amount_minor), "USD") : null;
   const method = methodLabel(snapshot?.method, t);
   const statusLine = paymentStatusText(read, t);
   const note = paymentNote(read, (iso) => formatDateTime(iso, lang));
@@ -108,10 +118,12 @@ export function PaymentInfoCard({ booking, snapshot, payment, retry }: {
         <div><dt>{t("Payment method", "طريقة الدفع")}</dt><dd>{method ?? <span className={styles.muted}>{t("Not provided", "غير متوفر")}</span>}</dd></div>
         <div><dt>{t("Payment status", "حالة الدفع")}</dt><dd data-payment-status-line>{statusLine ?? <span className={styles.muted}>{payment.status === "loading" ? "…" : t("Not reported", "غير مُبلَّغ")}</span>}</dd></div>
         <div><dt>{t("Customer selling price", "سعر البيع للعميل")}</dt><dd>{total ? <bdi dir="ltr">{total}</bdi> : <span className={styles.muted}>{t("Not provided", "غير متوفر")}</span>}</dd></div>
-        {booking.currency && <div><dt>{t("Currency", "العملة")}</dt><dd><bdi dir="ltr">{booking.currency}</bdi></dd></div>}
+        {walletCharge && <div data-payment-wallet-charge><dt>{t("Charged to your wallet (USD)", "يُخصم من محفظتك (دولار)")}</dt><dd><bdi dir="ltr">{walletCharge}</bdi></dd></div>}
+        {(checkout?.currency ?? booking.currency) && <div><dt>{t("Currency", "العملة")}</dt><dd><bdi dir="ltr">{checkout?.currency ?? booking.currency}</bdi></dd></div>}
         {read?.paid_at && <div><dt>{t("Payment date", "تاريخ الدفع")}</dt><dd><bdi dir="ltr">{formatDateTime(read.paid_at, lang)}</bdi></dd></div>}
       </dl>
       {note && <p className={styles.note} data-payment-note={note.kind}>{t(...note.text)}</p>}
+      {shownRead && <PayLaterAction bookingId={booking.booking_id} payment={shownRead} checkout={checkout} reloading={payment.status === "loading"} onChanged={retry} />}
     </section>
   );
 }
