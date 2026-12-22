@@ -22,5 +22,8 @@ export const searchDestinations: readonly SearchDestination[] = [
   { id: "los-angeles", name: { en: "Los Angeles", ar: "لوس أنجلوس" }, country: { code: "US", en: "United States", ar: "الولايات المتحدة" }, point: { latitude: 34.0522, longitude: -118.2437 } },
 ];
 
+/** The cities offered in the home "Top star-rated hotels" selector (owner, 2026-12-22): Dubai, Paris and Los Angeles only. */
+export const topRatedDestinations: readonly SearchDestination[] = searchDestinations.filter((destination) => ["dubai", "paris", "los-angeles"].includes(destination.id));
+
 export const findDestination = (id: string | undefined | null): SearchDestination | undefined =>
   id ? searchDestinations.find((destination) => destination.id === id) : undefined;

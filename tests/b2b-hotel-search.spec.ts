@@ -724,6 +724,49 @@ test.describe("B2B hotel search: pagination (mocked API)", () => {
 });
 
 test.describe("B2B hotel search: home page (mocked API)", () => {
+  // The top star-rated list has no prices, so it never depends on the display currency: its request is always USD
+  // (the staging API answers 500 for EGP and SAR here), and the user's currency survives rooms and booking.
+  for (const locale of ["en", "ar"] as const) {
+    for (const currency of ["USD", "EGP", "SAR"] as const) {
+      test(`${locale} ${currency}: Top star-rated hotels stay visible, the request is USD, and the chosen currency is kept through rooms`, async ({ page }) => {
+        await page.addInitScript(({ code }) => { if (!localStorage.getItem("royal-vacation.travel-preferences")) localStorage.setItem("royal-vacation.travel-preferences", JSON.stringify({ currency: code, nationality: "EG" })); }, { code: currency });
+        const api = await signedIn(page, () => preview({ total: 88 }), locale, destinationsReply, (request) => (new URL(request.url()).searchParams.get("currency") === "USD" ? topRated() : { status: 500, json: { message: "Server Error" } }));
+        // The strip stands still, so the hotel link can be pressed.
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        const roomsBodies: { currency?: string }[] = [];
+        await page.route((url) => /\/api\/v1\/b2b\/hotels\/\d+\/rooms$/.test(url.pathname), (route) => {
+          roomsBodies.push(route.request().postDataJSON());
+          return route.fulfill({ status: 503, headers: cors, json: { message: "x" } });
+        });
+        await page.goto(APP + "/");
+        const collection = page.locator("[data-live-home=collection]");
+        await collection.scrollIntoViewIfNeeded();
+        await expect(collection).toHaveAttribute("data-search-state", "results");
+        const names = () => collection.locator("[data-live-hotel]:not([aria-hidden] [data-live-hotel]) h3").allInnerTexts();
+        expect(await names()).toEqual(Array.from({ length: 10 }, (_, i) => `Top Hotel ${i + 1}`));
+        expect(api.tops.length).toBeGreaterThan(0);
+        for (const request of api.tops) expect(new URL(request.url()).searchParams.get("currency")).toBe("USD");
+
+        // Changing the currency leaves the list as it is: no new request, no empty state, no reset of the preference.
+        const other = currency === "EGP" ? "SAR" : "EGP";
+        const before = api.tops.length;
+        await page.evaluate((code) => { localStorage.setItem("royal-vacation.travel-preferences", JSON.stringify({ currency: code, nationality: "EG" })); window.dispatchEvent(new Event("rv-preferences")); }, other);
+        await page.waitForTimeout(400);
+        await expect(collection).toHaveAttribute("data-search-state", "results");
+        expect(await names()).toHaveLength(10);
+        expect(api.tops).toHaveLength(before);
+        expect(JSON.parse(await page.evaluate(() => localStorage.getItem("royal-vacation.travel-preferences") ?? "{}")).currency).toBe(other);
+
+        // Opening a hotel keeps the selected currency for the rooms request.
+        await collection.locator("[data-live-hotel]:not([aria-hidden] [data-live-hotel]) a.button--primary").first().click();
+        await expect(page).toHaveURL(/\/hotels\/rooms\/\d+/);
+        await expect.poll(() => roomsBodies.length).toBeGreaterThan(0);
+        expect(roomsBodies[0].currency).toBe(other);
+        expect(JSON.parse(await page.evaluate(() => localStorage.getItem("royal-vacation.travel-preferences") ?? "{}")).currency).toBe(other);
+      });
+    }
+  }
+
   test("signed in: the default search fills the carousel and the top star-rated hotels come from /topRated", async ({ page }) => {
     const api = await signedIn(page, () => preview({ total: 88 }));
     await page.goto(APP + "/");
@@ -746,7 +789,7 @@ test.describe("B2B hotel search: home page (mocked API)", () => {
     // The list has no prices or rooms, so the cards show none; a missing photo is stated.
     await expect(collection.getByText(/Price on request|Room details|Available in/)).toHaveCount(0);
     await expect(collection.locator("[data-image-missing]").first()).toBeAttached();
-    await expect(collection.locator("#hotel-city option")).toHaveCount(7);
+    await expect(collection.locator("#hotel-city option")).toHaveText(["Dubai", "Paris", "Los Angeles"]);
     await expect(page.getByText(/Golden Rose Hotel|Illustrative/)).toHaveCount(0);
 
     // One public request: no token, future dates, 3 nights, Dubai's coordinates.

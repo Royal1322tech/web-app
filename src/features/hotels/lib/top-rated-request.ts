@@ -1,13 +1,13 @@
 import { defaultSearchCriteria, DEFAULT_SEARCH_DESTINATION_ID } from "./default-hotel-search";
 import { storedLocale } from "@/features/localization/locale-provider";
-import { readTravelPreferences, type PreferenceCurrency } from "@/features/preferences/travel-preferences";
+import { readTravelPreferences } from "@/features/preferences/travel-preferences";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
-import { isB2BSearchCurrency, toB2BHotelSearchRequest } from "../api/b2b-hotel-search";
+import { toB2BHotelSearchRequest } from "../api/b2b-hotel-search";
 import { fetchTopRatedHotels, topRatedQuery, type TopRatedHotel } from "../api/top-rated-hotels";
 import { findDestination } from "../data/destinations";
 
 /*
- * GET /topRated shared by its query (destination, stay, nationality, language and currency). The home
+ * GET /topRated shared by its query (destination, stay, nationality and language; always USD). The home
  * page's boot prefetch and its section send one request between them, and a list already loaded is
  * reused for a few minutes. The list has no prices or availability.
  */
@@ -22,8 +22,15 @@ interface Entry {
 }
 const cache = new Map<string, Entry>();
 
-export function topRatedRequestFor(criteria: HotelSearchCriteria, language: "en" | "ar", preferred: PreferenceCurrency): string {
-  const currency = isB2BSearchCurrency(preferred) ? preferred : "USD";
+/**
+ * The list is ranked by stars and carries no prices, so the user's display currency has no part in it: the
+ * discovery request always uses USD. A change of currency never changes, refetches or empties the list, and the
+ * stored preference is neither read nor written here (rooms, details and booking read it themselves).
+ */
+export const TOP_RATED_DISCOVERY_CURRENCY = "USD" as const;
+
+export function topRatedRequestFor(criteria: HotelSearchCriteria, language: "en" | "ar"): string {
+  const currency = TOP_RATED_DISCOVERY_CURRENCY;
   const point = findDestination(criteria.destination)?.point;
   const request = point ? toB2BHotelSearchRequest(criteria, point, { language, currency }) : null;
   return request ? topRatedQuery(request) : "";
@@ -65,8 +72,8 @@ export function loadTopRated(query: string, language: "en" | "ar", signal?: Abor
 
 /** Sent at app boot on "/", alongside the session check. The endpoint is public: no token is sent. */
 export function prefetchHomeTopRated() {
-  const { nationality, currency } = readTravelPreferences();
+  const { nationality } = readTravelPreferences();
   const language = storedLocale();
-  const query = topRatedRequestFor({ ...defaultSearchCriteria(nationality), destination: DEFAULT_SEARCH_DESTINATION_ID }, language, currency);
+  const query = topRatedRequestFor({ ...defaultSearchCriteria(nationality), destination: DEFAULT_SEARCH_DESTINATION_ID }, language);
   if (query) loadTopRated(query, language).catch(() => undefined);
 }

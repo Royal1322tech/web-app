@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { HotelSearchCriteria } from "@/features/home/schemas/hotel-search.schema";
 import { useLocale } from "@/features/localization/locale-provider";
-import { useTravelPreferences } from "@/features/preferences/travel-preferences";
 import { classifyB2BSearchError, type B2BSearchFailure } from "../api/b2b-hotel-search";
 import type { TopRatedHotel } from "../api/top-rated-hotels";
 import { loadTopRated, topRatedRequestFor } from "./top-rated-request";
@@ -13,14 +12,13 @@ export type TopRatedState =
 
 /**
  * Top star-rated hotels around a built-in destination's coordinates (never the device's location).
- * A change of destination, language, currency or nationality aborts the earlier request, and a reply
+ * A change of destination, language or nationality aborts the earlier request, and a reply
  * is only shown for the exact query that asked for it.
  */
 export function useTopRatedHotels(criteria: HotelSearchCriteria): { state: TopRatedState; retry: () => void } {
   const { locale } = useLocale();
-  const preferences = useTravelPreferences();
   const language = locale === "ar" ? "ar" : "en";
-  const query = topRatedRequestFor(criteria, language, preferences.currency);
+  const query = topRatedRequestFor(criteria, language);
   const [attempt, setAttempt] = useState(0);
   const key = `${attempt}:${query}`;
   const [settled, setSettled] = useState<{ key: string; state: TopRatedState } | null>(null);

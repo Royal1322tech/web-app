@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Icon } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
-import { findDestination, searchDestinations } from "@/features/hotels/data/destinations";
+import { findDestination, topRatedDestinations } from "@/features/hotels/data/destinations";
 import { LiveHotelCard, LiveHotelCardSkeleton } from "@/features/hotels/components/live-hotel-card";
 import { searchFailureMessages } from "@/features/hotels/components/search-failure-messages";
 import { DEFAULT_SEARCH_DESTINATION_ID, defaultSearchCriteria, useDefaultHotelSearch } from "@/features/hotels/lib/default-hotel-search";
@@ -154,7 +154,7 @@ export function LiveHotelCollection() {
             <label htmlFor="hotel-city">
               <span className="sr-only">{t("Destination", "الوجهة")}</span>
               <select id="hotel-city" value={choice} onChange={(event) => setChoice(event.target.value)}>
-                {searchDestinations.map((place) => <option key={place.id} value={place.id}>{t(place.name.en, place.name.ar)}</option>)}
+                {topRatedDestinations.map((place) => <option key={place.id} value={place.id}>{t(place.name.en, place.name.ar)}</option>)}
               </select>
             </label>
             <button type="submit" className={styles.primaryButton}>{t("Search", "بحث")}</button>
