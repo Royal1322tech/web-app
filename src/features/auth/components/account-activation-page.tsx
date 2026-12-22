@@ -18,8 +18,8 @@ import styles from "./account-activation-page.module.css";
 const CODE_LENGTH = 6;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** The page's own pause after a successful resend request. It is never presented as the server's limit. */
-export const RESEND_COOLDOWN_SECONDS = 60;
+/** How long an emailed code is valid (backend contract: 5 minutes). Counted from the moment a resend was accepted. */
+export const OTP_LIFETIME_SECONDS = 300;
 /** How long the success message stays before the page moves on to sign-in. */
 export const REDIRECT_DELAY_SECONDS = 5;
 /** Only these query parameters belong in an activation link. Anything else (a code, a token) is dropped. */
@@ -52,7 +52,11 @@ function AccountActivationScreen() {
   const [errors, setErrors] = useState<Errors>(() => checkDetails(email, companyId, { onlyFilled: true }));
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState<"verify" | "resend" | null>(null);
+  // 429 wait for a new code, only when the browser could read Retry-After (0 = unknown, nothing invented).
   const [resendUntil, setResendUntil] = useState(0);
+  // When this page saw a resend accepted, for the details it was sent for. Unknown (null) on a fresh open:
+  // the issuance time of an earlier code can't be known here, so a new code can be asked for at once.
+  const [issued, setIssued] = useState<{ at: number; key: string } | null>(null);
   const [verifyUntil, setVerifyUntil] = useState(0);
   const [activatedAt, setActivatedAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
@@ -63,7 +67,12 @@ function AccountActivationScreen() {
   const companyRef = useRef<HTMLInputElement>(null);
   const successRef = useRef<HTMLHeadingElement>(null);
 
-  const resendWait = Math.max(0, Math.ceil((resendUntil - now) / 1000));
+  const detailsKey = `${email.trim().toLowerCase()}|${companyId.trim().toLowerCase()}`;
+  // The countdown belongs to the email and Company ID the code was sent to; other details start unknown again.
+  const otpLeft = issued && issued.key === detailsKey ? Math.max(0, Math.ceil((issued.at + OTP_LIFETIME_SECONDS * 1000 - now) / 1000)) : 0;
+  const otpExpired = !!issued && issued.key === detailsKey && otpLeft === 0;
+  const retryWait = Math.max(0, Math.ceil((resendUntil - now) / 1000));
+  const resendWait = Math.max(retryWait, otpLeft);
   const verifyWait = Math.max(0, Math.ceil((verifyUntil - now) / 1000));
   const redirectIn = activatedAt ? Math.max(0, REDIRECT_DELAY_SECONDS - Math.floor((now - activatedAt) / 1000)) : 0;
   const ticking = resendWait > 0 || verifyWait > 0 || activatedAt > 0;
@@ -197,9 +206,11 @@ function AccountActivationScreen() {
     setBusy("resend");
     try {
       await resendActivationCode(value);
+      // The old code is no longer the one to type: clear the boxes and start the 5-minute countdown again.
       setCode("");
+      setIssued({ at: Date.now(), key: `${value.email.toLowerCase()}|${value.companyId}` });
       setNotice({ tone: "info", text: t("If these details match an account waiting for activation, a new code will be sent to that email. It can take a few minutes to arrive; check your spam folder too.", "إذا كانت هذه البيانات مطابقة لحساب بانتظار التفعيل، فسيُرسل رمز جديد إلى هذا البريد. قد يستغرق وصوله بضع دقائق؛ تحقق من مجلد الرسائل غير المرغوب فيها أيضًا.") });
-      setResendUntil(Date.now() + RESEND_COOLDOWN_SECONDS * 1000);
+      setResendUntil(0);
       setNow(Date.now());
     } catch (failure) {
       const result = describe(failure, "resend");
@@ -282,15 +293,21 @@ function AccountActivationScreen() {
 
                   <div className={styles.resend}>
                     <span>{t("Didn't get a code?", "لم يصلك الرمز؟")}</span>
-                    <button type="button" className="text-button" onClick={() => void resend()} disabled={busy !== null || resendWait > 0} aria-describedby={resendWait > 0 ? "activate-resend-wait" : undefined}>
+                    <button type="button" className="text-button" onClick={() => void resend()} disabled={busy !== null || resendWait > 0} aria-describedby={retryWait > 0 ? "activate-resend-wait" : otpLeft > 0 ? "activate-otp-countdown" : undefined}>
                       {busy === "resend" ? t("Requesting…", "جارٍ الطلب…") : t("Send a new code", "إرسال رمز جديد")}
                     </button>
-                    {resendWait > 0 && (
+                    {retryWait > 0 && (
                       <span id="activate-resend-wait" className={styles.wait} data-activation-wait="resend">
                         {t("Available again in", "متاح مرة أخرى بعد")} <bdi dir="ltr" className={otp.time}>{clock(resendWait)}</bdi>
                       </span>
                     )}
                   </div>
+                  {otpLeft > 0 && (
+                    <p id="activate-otp-countdown" className={styles.wait} data-otp-countdown="active">
+                      {t("The code we sent expires in", "ينتهي رمز التحقق الذي أرسلناه خلال")} <bdi dir="ltr" className={otp.time}>{clock(otpLeft)}</bdi>
+                    </p>
+                  )}
+                  {otpExpired && <p className={styles.wait} data-otp-countdown="expired">{t("The code has expired. Send a new code to continue.", "انتهت صلاحية الرمز. أرسل رمزًا جديدًا للمتابعة.")}</p>}
 
                   <div role={notice?.tone === "info" ? "status" : "alert"}>
                     {notice && <p className={notice.tone === "info" ? styles.info : "availability-notice"} data-activation-notice={notice.tone}>{notice.text}</p>}

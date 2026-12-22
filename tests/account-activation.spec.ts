@@ -203,11 +203,80 @@ test.describe("account activation (API mode)", () => {
     await expect(status.locator("xpath=..")).toHaveAttribute("role", "status");
     // The server's wording, which claims delivery, is not shown.
     await expect(page.getByText("has been sent")).toHaveCount(0);
-    await expect(page.locator("[data-activation-wait=resend]")).toHaveText(/Available again in (1:00|0:59)/);
+    await expect(page.locator("[data-otp-countdown=active]")).toHaveText(/The code we sent expires in (5:00|4:59)/);
     await expect(resendButton(page)).toBeDisabled();
     expect(api.called(RESEND)).toHaveLength(1);
     expect(api.called(RESEND)[0].request.postDataJSON()).toEqual({ email: EMAIL, company_id: COMPANY });
     expect(api.called(RESEND)[0].request.headers().authorization).toBeUndefined();
+  });
+
+  test("REG-01: a fresh open has no countdown and Resend is available at once", async ({ page }) => {
+    await mockApi(page, {});
+    await page.goto(link({ email: EMAIL, company_id: COMPANY }));
+    await expect(resendButton(page)).toBeEnabled();
+    await expect(page.locator("[data-otp-countdown]")).toHaveCount(0);
+    await expect(page.locator("[data-activation-wait]")).toHaveCount(0);
+  });
+
+  test("REG-01: an accepted resend clears the code, starts the 5-minute countdown, and Resend returns at expiry with the same email and company", async ({ page }) => {
+    await page.clock.install();
+    const api = await mockApi(page, { [RESEND]: () => ({ json: { message: "ok" } }) });
+    await page.goto(link({ email: EMAIL, company_id: COMPANY }));
+    await typeCode(page, "123456");
+    await expect(page.locator("#activate-code")).toHaveValue("1");
+    await resendButton(page).click();
+    await expect(page.locator("[data-activation-notice=info]")).toBeVisible();
+    // The old code is gone and the countdown starts at 5:00.
+    for (const box of await page.locator("#activate-code").locator("xpath=..").locator("input").all()) await expect(box).toHaveValue("");
+    await expect(page.locator("[data-otp-countdown=active]")).toContainText("5:00");
+    await expect(resendButton(page)).toBeDisabled();
+    await page.clock.fastForward("04:00");
+    await expect(page.locator("[data-otp-countdown=active]")).toContainText(/1:0[0-1]/);
+    await expect(resendButton(page)).toBeDisabled();
+    await page.clock.fastForward("01:01");
+    await expect(page.locator("[data-otp-countdown=expired]")).toHaveText("The code has expired. Send a new code to continue.");
+    await expect(resendButton(page)).toBeEnabled();
+    // Again: the same details, and the countdown restarts.
+    await resendButton(page).click();
+    await expect(page.locator("[data-otp-countdown=active]")).toContainText("5:00");
+    expect(api.called(RESEND)).toHaveLength(2);
+    for (const call of api.called(RESEND)) expect(call.request.postDataJSON()).toEqual({ email: EMAIL, company_id: COMPANY });
+    expect(api.unexpected).toEqual([]);
+  });
+
+  test("REG-01: a failed resend does not start a countdown and can be repeated", async ({ page }) => {
+    let calls = 0;
+    const api = await mockApi(page, { [RESEND]: () => (++calls === 1 ? { status: 503, json: {} } : { json: {} }) });
+    await page.goto(link({ email: EMAIL, company_id: COMPANY }));
+    await resendButton(page).click();
+    await expect(page.locator("[data-activation-notice=error]")).toBeVisible();
+    await expect(page.locator("[data-otp-countdown]")).toHaveCount(0);
+    await expect(resendButton(page)).toBeEnabled();
+    await resendButton(page).click();
+    await expect(page.locator("[data-otp-countdown=active]")).toBeVisible();
+    expect(api.called(RESEND)).toHaveLength(2);
+  });
+
+  test("REG-01: the countdown belongs to the email it was sent to; other details start unknown again", async ({ page }) => {
+    await mockApi(page, { [RESEND]: () => ({ json: {} }) });
+    await page.goto(link({ email: EMAIL, company_id: COMPANY }));
+    await resendButton(page).click();
+    await expect(page.locator("[data-otp-countdown=active]")).toBeVisible();
+    await email(page).fill("other@example.com");
+    await expect(page.locator("[data-otp-countdown]")).toHaveCount(0);
+    await expect(resendButton(page)).toBeEnabled();
+  });
+
+  test("REG-01: Arabic wording for the countdown and the expiry", async ({ page }) => {
+    await page.clock.install();
+    await page.addInitScript(() => localStorage.setItem("royal-vacation.locale", "ar"));
+    await mockApi(page, { [RESEND]: () => ({ json: {} }) });
+    await page.goto(link({ email: EMAIL, company_id: COMPANY }));
+    await resendButton(page).click();
+    await expect(page.locator("[data-otp-countdown=active]")).toContainText("ينتهي رمز التحقق الذي أرسلناه خلال");
+    await page.clock.fastForward("05:01");
+    await expect(page.locator("[data-otp-countdown=expired]")).toContainText("انتهت صلاحية الرمز");
+    await expect(resendButton(page)).toBeEnabled();
   });
 
   test("resend: 429 uses Retry-After for the cooldown", async ({ page }) => {
@@ -314,7 +383,7 @@ test.describe("account activation (API mode)", () => {
     await expect(email(page)).toHaveAttribute("dir", "ltr");
     await resendButton(page).click();
     await expect(page.locator("[data-activation-notice=info]")).toContainText("إذا كانت هذه البيانات مطابقة لحساب بانتظار التفعيل");
-    await expect(page.locator("[data-activation-wait=resend]")).toContainText("متاح مرة أخرى بعد");
+    await expect(page.locator("[data-otp-countdown=active]")).toContainText("ينتهي رمز التحقق الذي أرسلناه خلال");
     await typeCode(page, "١٢٣٤٥٦");
     await verifyButton(page).click();
     await expect(page.getByRole("heading", { level: 1, name: "تم تفعيل حسابك" })).toBeVisible();
