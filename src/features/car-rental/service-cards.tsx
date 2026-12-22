@@ -22,7 +22,7 @@ export interface ServiceCardData {
 export function ServiceCards({ services, fullFrame, sizes = "(max-width: 800px) min(92vw, 520px), 470px" }: { services: readonly ServiceCardData[]; fullFrame?: boolean; sizes?: string }) {
   const { t } = useLocale();
   return (
-    <TransportReveal>
+    <TransportReveal testId="service-cards-reveal">
     <div className={services.length === 1 ? "rental-service-cards rental-service-cards--one" : "rental-service-cards"}>
       {services.map((service, index) => (
         <Link key={service.to} to={service.to} className="rental-service-card" {...tmItem(index)}>

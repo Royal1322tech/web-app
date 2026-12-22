@@ -33,7 +33,7 @@ export function LandingExtras() {
   ];
   return (
     <div className="rental-extras">
-      <TransportReveal className="rental-why-wrap">
+      <TransportReveal className="rental-why-wrap" testId="landing-why-reveal">
         <section className="rental-why" aria-labelledby="rental-why-title" {...tmItem(0)}>
           <h2 id="rental-why-title">{t("Why Choose Royal Vacation?", "لماذا تختار رويال فاكيشن؟")}</h2>
           <ul>
@@ -44,7 +44,7 @@ export function LandingExtras() {
         </section>
       </TransportReveal>
 
-      <TransportReveal className="rental-how-wrap">
+      <TransportReveal className="rental-how-wrap" testId="landing-how-reveal">
         <section className="rental-how" aria-labelledby="rental-how-title">
           <div className="rental-how__head" {...tmItem(0)}>
             <h2 id="rental-how-title"><span aria-hidden="true" />{t("How It Works", "كيف يعمل")}<span aria-hidden="true" /></h2>
@@ -62,7 +62,7 @@ export function LandingExtras() {
         </section>
       </TransportReveal>
 
-      <TransportReveal className="rental-banner-wrap">
+      <TransportReveal className="rental-banner-wrap" testId="landing-banner-reveal">
         <section className="rental-banner" aria-labelledby="rental-banner-title" {...tmItem(0)}>
           <div className="rental-banner__picture"><img src="/images/transportation/landing/banner-comfort.webp" width="1080" height="560" alt="" loading="lazy" decoding="async" /></div>
           <div className="rental-banner__copy">
