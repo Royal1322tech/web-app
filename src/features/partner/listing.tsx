@@ -1,22 +1,12 @@
-import { useState } from "react";
-import { Link, Navigate } from "react-router-dom";
-import { Icon, type IconName } from "@/components/ui/icon";
-import { useLocale } from "@/features/localization/locale-provider";
 import { AvailabilityCalendar } from "./calendar";
 import { citySuggestions, options, priceCurrencyOptions } from "./data";
-import { isCompany, ownerDrives, ownerSteps } from "./owner";
-import { OwnerConfirmation, OwnerShell, OwnerWizard } from "./owner-design";
-import styles from "./owner.module.css";
-import partnerStyles from "./partner.module.css";
-import { partner, usePartner } from "./store";
-import { ApplicationTimeline } from "./timeline";
+import { notExpired, ownerDrives } from "./rules";
 import { bi, type Bi, type FieldDef, type FlowData, type Item, type StepDef, type Translate, type Values } from "./types";
-import { stepErrors } from "./validate";
-import { newApplicationId, ReviewSections } from "./wizard";
+import type { IconName } from "@/components/ui/icon";
 
-const MIN_YEAR = 2020;
-const categories = options(["economy", "Economy", "اقتصادية"], ["sedan", "Sedan", "سيدان"], ["suv", "SUV", "دفع رباعي"], ["luxury", "Luxury", "فاخرة"], ["family", "Family", "عائلية"], ["van", "Van", "فان"], ["minibus", "Minibus", "ميني باص"]);
-const photoKeys = ["photoFront", "photoBack", "photoRight", "photoLeft", "photoExtra"];
+export const MIN_YEAR = 2020;
+export const categories = options(["economy", "Economy", "اقتصادية"], ["sedan", "Sedan", "سيدان"], ["suv", "SUV", "دفع رباعي"], ["luxury", "Luxury", "فاخرة"], ["family", "Family", "عائلية"], ["van", "Van", "فان"], ["minibus", "Minibus", "ميني باص"]);
+export const photoKeys = ["photoFront", "photoBack", "photoRight", "photoLeft", "photoExtra"];
 const money = (id: string, label: [string, string], extra: Partial<FieldDef> = {}): FieldDef => ({ id, type: "number", label: bi(...label), min: 1, ...extra });
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -40,7 +30,7 @@ const locationList = (key: "pickup" | "returns", title: [string, string], name: 
 });
 
 /** Who can be assigned: the owner when driving, and every driver entered during registration. */
-function driverOptions(owner: FlowData) {
+export function driverOptions(owner: FlowData) {
   const own = ownerDrives(owner.values) ? [{ value: "owner", label: bi(`${owner.values.fullName ?? ""} (owner)`, `${owner.values.fullName ?? ""} (المالك)`) }] : [];
   return [...own, ...(owner.lists.drivers ?? []).map((driver) => ({ value: driver.id, label: bi(driver.name ?? "", driver.name ?? "") }))];
 }
@@ -50,49 +40,11 @@ const fuelHints: Record<string, Bi> = {
   full: bi("Return the car with a full tank.", "تسليم السيارة بخزان ممتلئ."),
   prepaid: bi("The customer pays for a tank in advance.", "يدفع العميل ثمن خزان مقدمًا."),
 };
-const photoFiles = (data: FlowData) => photoKeys.flatMap((key) => data.files[key] ?? []);
-
-/** The side column of the first step: the visitor's own photos, then the listing tips. */
-function ListingAside({ data }: { data: FlowData }) {
-  const { t } = useLocale();
-  const [at, setAt] = useState(0);
-  const photos = photoFiles(data);
-  const shown = Math.min(at, photos.length - 1);
-  const move = (by: number) => setAt((shown + by + photos.length) % photos.length);
-  return (
-    <>
-      <div className={styles.gallery}>
-        {photos.length === 0 ? <p><Icon name="camera" aria-hidden="true" />{t("Your vehicle photos will appear here.", "ستظهر صور سيارتك هنا.")}</p> : (
-          <>
-            <img src={photos[shown].url} alt={photos[shown].name} />
-            {photos.length > 1 && (
-              <div className={styles.galleryNav}>
-                <button type="button" aria-label={t("Previous photo", "الصورة السابقة")} onClick={() => move(-1)}><Icon name="back" aria-hidden="true" /></button>
-                <span aria-live="polite">{t(`${shown + 1} of ${photos.length}`, `${shown + 1} من ${photos.length}`)}</span>
-                <button type="button" aria-label={t("Next photo", "الصورة التالية")} onClick={() => move(1)}><Icon name="chevronEnd" aria-hidden="true" /></button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-      <div className={styles.tips} data-listing-tips>
-        <strong><Icon name="bulb" aria-hidden="true" />{t("Tips for a Better Listing", "نصائح لعرض أفضل")}</strong>
-        <ul>
-          {[t("Provide accurate and up-to-date vehicle details.", "أدخل بيانات دقيقة ومحدثة للسيارة."), t("Use clear, high-quality photos (exterior & interior).", "استخدم صورًا واضحة وعالية الجودة من الخارج والداخل."), t("Ensure all documents are valid and readable.", "تأكد أن كل المستندات سارية وواضحة."), t("Set competitive and realistic prices.", "حدد أسعارًا واقعية ومنافسة.")].map((tip) => <li key={tip}><Icon name="check" aria-hidden="true" />{tip}</li>)}
-        </ul>
-      </div>
-    </>
-  );
-}
-const thumbs = (data: FlowData, keys: string[]) => {
-  const files = keys.flatMap((key) => data.files[key] ?? []);
-  return files.length ? <div className={styles.thumbs}>{files.slice(0, 4).map((file) => <img key={file.id} src={file.url} alt={file.name} />)}{files.length > 4 && <span>+{files.length - 4}</span>}</div> : null;
-};
 const tile = (id: string, label: [string, string], icon: IconName, extra: Partial<FieldDef> = {}): FieldDef => ({ id, type: "file", label: bi(...label), tile: true, icon, ...extra });
 const photo = (id: string, label: [string, string], extra: Partial<FieldDef> = {}) => tile(id, label, "plus", { accept: "images", ...extra });
 const documentTile = (id: string, label: [string, string], icon: IconName, extra: Partial<FieldDef> = {}) => tile(id, label, icon, { sensitive: true, ...extra });
 
-function listingSteps(owner: FlowData): StepDef[] {
+export function listingSteps(owner: FlowData): StepDef[] {
   const drivers = driverOptions(owner);
   return [
     {
@@ -101,8 +53,6 @@ function listingSteps(owner: FlowData): StepDef[] {
       description: bi("Provide the main details about your vehicle.", "أدخل البيانات الأساسية لسيارتك."),
       heroText: bi("Rent your car and start earning with a trusted travel platform.", "أجّر سيارتك وابدأ في تحقيق دخل مع منصة سفر موثوقة."),
       groups: [{ key: "vehicle", items: ["brand", "model", "year", "category", "color", "transmission", "fuel", "seats", "doors", "luggage", "plate", "vin", "odometer", "description"] }],
-      aside: ({ data }) => <ListingAside data={data} />,
-      media: (data) => thumbs(data, ["photoFront"]),
       fields: () => [
         { id: "brand", icon: "car", type: "text", label: bi("Brand", "الماركة") },
         { id: "model", icon: "car", type: "text", label: bi("Model", "الموديل") },
@@ -125,7 +75,6 @@ function listingSteps(owner: FlowData): StepDef[] {
       icon: "camera",
       description: bi("Upload clear photos of your vehicle and the required legal documents.", "ارفع صورًا واضحة لسيارتك والمستندات القانونية المطلوبة."),
       heroText: bi("Share clear photos and required documents to get your car approved.", "أرسل صورًا واضحة والمستندات المطلوبة لاعتماد سيارتك."),
-      media: (data) => thumbs(data, photoKeys),
       groups: [
         { key: "photos", title: bi("Vehicle Photos", "صور السيارة"), note: bi("JPG or PNG, up to 10 MB each. Up to 10 photos.", "JPG أو PNG حتى 10 ميجابايت لكل صورة، وبحد أقصى 10 صور."), items: ["photoExtra", ...photoKeys.slice(0, 4)] },
         { key: "documents", title: bi("Required Documents", "المستندات المطلوبة"), note: bi("PDF, JPG or PNG, up to 10 MB each.", "PDF أو JPG أو PNG حتى 10 ميجابايت لكل ملف."), items: ["vehicleLicence", "ownershipProof", "insurance", "permit", "otherDocs"] },
@@ -150,14 +99,14 @@ function listingSteps(owner: FlowData): StepDef[] {
       description: bi("Choose where your car can be picked up and returned.", "حدد أماكن استلام سيارتك وتسليمها."),
       heroText: bi("Set pickup and return locations and delivery options for your car.", "حدد أماكن الاستلام والتسليم وخيارات التوصيل لسيارتك."),
       groups: [
-        { key: "where", items: ["country", "city"] },
+        { key: "where", items: ["pickupCountry", "pickupCity"] },
         { key: "locations", items: ["list:pickup", "list:returns"] },
         { key: "delivery", items: ["delivery", "deliveryFee"] },
         { key: "return", items: ["differentReturn"] },
       ],
       fields: (v) => [
-        { id: "country", type: "country", label: bi("Country", "الدولة") },
-        { id: "city", icon: "pin", type: "text", label: bi("City", "المدينة"), maxLength: 80, suggestions: citySuggestions(v.country ?? "") },
+        { id: "pickupCountry", type: "country", label: bi("Country", "الدولة") },
+        { id: "pickupCity", icon: "pin", type: "text", label: bi("City", "المدينة"), maxLength: 80, suggestions: citySuggestions(v.pickupCountry ?? "") },
         { id: "delivery", type: "checkbox", label: bi("Vehicle Delivery to Customer", "توصيل السيارة للعميل"), optional: true, toggle: true, hint: bi("Offer car delivery and pickup at the customer's location.", "قدّم توصيل السيارة واستلامها من مكان العميل.") },
         ...(v.delivery === "1" ? [money("deliveryFee", ["Delivery Fee", "رسوم التوصيل"], { min: 0, icon: "coins" })] : []),
         { id: "differentReturn", type: "checkbox", label: bi("Allow a different return location", "السماح بمكان تسليم مختلف"), optional: true, hint: bi("Let the customer return the car to a location other than the pickup location (fees may apply).", "اسمح للعميل بتسليم السيارة في مكان غير مكان الاستلام (قد تُطبق رسوم).") },
@@ -234,53 +183,38 @@ function listingSteps(owner: FlowData): StepDef[] {
   ];
 }
 
-export function VehicleListing() {
-  const { t, locale } = useLocale();
-  const { owner, listing, applications } = usePartner();
-  if (owner.submittedId !== "ready") return <Navigate to="/transportation/add-your-car/car-owner" replace />;
-  const steps = listingSteps(owner);
-  const progressTitle = t("Listing Progress", "تقدم العرض");
-  const finalStep = bi("Confirmation", "التأكيد");
-  const application = applications.find((item) => item.id === listing.submittedId);
-  const ownerReview = (
-    <div className={`${partnerStyles.list} ${styles.ownerReview}`} data-owner-review>
-      <h3 className={partnerStyles.subheading}>{t("Car Owner", "مالك السيارة")}{isCompany(owner.values) ? ` · ${owner.values.companyName}` : ""}</h3>
-      <ReviewSections steps={ownerSteps.slice(0, -1)} data={owner} onEdit={() => partner.complete("owner", undefined)} />
-    </div>
-  );
-  if (listing.submittedId) return (
-    <OwnerShell heroText={t("Your car's application and its status.", "طلب سيارتك وحالته.")}>
-      <OwnerConfirmation progressTitle={progressTitle} names={[...steps.map((step) => step.short ?? step.title), finalStep]} title={t("Application Submitted Successfully!", "تم إرسال طلبك بنجاح!")} text={t("Your car listing is saved as a demo application.", "طلب إدراج سيارتك محفوظ كطلب تجريبي.")}>
-        <div className={styles.track}><ApplicationTimeline icons={["send", "search", "check", "car"]} /></div>
-        <p className={styles.notice} role="note" data-simulated><Icon name="info" aria-hidden="true" /><span>{t("This is a simulated submission kept in this browser tab. Nothing was sent to Royal Vacation, and it has not been received or reviewed.", "هذا إرسال تجريبي محفوظ في تبويب المتصفح فقط. لم يُرسل أي شيء إلى رويال فاكيشن، ولم يتم استلامه أو مراجعته.")}</span></p>
-        {application && (
-          <dl className={styles.facts}>
-            <div><dt>{t("Registration ID", "رقم التسجيل")}</dt><dd data-application-id><bdi dir="ltr">{application.id}</bdi></dd></div>
-            <div><dt>{t("Submission date", "تاريخ الإرسال")}</dt><dd>{new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(application.submittedAt))}</dd></div>
-          </dl>
-        )}
-        <div className={styles.confirmActions}>
-          <button type="button" className={styles.secondary} onClick={() => partner.reset("listing")}><Icon name="car" aria-hidden="true" />{t("Add Another Car", "إضافة سيارة أخرى")}</button>
-          <Link to={`/transportation/applications/${listing.submittedId}`} className={styles.primary}>{t("Track My Application", "تتبع طلبي")}<Icon name="arrowRight" aria-hidden="true" data-directional /></Link>
-        </div>
-      </OwnerConfirmation>
-    </OwnerShell>
-  );
-  return (
-    <OwnerWizard flow="listing" steps={steps} progressTitle={progressTitle} submitLabel={t("Submit for Approval", "إرسال للموافقة")} finalStep={finalStep} reviewAfter={ownerReview} onSubmit={(data) => {
-      // The owner and driver requirements are checked again here: nothing incomplete is submitted.
-      const translate: Translate = (en, ar) => (locale === "ar" ? ar : en);
-      if (ownerSteps.slice(0, -1).some((step) => Object.keys(stepErrors(step, owner, translate)).length)) { partner.complete("owner", undefined); return null; }
-      const v = data.values;
-      const language = locale === "ar" ? "ar" : "en";
-      return {
-        id: newApplicationId(), partner: "owner", title: `${v.brand} ${v.model} ${v.year}`, submittedAt: new Date().toISOString(),
-        facts: [
-          { label: bi("Vehicle category", "فئة السيارة"), value: categories.find((item) => item.value === v.category)?.label[language] ?? "" },
-          { label: bi("City", "المدينة"), value: v.city ?? "" },
-          { label: bi("Assigned drivers", "السائقون المعينون"), value: String((v.assigned ?? "").split(",").filter(Boolean).length) },
-        ],
-      };
-    }} />
-  );
+
+const noOwner: FlowData = { values: {}, files: {}, lists: {}, reached: 1 };
+const vehiclePhotoIds = ["photoFront", "photoBack", "photoLeft", "photoRight", "photoExtra"];
+/** The vehicle's extra answers from the registration design. Existing fields are never replaced. */
+const vehicleExtras = (): FieldDef[] => [
+  { id: "registrationExpiry", icon: "calendar", type: "date", label: bi("Registration Expiry Date", "تاريخ انتهاء الترخيص"), check: notExpired },
+  { id: "insuranceCompany", icon: "shield", type: "text", label: bi("Insurance Company", "شركة التأمين"), maxLength: 80 },
+  { id: "insuranceExpiry", icon: "calendar", type: "date", label: bi("Insurance Expiry Date", "تاريخ انتهاء التأمين"), check: notExpired },
+];
+/** The vehicle documents of the listing (photos stay with the vehicle). */
+export const vehicleDocumentFields = (): FieldDef[] => listingSteps(noOwner)[1].fields?.({}).filter((field) => !vehiclePhotoIds.includes(field.id)) ?? [];
+
+/** Step 2 of the individual owner: the whole former vehicle listing (details, photos, locations, pricing, policies) in one place. */
+export function vehicleStep(): StepDef {
+  const [vehicle, photos, where, pricing, terms] = listingSteps(noOwner);
+  const photoDefs = (v: Values) => photos.fields?.(v).filter((field) => vehiclePhotoIds.includes(field.id)) ?? [];
+  const titled = (groups: NonNullable<StepDef["groups"]>, title: Bi, icon: IconName) => groups.map((group, index) => (index === 0 ? { ...group, title, icon } : group));
+  return {
+    title: bi("Vehicle Details", "بيانات السيارة"), icon: "car", blurb: bi("Add your vehicle and its listing", "أضف سيارتك وعرضها"),
+    description: bi("Provide your vehicle information, specifications, photos, locations, prices and rental terms.", "أدخل بيانات السيارة ومواصفاتها وصورها وأماكنها وأسعارها وشروط إيجارها."),
+    groups: [
+      { key: "basic", title: bi("Basic Information", "المعلومات الأساسية"), icon: "car", items: ["brand", "model", "year", "category", "color", "seats", "transmission", "fuel"] },
+      { key: "registration", title: bi("Registration & Insurance", "الترخيص والتأمين"), icon: "shield", items: ["plate", "registrationExpiry", "insuranceCompany", "insuranceExpiry"] },
+      { key: "details", title: bi("Vehicle Details", "تفاصيل السيارة"), icon: "gear", items: ["vin", "doors", "luggage", "odometer", "description"] },
+      { key: "images", title: bi("Vehicle Images", "صور السيارة"), icon: "camera", note: bi("JPG or PNG, up to 10 MB each. The four sides are required.", "JPG أو PNG حتى 10 ميجابايت لكل صورة. الجوانب الأربعة مطلوبة."), items: ["photoFront", "photoBack", "photoLeft", "photoRight", "photoExtra"] },
+      ...titled(where.groups ?? [], bi("Pickup & Return Locations", "أماكن الاستلام والتسليم"), "pin"),
+      ...(pricing.groups ?? []),
+      ...(terms.groups ?? []),
+    ],
+    fields: (v) => [...(vehicle.fields?.(v) ?? []), ...vehicleExtras(), ...photoDefs(v), ...(where.fields?.(v) ?? []), ...(pricing.fields?.(v) ?? []), ...(terms.fields?.(v) ?? [])],
+    lists: (v) => [...(where.lists?.(v) ?? []), ...(pricing.lists?.(v) ?? [])],
+    validate: (context) => pricing.validate?.(context) ?? {},
+    extra: pricing.extra,
+  };
 }

@@ -25,3 +25,15 @@ Known limits: `chauffeur-4.webp` is only 800x536 and shows a hotel name and a "V
 `landing-hero.webp` is artwork supplied by the owner on 2026-12-16 (licence to be confirmed). The
 headline, badges and pause button drawn into it were painted out here, because the page writes its own
 words in English and Arabic. Replace it with the original text-free export if there is one.
+
+# Registration redesign (TRANS-UI-01)
+
+Cropped from the reference screenshots supplied by the owner on 2026-12-22, then re-encoded to WebP. Nothing was generated or taken from a stock library. **The licence of these files is still to be confirmed by the owner**.
+
+| File | Source | Used for |
+|---|---|---|
+| `registration/hero-owner.webp` | Individual owner reference, hero (text area removed) | Individual owner hero |
+| `registration/hero-agency-fleet.webp` | Agency reference, hero (text area removed) | Agency hero |
+| `registration/side-key.webp`, `side-headlight.webp`, `side-wheel.webp` | Individual owner references, side column | Side picture of steps 1 to 5 |
+
+The clipboard-and-checklist picture of the agency review step could not be cut out cleanly (it overlaps text), so it is drawn as an SVG in `src/features/partner/agency.tsx`.

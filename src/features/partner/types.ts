@@ -33,6 +33,8 @@ export interface FieldDef {
   maxFiles?: number;
   /* Presentation only (Car Owner design). */
   icon?: IconName;
+  /** File fields drawn as a round photo upload. */
+  round?: boolean;
   /** File fields drawn as upload tiles. */
   tile?: boolean;
   /** Checkboxes drawn as a switch. */
@@ -76,14 +78,18 @@ export interface StepDef {
   /* Presentation only (Car Owner design): heading, hero line, cards, side column and review thumbnails. */
   icon?: IconName;
   short?: Bi;
+  /** One line under the step's name in the progress list. */
+  blurb?: Bi;
   description?: Bi;
   heroText?: Bi;
   groups?: Group[];
   aside?: (context: StepContext) => React.ReactNode;
   media?: (data: FlowData) => React.ReactNode;
+  /** Replaces the step's cards with its own body (tables, drawers, document groups, review). Validation still uses fields, lists and validate. */
+  body?: (context: StepContext & { errors: Errors; go: (step: number) => void; binding: import("./fields").Binding }) => React.ReactNode;
 }
 
-export type FlowKey = "agency" | "owner" | "listing";
+export type FlowKey = "agency" | "owner";
 /** What the tracking screens may show: names and dates only, never identity, licence or bank details. */
 export interface Application {
   id: string;
@@ -91,4 +97,8 @@ export interface Application {
   title: string;
   submittedAt: string;
   facts: { label: Bi; value: string }[];
+  /** Counts of what was submitted (names and numbers only). */
+  vehicles?: number;
+  drivers?: number;
+  documents?: number;
 }

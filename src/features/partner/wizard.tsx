@@ -1,27 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/ui/icon";
-import { CatalogShell } from "@/features/hotels/components/catalog-shell";
 import { useLocale } from "@/features/localization/locale-provider";
 import { countryName } from "./data";
-import { domId, FieldView, flowBinding, ListEditor } from "./fields";
+import { domId, flowBinding } from "./fields";
 import styles from "./partner.module.css";
 import { partner, usePartner } from "./store";
 import { stepErrors } from "./validate";
 import type { Application, Bi, Errors, FieldDef, FlowData, FlowKey, Item, StepDef, Values } from "./types";
-
-export function PartnerShell({ title, heroTitle, heroText, children }: { title: string; heroTitle: string; heroText: string; children: ReactNode }) {
-  const { t } = useLocale();
-  const trail = [{ to: "/transportation", label: t("Transportation", "خدمات النقل") }, { to: "/transportation/add-your-car", label: t("Add Your Car", "أضف سيارتك") }];
-  return (
-    <CatalogShell title={title} trail={title === trail[1].label ? trail.slice(0, 1) : trail}>
-      <div className={styles.page}>
-        <div className={styles.hero} data-partner-hero><h1>{heroTitle}</h1><p>{heroText}</p></div>
-        <div className={styles.container}>{children}</div>
-      </div>
-    </CatalogShell>
-  );
-}
 
 /* ---------- Review ---------- */
 function useDisplay() {
@@ -141,77 +127,4 @@ export function useWizard({ flow, steps, onSubmit }: Pick<WizardProps, "flow" | 
   return { data, total, current, step, last, errors, draft, heading, go, submit, saveDraft, binding: flowBinding(flow, data.values, data.files) };
 }
 
-export function Wizard({ flow, steps, submitLabel, onSubmit, reviewBefore, finalStep }: WizardProps) {
-  const { t } = useLocale();
-  const { data, total, current, step, last, errors, draft, heading, go, submit, saveDraft, binding } = useWizard({ flow, steps, onSubmit });
-  const name = (index: number) => t(steps[index].title.en, steps[index].title.ar);
-  return (
-    <div className={styles.wizard}>
-      <nav className={styles.stepper} aria-label={t("Registration progress", "خطوات التسجيل")}>
-        <p className={styles.progress} data-progress>{t(`Step ${current} of ${total + (finalStep ? 1 : 0)}`, `الخطوة ${current} من ${total + (finalStep ? 1 : 0)}`)}</p>
-        <ol>
-          {steps.map((each, index) => {
-            const number = index + 1;
-            const state = number === current ? "current" : number < data.reached ? "done" : "upcoming";
-            return (
-              <li key={each.title.en} data-state={state}>
-                <button type="button" disabled={number > data.reached} aria-current={number === current ? "step" : undefined} onClick={() => go(number)}>
-                  <span className={styles.mark} aria-hidden="true">{state === "done" ? <Icon name="check" /> : number}</span><span className={styles.stepName}>{name(index)}</span>
-                  {state === "done" && <span className={styles.srOnly}>{t("completed", "مكتملة")}</span>}
-                </button>
-              </li>
-            );
-          })}
-          {finalStep && <li data-state="upcoming"><button type="button" disabled><span className={styles.mark} aria-hidden="true">{total + 1}</span><span className={styles.stepName}>{t(finalStep.en, finalStep.ar)}</span></button></li>}
-        </ol>
-      </nav>
-      <form className={styles.form} onSubmit={submit} noValidate data-partner-form={flow} data-step={current}>
-        <h2 ref={heading} tabIndex={-1} className={styles.stepTitle}>{name(current - 1)}</h2>
-        {step.intro && <p className={styles.hint}>{t(step.intro.en, step.intro.ar)}</p>}
-        {last && <>{reviewBefore}<ReviewSections steps={steps.slice(0, -1)} data={data} onEdit={go} /></>}
-        {step.fields && <div className={styles.grid}>{step.fields(data.values).map((field) => <FieldView key={field.id} field={field} binding={binding} error={errors[field.id]} />)}</div>}
-        {step.lists?.(data.values).map((list) => <ListEditor key={list.key} flow={flow} list={list} items={data.lists[list.key] ?? []} files={data.files} errors={errors} />)}
-        {step.extra?.({ data, t, errors })}
-        {Object.keys(errors).length > 0 && (
-          <div className={styles.summary} role="alert" data-error-summary>
-            <strong>{t("Please correct the following before continuing.", "يرجى تصحيح ما يلي قبل المتابعة.")}</strong>
-            <ul>{[...new Set(Object.values(errors))].slice(0, 6).map((message) => <li key={message}>{message}</li>)}</ul>
-          </div>
-        )}
-        <p role="status" className={styles.hint} data-draft-status>
-          {draft === "saved" && t("Draft kept in this tab without personal details. Names, contact details, addresses, plate numbers, documents, photos, ID, licence and bank details are not saved: add them again after a reload.", "تم حفظ المسودة في هذا التبويب دون البيانات الشخصية. الأسماء ووسائل التواصل والعناوين وأرقام اللوحات والمستندات والصور وبيانات الهوية والرخصة والبنك لا تُحفظ: أضفها مرة أخرى بعد إعادة التحميل.")}
-          {draft === "failed" && t("The draft couldn't be saved in this browser.", "تعذر حفظ المسودة في هذا المتصفح.")}
-        </p>
-        <div className={styles.actions}>
-          <button type="button" className="button button--outline" onClick={saveDraft}>{t("Save as Draft", "حفظ كمسودة")}</button>
-          <span className={styles.spacer} />
-          {current > 1 ? <button type="button" className="button button--outline" onClick={() => go(current - 1)}>{t("Back", "رجوع")}</button>
-            : <Link className="button button--outline" to="/transportation/add-your-car">{t("Back", "رجوع")}</Link>}
-          <button type="submit" className="button button--primary">{last ? submitLabel : t("Next", "التالي")}</button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-/* ---------- Confirmation ---------- */
-export function Submitted({ application, title, children }: { application: Application | undefined; title: string; children: ReactNode }) {
-  const { t, locale } = useLocale();
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, []);
-  return (
-    <div className={styles.done} data-submitted>
-      <span className={styles.doneMark}><Icon name="check" aria-hidden="true" /></span>
-      <h2 ref={heading} tabIndex={-1}>{title}</h2>
-      <p className={styles.note} role="note" data-simulated><Icon name="info" aria-hidden="true" /><span>{t("This is a simulated submission kept in this browser tab. Nothing was sent to Royal Vacation, and it has not been received or reviewed.", "هذا إرسال تجريبي محفوظ في تبويب المتصفح فقط. لم يُرسل أي شيء إلى رويال فاكيشن، ولم يتم استلامه أو مراجعته.")}</span></p>
-      {application && (
-        <dl className={styles.dl}>
-          <div><dt>{t("Registration ID", "رقم التسجيل")}</dt><dd data-application-id><bdi dir="ltr">{application.id}</bdi></dd></div>
-          <div><dt>{t("Submission date", "تاريخ الإرسال")}</dt><dd>{new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(application.submittedAt))}</dd></div>
-        </dl>
-      )}
-      {children}
-    </div>
-  );
-}
 export const newApplicationId = () => `LOCAL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
