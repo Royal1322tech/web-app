@@ -44,6 +44,7 @@ export function SearchableSelect({
   inputRef,
   name,
   inputLabel,
+  allowCustom = false,
 }: {
   id: string;
   /** Visible field label, also used to name the listbox. */
@@ -63,6 +64,8 @@ export function SearchableSelect({
   name?: string;
   /** Names the field itself when it has no visible label of its own. */
   inputLabel?: string;
+  /** Lets a value that is not in the list be typed and kept (suggestion lists). */
+  allowCustom?: boolean;
 }) {
   const listboxId = `${id}-listbox`;
   const statusId = useId();
@@ -109,6 +112,13 @@ export function SearchableSelect({
     setQuery("");
   }
 
+  /** Keeps what was typed: an exact match of the list, or (for suggestion lists) the text itself. */
+  function commitTyped() {
+    const exact = query && options.find((option) => normalize(option.label) === normalize(query));
+    if (exact) onChange(exact.value);
+    else if (allowCustom && query.trim()) onChange(query.trim());
+  }
+
   function moveActive(next: number) {
     if (!filtered.length) return;
     const index = (next + filtered.length) % filtered.length;
@@ -130,6 +140,7 @@ export function SearchableSelect({
         event.preventDefault();
         const option = filtered[active];
         if (option) choose(option);
+        else if (allowCustom && query.trim()) { commitTyped(); close(); }
       }
     } else if (event.key === "Escape") {
       if (open) {
@@ -137,6 +148,7 @@ export function SearchableSelect({
         close();
       }
     } else if (event.key === "Tab") {
+      commitTyped();
       close();
     }
   }
@@ -165,7 +177,7 @@ export function SearchableSelect({
           aria-required="true"
           disabled={disabled}
           placeholder={placeholder}
-          value={open ? query : selected?.label ?? ""}
+          value={open ? query : selected?.label ?? (allowCustom ? value : "")}
           onChange={(event) => {
             const next = event.target.value;
             if (!open) setOpen(true);
@@ -178,8 +190,7 @@ export function SearchableSelect({
           onKeyDown={onKeyDown}
           onBlur={() => {
             // Accept an exact typed match; otherwise keep the previous selection.
-            const exact = query && options.find((option) => normalize(option.label) === normalize(query));
-            if (exact) onChange(exact.value);
+            commitTyped();
             close();
             onBlur?.();
           }}

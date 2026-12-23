@@ -20,6 +20,8 @@ const button = (page: Page, en: string, ar: string) => page.getByRole("button", 
 const message = (page: Page, en: string, ar: string) => expect(page.getByText(L(en, ar)).first()).toBeVisible();
 const countryOf = async (page: Page, id: string, name: string) => { await page.locator(`#pf-${id}`).click(); await page.locator(`#pf-${id}`).fill(name); await page.locator(`#pf-${id}`).press("Enter"); };
 const country = (page: Page, name: string) => countryOf(page, "country", name);
+/** A search select that also keeps typed text (city, vehicle make and model). */
+const combo = async (page: Page, id: string, value: string) => { const box = page.locator(`#pf-${id}`); await box.click(); await box.fill(value); await box.press("Tab"); };
 /** Latin words on an Arabic page that are neither typed by the visitor nor codes and file formats. */
 const untranslated = (page: Page) => page.locator("main").evaluate((main) => {
   let text = (main as HTMLElement).innerText;
@@ -44,6 +46,19 @@ async function fits(page: Page, name: string) {
       await page.waitForTimeout(700); // let the step's short entrance finish
       await page.screenshot({ path: `${shots}/${arabic ? "ar" : "en"}-${width}-${name}.png`, fullPage: true });
     }
+  }
+  await page.setViewportSize(size);
+}
+/** Optional screenshot of the current state (phone and desktop) for visual review: only when PARTNER_SHOTS is set. */
+async function shoot(page: Page, name: string) {
+  const shots = process.env.PARTNER_SHOTS;
+  if (!shots) return;
+  const size = page.viewportSize()!;
+  const arabic = (await page.locator("html").getAttribute("dir")) === "rtl";
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${shots}/${arabic ? "ar" : "en"}-${width}-${name}.png` });
   }
   await page.setViewportSize(size);
 }
@@ -97,82 +112,108 @@ test("the old listing address leads to the partner choice", async ({ page }) => 
 
 
 /* ---------- Individual owner: five steps ---------- */
-async function ownerFlow(page: Page, market = "Egypt") {
+async function ownerFlow(page: Page, market = "Egypt", driverMode: "other" | "self" = "other") {
   const egypt = market === "Egypt";
   await visit(page, "/transportation/add-your-car/car-owner");
   await step(page, 1);
   await expect(page.locator("[data-partner-form] [data-step]")).toHaveCount(0);
+  // The Individual / Company selector and the Governorate field belong to other flows, not this one.
+  await expect(page.locator("#pf-ownerType, #pf-companyName, #pf-governorate")).toHaveCount(0);
   await next(page);
   await expect(page.locator("[data-error-summary]")).toBeVisible();
-  await check(page, "ownerType", "idType", "gender");
+  await message(page, "Enter full name.", "أدخل الاسم الكامل.");
+  await check(page, "idType", "gender");
   await file(page, "photo").setInputFiles(image("owner.png"));
-  await fill(page, { fullName: "Sample Owner", email: "owner@example.test", mobile: sample.phone, idNumber: sample.id, dob: "1990-01-01", governorate: "Sample", city: "Sample", address: "1 Sample Street", accountHolder: "Sample Owner", bankName: "Sample Bank", accountNumber: "1234567890", iban: sample.iban });
+  await fill(page, { fullName: "Sample Owner", email: "owner@example.test", mobile: sample.phone, idNumber: sample.id, dob: "1990-01-01", address: "1 Sample Street", accountHolder: "Sample Owner", bankName: "Sample Bank", accountNumber: "1234567890", iban: sample.iban });
+  await page.locator("#pf-nationality").click();
+  await shoot(page, "dropdown-nationality");
+  await page.locator("#pf-nationality").press("Escape");
   await countryOf(page, "nationality", "Egypt");
   await country(page, market);
+  await page.locator("#pf-city").click();
+  await shoot(page, "dropdown-city");
+  await page.locator("#pf-city").press("Escape");
+  await combo(page, "city", "Sample");
   await select(page, { accountCurrency: "EGP" });
   await next(page);
   await step(page, 2);
-  // The whole former listing (details, photos, locations, prices, policies) is one step.
-  await fill(page, { brand: "Sample", model: "Sedan", year: "2019", color: "White", seats: "5", doors: "4", luggage: "3", plate: "ABC 123", vin: "WVWZZZ1JZXW000001", odometer: "25000", registrationExpiry: "2035-01-01", insuranceCompany: "Sample Bank", insuranceExpiry: "2035-01-01" });
-  await select(page, { category: "sedan", transmission: "automatic", fuel: "petrol" });
-  await upload(page, "photoFront", "photoBack", "photoRight", "photoLeft");
-  await countryOf(page, "pickupCountry", "Egypt");
-  await fill(page, { pickupCity: "Sample" });
-  await button(page, "Add pickup location", "إضافة مكان استلام").click();
-  await page.locator("[data-list=pickup] input").fill("Nasr City office");
-  await select(page, { currency: "SAR" });
-  await fill(page, { daily: "200", weekly: "1200", monthly: "4000", minDays: "2", maxDays: "30", securityDeposit: "500", extraKmFee: "2", lateFee: "50", minAge: "21", cancellationPolicy: "Free up to 24 hours before.", insurancePolicy: "Comprehensive.", latePolicy: "Late fee applies.", damagePolicy: "Reviewed with the insurer." });
-  await select(page, { licenceRule: "either" });
-  await check(page, "availability", "fuelPolicy", "mileagePolicy");
+  // Transportation with a driver: no rental price, pickup, deposit, calendar or rental policy is asked.
+  for (const removed of ["daily", "weekly", "monthly", "currency", "minDays", "maxDays", "securityDeposit", "extraKmFee", "lateFee", "minAge", "pickupCity", "delivery", "availability", "fuelPolicy", "mileagePolicy", "cancellationPolicy", "latePolicy", "damagePolicy", "extraTerms"]) await expect(page.locator(`#pf-${removed}`), removed).toHaveCount(0);
+  await expect(page.locator("[data-partner-form]")).not.toContainText(/rental|pickup|deposit|seasonal|blocked dates|الإيجار|الاستلام|التأمين المسترد/i);
   await next(page);
-  await message(page, "The model year must be 2020 or newer.", "يجب أن تكون سنة الصنع 2020 أو أحدث.");
-  await expect(page.locator("#pf-year")).toBeFocused();
-  await fill(page, { year: "2022" });
+  await message(page, "Select vehicle make.", "اختر ماركة السيارة.");
+  await expect(page.locator("#pf-brand")).toBeFocused();
+  await combo(page, "brand", "Sample");
+  await combo(page, "model", "Sedan");
+  await select(page, { year: "2022", color: "white", category: "sedan", transmission: "automatic", fuel: "petrol", registrationType: "private", condition: "good" });
+  await fill(page, { seats: "5", doors: "4", luggage: "3", plate: "ABC 123", registrationNumber: "R-1", registrationExpiry: "2035-01-01", insuranceCompany: "Sample Bank", policyNumber: "P-1", insuranceExpiry: "2035-01-01", vin: "WVWZZZ1JZXW000001", odometer: "25000" });
+  await upload(page, "photoFront", "photoBack");
   await next(page);
-  await expect(page.locator("#pf-kmPerDay")).toHaveAttribute("aria-invalid", "true");
-  await fill(page, { kmPerDay: "200" });
+  await message(page, "Upload right side.", "ارفع الجانب الأيمن.");
+  await upload(page, "photoRight", "photoLeft");
   await next(page);
   await step(page, 3);
-  // Driver mode cards: another driver, with its own form.
   await expect(page.getByRole("radio")).toHaveCount(2);
-  await page.getByRole("radio", { name: /Assign another driver|تعيين سائق آخر/ }).check();
-  if (!egypt) await fill(page, { licenceExpiry: "2035-01-01" });
   await next(page);
-  await message(page, "Add at least 1: Driver.", "أضف على الأقل 1: السائق.");
-  await page.locator("[data-add-driver]").click();
-  const driver = page.locator("[data-list=drivers] [data-list-item]");
-  await driver.locator("[data-file-input$='.photo']").setInputFiles(image("driver.png"));
-  await driver.locator("[id$=-name]").fill("Sample Driver");
-  await driver.locator("input[type=tel]").fill(sample.phone);
-  await driver.locator("[id$=-nationality]").click(); await driver.locator("[id$=-nationality]").fill("Egypt"); await driver.locator("[id$=-nationality]").press("Enter");
-  await driver.locator("[id$=-idNumber]").fill(sample.id);
-  await driver.locator("[id$=-dob]").fill("1985-05-05");
-  await driver.locator("input[type=radio]").first().check();
-  await driver.locator("[id$=-country]").click(); await driver.locator("[id$=-country]").fill("Egypt"); await driver.locator("[id$=-country]").press("Enter");
-  await driver.locator("[id$=-city]").fill("Sample");
-  await driver.locator("[id$=-address]").fill("2 Sample Street");
-  await driver.locator("[id$=-licenceExpiry]").fill("2020-01-01");
-  await driver.locator("[id$=-licNumber]").fill("L-12345");
-  await driver.locator("[id$=-licType]").selectOption("private");
-  await driver.locator("[id$=-licIssue]").fill("2015-01-01");
-  await driver.locator("[id$=-licExperience]").selectOption("3-5");
-  await next(page);
-  await message(page, "This licence has expired. Enter a valid one.", "هذه الرخصة منتهية. أدخل رخصة سارية.");
-  await driver.locator("[id$=-licenceExpiry]").fill("2035-01-01");
-  await next(page);
+  await message(page, "Select driver type.", "اختر نوع السائق.");
+  if (driverMode === "self") {
+    await page.getByRole("radio", { name: /I will drive the vehicle myself|سأقود السيارة بنفسي/ }).check();
+    const own = page.locator("[data-driver-mode=self]");
+    // The owner's details are reused, read only: no second set of personal fields.
+    await expect(own).toContainText("Sample Owner");
+    await expect(own).toContainText("•••• 4567");
+    await expect(own).not.toContainText(sample.id);
+    await expect(own.locator("img")).toHaveCount(1);
+    await expect(page.locator("[data-driver-mode=other]")).toHaveCount(0);
+    await expect(page.locator("#pf-ownLicNumber")).toBeVisible();
+    await next(page);
+    await message(page, "Enter driver's license number.", "أدخل رقم رخصة القيادة.");
+    await fill(page, { ownLicNumber: "L-1", ownLicIssue: "2015-01-01", licenceExpiry: "2035-01-01" });
+    await select(page, { ownLicType: "private", ownLicExperience: "6-10" });
+    await next(page);
+  } else {
+    await page.getByRole("radio", { name: /Assign another driver|تعيين سائق آخر/ }).check();
+    const driver = page.locator("[data-driver-mode=other]");
+    await expect(driver).toBeVisible();
+    await expect(page.locator("[data-driver-mode=self]")).toHaveCount(0);
+    await next(page);
+    await message(page, "Enter full name.", "أدخل الاسم الكامل.");
+    await driver.locator("[data-file-input$='.photo']").setInputFiles(image("driver.png"));
+    await driver.locator("[id$=-name]").fill("Sample Driver");
+    await driver.locator("input[type=tel]").fill(sample.phone);
+    await driver.locator("[id$=-nationality]").click(); await driver.locator("[id$=-nationality]").fill("Egypt"); await driver.locator("[id$=-nationality]").press("Enter");
+    await driver.locator("[id$=-idNumber]").fill(sample.id);
+    await driver.locator("[id$=-dob]").fill("1985-05-05");
+    await driver.locator("input[type=radio]").first().check();
+    await driver.locator("[id$=-country]").click(); await driver.locator("[id$=-country]").fill("Egypt"); await driver.locator("[id$=-country]").press("Enter");
+    await driver.locator("[id$=-city]").click(); await driver.locator("[id$=-city]").fill("Sample"); await driver.locator("[id$=-city]").press("Tab");
+    await driver.locator("[id$=-address]").fill("2 Sample Street");
+    await driver.locator("[id$=-licenceExpiry]").fill("2020-01-01");
+    await driver.locator("[id$=-licNumber]").fill("L-12345");
+    await driver.locator("[id$=-licType]").selectOption("private");
+    await driver.locator("[id$=-licIssue]").fill("2015-01-01");
+    await driver.locator("[id$=-licExperience]").selectOption("3-5");
+    await next(page);
+    await message(page, "This licence has expired. Enter a valid one.", "هذه الرخصة منتهية. أدخل رخصة سارية.");
+    await driver.locator("[id$=-licenceExpiry]").fill("2035-01-01");
+    await next(page);
+  }
   await step(page, 4);
-  await expect(page.locator("[data-driver-docs]")).toHaveCount(1);
+  await expect(page.locator("[data-group=driver-docs]")).toHaveCount(1);
+  await expect(page.locator("[data-driver-docs]")).toHaveCount(driverMode === "other" ? 1 : 0);
+  await expect(page.locator("[data-upload-summary]")).toBeVisible();
   await next(page);
   await expect(page.locator("[data-error-summary]")).toBeVisible();
-  await upload(page, "idFile", "idBackFile", "vehicleLicence", "ownershipProof", "insurance");
+  await upload(page, "idFile", "idBackFile", "vehicleLicence", "insurance");
   if (egypt) await upload(page, "recordFile");
-  else await upload(page, "licenceFile");
-  for (const key of ["idFile", "licenceFile", "authorizationFile", ...(egypt ? ["recordFile"] : [])]) await file(page, `drivers.${await page.locator("[data-driver-docs]").getAttribute("data-driver-docs")}.${key}`).setInputFiles(image(`${key}.png`));
+  if (driverMode === "self") await upload(page, "licenceFile");
+  else for (const key of ["idFile", "licenceFile", "authorizationFile", ...(egypt ? ["recordFile"] : [])]) await file(page, `drivers.${await page.locator("[data-driver-docs]").getAttribute("data-driver-docs")}.${key}`).setInputFiles(image(`${key}.png`));
+  await expect(page.locator("[data-upload-summary]")).toContainText("2/2");
   await next(page);
   await step(page, 5);
   const review = page.locator("[data-partner-form]");
   await expect(review).toContainText("Sample Owner");
-  await expect(review).toContainText("Sample Driver");
+  if (driverMode === "other") await expect(review).toContainText("Sample Driver");
   await expect(review).not.toContainText(sample.id);
   await expect(review).not.toContainText(sample.iban);
   await expect(review).not.toContainText("1234567890");
@@ -181,7 +222,12 @@ async function ownerFlow(page: Page, market = "Egypt") {
   await expect(page.locator("#pf-fullName")).toHaveValue("Sample Owner");
   await page.goBack();
   await step(page, 5);
-  await check(page, "assigned");
+  for (const [en, ar, to] of [["Edit Vehicle Details", "تعديل بيانات السيارة", 2], ["Edit Driver Details", "تعديل بيانات السائق", 3], ["Edit Documents", "تعديل المستندات", 4]] as const) {
+    await button(page, en, ar).click();
+    await step(page, to);
+    await page.goBack();
+    await step(page, 5);
+  }
   await button(page, "Submit Registration", "إرسال التسجيل").click();
   await message(page, "Confirm this to continue.", "أكّد هذا للمتابعة.");
   await check(page, "acceptAccuracy", "acceptTerms", "acceptLegal");
@@ -206,12 +252,13 @@ async function agencyThroughVehicle(page: Page) {
   await next(page);
   await expect(page.locator("#pf-companyName")).toBeFocused();
   await expect(page.locator("[data-error-summary]")).toBeVisible();
-  await fill(page, { companyName: "Sample Travel Co", commercialNumber: "CR-445566", taxNumber: "TX-778899", businessEmail: "office@example.test", businessPhone: sample.phone, governorate: "Sample", city: "Sample", address: "1 Sample Street", accountHolder: "Sample Travel Co", bankName: "Sample Bank", accountNumber: "1234567890", iban: sample.iban });
+  await fill(page, { companyName: "Sample Travel Co", commercialNumber: "CR-445566", taxNumber: "TX-778899", businessEmail: "office@example.test", businessPhone: sample.phone, address: "1 Sample Street", accountHolder: "Sample Travel Co", bankName: "Sample Bank", accountNumber: "1234567890", iban: sample.iban });
   await select(page, { businessType: "travel_agency", accountCurrency: "EGP" });
   await page.locator("#pf-country").click();
   expect(await page.getByRole("option").count(), "every country is offered").toBeGreaterThan(200);
   await page.locator("#pf-country").press("Escape");
   await country(page, "Egypt");
+  await combo(page, "city", "Sample");
   await check(page, "coverage-specific", "services");
   await next(page);
   await message(page, "Select at least one city.", "اختر مدينة واحدة على الأقل.");
@@ -222,10 +269,11 @@ async function agencyThroughVehicle(page: Page) {
   await next(page);
   await step(page, 2);
   await file(page, "repPhoto").setInputFiles(image("rep.png"));
-  await fill(page, { repName: "Sample Person", repMobile: sample.phone, repEmail: "rep@example.test", idNumber: sample.id, birthDate: "1990-01-01", repCity: "Sample", repAddress: "1 Sample Street" });
+  await fill(page, { repName: "Sample Person", repMobile: sample.phone, repEmail: "rep@example.test", idNumber: sample.id, birthDate: "1990-01-01", repAddress: "1 Sample Street" });
   await select(page, { jobTitle: "owner", authorization: "owner" });
   await countryOf(page, "nationality", "Egypt");
   await countryOf(page, "repCountry", "Egypt");
+  await combo(page, "repCity", "Sample");
   await check(page, "idType", "gender");
   await next(page);
   await step(page, 3);
@@ -235,16 +283,23 @@ async function agencyThroughVehicle(page: Page) {
   // Add a vehicle in the drawer: leaving it with edits asks first.
   await page.locator("[data-add-vehicle]").click();
   await expect(inDrawer(page)).toBeVisible();
-  await fill(page, { brand: "Sample" });
+  await shoot(page, "drawer-vehicle-empty");
+  // The drawer fills the screen height, scrolls inside and keeps its footer in view.
+  const panel = await inDrawer(page).locator("[role=dialog]").boundingBox();
+  expect(Math.round(panel!.y + panel!.height)).toBe(page.viewportSize()!.height);
+  await expect(inDrawer(page).locator("[data-save-vehicle]")).toBeInViewport();
+  await combo(page, "brand", "Sample");
   await page.keyboard.press("Escape");
   await expect(inDrawer(page).getByRole("alertdialog")).toBeVisible();
   await button(page, "Keep editing", "متابعة التعديل").click();
-  await fill(page, { model: "Sedan", year: "2022", color: "White", seats: "5", plate: "ABC 123", registrationNumber: "R-1", registrationExpiry: "2035-01-01", insuranceCompany: "Sample Bank", policyNumber: "P-1", insuranceExpiry: "2035-01-01", vin: "WVWZZZ1JZXW000001", luggage: "3" });
-  await select(page, { category: "sedan", transmission: "automatic", fuel: "petrol", registrationType: "private", condition: "good" });
+  await combo(page, "model", "Sedan");
+  await fill(page, { seats: "5", doors: "4", odometer: "20000", plate: "ABC 123", registrationNumber: "R-1", registrationExpiry: "2035-01-01", insuranceCompany: "Sample Bank", policyNumber: "P-1", insuranceExpiry: "2035-01-01", vin: "WVWZZZ1JZXW000001", luggage: "3" });
+  await select(page, { year: "2022", color: "white", category: "sedan", transmission: "automatic", fuel: "petrol", registrationType: "private", condition: "good" });
   await inDrawer(page).locator("[data-save-vehicle]").click();
   await expect(inDrawer(page)).toBeVisible();
   await expect(inDrawer(page).locator("[role=alert]").first()).toBeVisible();
   await upload(page, "photoFront", "photoBack", "photoRight", "photoLeft");
+  await shoot(page, "drawer-vehicle-filled");
   await saveDrawer(page, "vehicle");
   await expect(page.locator("[data-table=vehicles] tbody tr")).toHaveCount(1);
   await expect(page.locator("[data-table=vehicles]")).toContainText("Sample Sedan");
@@ -257,6 +312,7 @@ async function agencyFlow(page: Page) {
   await next(page);
   await message(page, "Add at least one driver.", "أضف سائقًا واحدًا على الأقل.");
   await page.locator("[data-add-driver]").click();
+  await shoot(page, "drawer-driver-empty");
   await upload(page, "photo");
   await fill(page, { name: "Sample Driver", idNumber: sample.id, dob: "1985-05-05", phone: sample.phone, licenceExpiry: "2035-01-01" });
   await countryOf(page, "nationality", "Egypt");
@@ -269,6 +325,7 @@ async function agencyFlow(page: Page) {
   await step(page, 5);
   await expect(page.locator("[data-vehicle-docs]")).toHaveCount(1);
   await expect(page.locator("[data-driver-docs]")).toHaveCount(1);
+  await expect(page.locator("[data-upload-summary]")).toContainText(/Company Documents|مستندات الشركة/);
   await next(page);
   await expect(page.locator("[data-error-summary]")).toBeVisible();
   await file(page, "crFile").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
@@ -327,9 +384,14 @@ for (const locale of ["en", "ar"] as const) {
   });
 }
 
-test("a car owner outside Egypt needs a licence but no Egyptian certificate", async ({ page }) => {
+test("a car owner outside Egypt needs no Egyptian certificate", async ({ page }) => {
   test.setTimeout(240000);
   await ownerFlow(page, "France");
+});
+
+test("an owner who drives the vehicle reuses the owner details and adds only the licence", async ({ page }) => {
+  test.setTimeout(240000);
+  await ownerFlow(page, "Egypt", "self");
 });
 
 test("editing and deleting a vehicle keeps its drivers consistent", async ({ page }) => {
@@ -338,9 +400,9 @@ test("editing and deleting a vehicle keeps its drivers consistent", async ({ pag
   await page.locator("[data-table=vehicles]").getByRole("button", { name: /^(View|عرض) / }).click();
   await expect(inDrawer(page)).toContainText("Sample");
   await inDrawer(page).getByRole("button", { name: L("Edit", "تعديل") }).click();
-  await fill(page, { color: "Black" });
+  await select(page, { color: "black" });
   await saveDrawer(page, "vehicle");
-  await expect(page.locator("[data-table=vehicles]")).toContainText("Black");
+  await expect(page.locator("[data-table=vehicles]")).toContainText("Sample Sedan");
   await page.locator("[data-table=vehicles]").getByRole("button", { name: /^(Delete|حذف) / }).click();
   await page.locator("[data-confirm-delete]").click();
   await expect(page.locator("[data-state=empty]")).toBeVisible();

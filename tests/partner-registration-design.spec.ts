@@ -65,8 +65,8 @@ test("the registration pages render without errors in the console", async ({ pag
 });
 
 const heroCopy = {
-  owner: { path: "/transportation/add-your-car/car-owner", image: "hero-car-owner", en: ["Become a Car Owner Partner", "List your vehicle with Royal Vacation, manage your availability, and receive transportation booking requests."], ar: ["انضم إلينا كمالك سيارة", "أضف سيارتك إلى رويال فاكيشن، وتحكم في مواعيد إتاحتها واستقبل طلبات حجز خدمات النقل."] },
-  agency: { path: "/transportation/add-your-car/travel-agency", image: "hero-agency-partner", en: ["Become an Agency Partner", "Register your company, manage your fleet and drivers, and grow your transportation business with Royal Vacation."], ar: ["انضم إلينا كشريك نقل", "سجّل شركتك، وأدر أسطول سياراتك وسائقيك، ووسّع نطاق أعمالك في خدمات النقل مع رويال فاكيشن."] },
+  owner: { path: "/transportation/add-your-car/car-owner", image: "hero-car-owner", en: ["Become a Car Owner Partner", "List your vehicle with Royal Vacation and receive transportation booking requests."], ar: ["انضم إلينا كمالك سيارة", "أضف سيارتك إلى رويال فاكيشن واستقبل طلبات حجز خدمات النقل."] },
+  agency: { path: "/transportation/add-your-car/travel-agency", image: "hero-agency-partner", en: ["Become an Agency Partner", "Register your company, manage your fleet and drivers, and grow your transportation business with Royal Vacation."], ar: ["انضم إلينا كشريك نقل", "سجّل شركتك وأدر أسطول سياراتك وسائقيك ووسّع نطاق أعمالك مع رويال فاكيشن."] },
 } as const;
 for (const [name, hero] of Object.entries(heroCopy)) {
   for (const locale of ["en", "ar"] as const) {

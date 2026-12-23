@@ -8,7 +8,7 @@ export type Errors = Record<string, string>;
 export type Translate = (en: string, ar: string) => string;
 
 export interface Option { value: string; label: Bi; hint?: Bi }
-export type FieldType = "heading" | "note" | "text" | "email" | "phone" | "number" | "date" | "textarea" | "country" | "select" | "radio" | "checkbox" | "checks" | "file";
+export type FieldType = "heading" | "note" | "text" | "email" | "phone" | "number" | "date" | "textarea" | "country" | "select" | "combo" | "radio" | "checkbox" | "checks" | "file";
 export interface FieldDef {
   id: string;
   type: FieldType;
@@ -33,6 +33,8 @@ export interface FieldDef {
   maxFiles?: number;
   /* Presentation only (Car Owner design). */
   icon?: IconName;
+  /** Text inside the empty round upload (default: Upload Photo). */
+  uploadLabel?: Bi;
   /** File fields drawn as a round photo upload. */
   round?: boolean;
   /** File fields drawn as upload tiles. */

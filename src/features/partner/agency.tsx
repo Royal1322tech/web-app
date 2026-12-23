@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
 import { citiesForCountry, cityLabel } from "@/features/agency-registration/data/locations";
-import { citySuggestions, countryName, currencyOptions, options } from "./data";
+import { cityChoices, countryName, currencyOptions, options } from "./data";
 import { domId } from "./fields";
 import styles from "./partner.module.css";
 import { partner, usePartner } from "./store";
@@ -10,8 +10,9 @@ import { bi, type Application, type Bi, type FieldDef, type FlowData, type ListD
 import { OwnerWizard } from "./owner-design";
 import { idNumberCheck, inThePast, isEgypt } from "./rules";
 import { SubmittedView } from "./onboarding/result";
-import { DriversStep, VehiclesStep, drivers as driversOf, vehicleComplete, driverComplete, vehicles as vehiclesOf, vehicleName } from "./onboarding/agency-lists";
+import { DriversStep, VehiclesStep, drivers as driversOf, driverFileKey, vehicleFileKey, vehicleComplete, driverComplete, vehicles as vehiclesOf, vehicleName } from "./onboarding/agency-lists";
 import { mask, ReviewCard, Rows, type Row } from "./onboarding/review";
+import { UploadSummary, type SummaryGroup } from "./onboarding/upload";
 import onboarding from "./onboarding/onboarding.module.css";
 import { flowBinding, itemBinding, FieldView, type Binding } from "./fields";
 import { newApplicationId } from "./wizard";
@@ -97,7 +98,7 @@ const rowsOf = (defs: FieldDef[], values: Values, t: (en: string, ar: string) =>
   return [t(field.label.en, field.label.ar), value, field.ltr || field.type === "email" ? "ltr" : undefined];
 });
 
-/** Documents: company, then each vehicle, then each driver. */
+/** Documents: company, then each vehicle, then each driver. Each vehicle and driver folds into its own card, so many entries stay manageable. */
 function DocumentsStep({ data, errors }: { data: FlowData; errors: Record<string, string> }) {
   const { t } = useLocale();
   const binding = flowBinding("agency", data.values, data.files);
@@ -109,34 +110,48 @@ function DocumentsStep({ data, errors }: { data: FlowData; errors: Record<string
   const need = (defs: FieldDef[]) => defs.filter((field) => !field.optional).length;
   const company = companyDocs();
   const done = (defs: FieldDef[], b: Binding) => `${have(defs, b)}/${need(defs)}`;
+  const vehicleB = fleet.map((item) => itemBinding("agency", "vehicles", item, data.files));
+  const driverB = crew.map((item) => itemBinding("agency", "drivers", item, data.files));
+  const sum = (defs: FieldDef[], list: Binding[]) => ({ have: list.reduce((total, b) => total + have(defs, b), 0), need: list.length * need(defs) });
+  const summary: SummaryGroup[] = [
+    { label: t("Company Documents", "مستندات الشركة"), have: have(company, binding), need: need(company) },
+    { label: t("Vehicle Documents", "مستندات السيارات"), ...sum(vehicleDocs(), vehicleB) },
+    { label: t("Driver Documents", "مستندات السائقين"), ...sum(driverDocs(egypt), driverB) },
+  ];
+  const many = fleet.length + crew.length > 3;
   return (
     <div className={onboarding.docsLayout}>
       <div className={onboarding.stack}>
         <section className={onboarding.section} data-group="company-docs">
           <h3><Icon name="building" aria-hidden="true" />{t("Company Documents", "مستندات الشركة")} <span className={onboarding.chip} data-count="company">{done(company, binding)}</span></h3>
           {tiles(company, binding)}
-          <p className={onboarding.infoBar}><Icon name="info" aria-hidden="true" /><span>{t("Email: not verified. Phone: not verified. Verification isn't available yet, so no code is sent.", "البريد: غير موثق. الهاتف: غير موثق. التحقق غير متاح بعد، لذلك لا يُرسل أي رمز.")}</span></p>
         </section>
-        {fleet.map((item, index) => {
-          const b = itemBinding("agency", "vehicles", item, data.files);
-          return (
-            <section key={item.id} className={onboarding.section} data-group="vehicle-docs" data-vehicle-docs={item.id}>
-              <h3><Icon name="car" aria-hidden="true" />{t("Vehicle Documents", "مستندات السيارة")} <span className={onboarding.chip}><bdi>{vehicleName(item) || `${t("Vehicle", "السيارة")} ${index + 1}`}</bdi></span> <span className={onboarding.chip}>{done(vehicleDocs(), b)}</span></h3>
-              {tiles(vehicleDocs(), b)}
-            </section>
-          );
-        })}
-        {fleet.length === 0 && <section className={onboarding.section} data-group="vehicle-docs"><h3><Icon name="car" aria-hidden="true" />{t("Vehicle Documents", "مستندات السيارة")}</h3><p className={onboarding.sectionNote}>{t("Add a vehicle in the Vehicles step to upload its documents.", "أضف سيارة في خطوة السيارات لرفع مستنداتها.")}</p></section>}
-        {crew.map((item, index) => {
-          const b = itemBinding("agency", "drivers", item, data.files);
-          return (
-            <section key={item.id} className={onboarding.section} data-group="driver-docs" data-driver-docs={item.id}>
-              <h3><Icon name="wheel" aria-hidden="true" />{t("Driver Documents", "مستندات السائق")} <span className={onboarding.chip}><bdi>{item.name || `${t("Driver", "السائق")} ${index + 1}`}</bdi></span> <span className={onboarding.chip}>{done(driverDocs(egypt), b)}</span></h3>
-              {tiles(driverDocs(egypt), b)}
-            </section>
-          );
-        })}
-        {crew.length === 0 && <section className={onboarding.section} data-group="driver-docs"><h3><Icon name="wheel" aria-hidden="true" />{t("Driver Documents", "مستندات السائق")}</h3><p className={onboarding.sectionNote}>{t("Add a driver in the Drivers step to upload their documents.", "أضف سائقًا في خطوة السائقين لرفع مستنداته.")}</p></section>}
+        <section className={onboarding.section} data-group="vehicle-docs-all">
+          <h3><Icon name="car" aria-hidden="true" />{t("Vehicle Documents", "مستندات السيارات")} <span className={onboarding.chip}>{t("For all added vehicles", "لكل السيارات المضافة")}</span></h3>
+          {fleet.length === 0 && <p className={onboarding.sectionNote}>{t("Add a vehicle in the Vehicles step to upload its documents.", "أضف سيارة في خطوة السيارات لرفع مستنداتها.")}</p>}
+          {fleet.map((item, index) => {
+            const b = vehicleB[index];
+            return (
+              <details key={item.id} className={onboarding.docFold} open={!many || have(vehicleDocs(), b) < need(vehicleDocs())} data-group="vehicle-docs" data-vehicle-docs={item.id}>
+                <summary><Icon name="car" aria-hidden="true" /><span><bdi>{vehicleName(item) || `${t("Vehicle", "السيارة")} ${index + 1}`}</bdi> <bdi dir="ltr">{item.plate}</bdi></span><span className={onboarding.chip}>{done(vehicleDocs(), b)}</span></summary>
+                {tiles(vehicleDocs(), b)}
+              </details>
+            );
+          })}
+        </section>
+        <section className={onboarding.section} data-group="driver-docs-all">
+          <h3><Icon name="wheel" aria-hidden="true" />{t("Driver Documents", "مستندات السائقين")} <span className={onboarding.chip}>{t("For all added drivers", "لكل السائقين المضافين")}</span></h3>
+          {crew.length === 0 && <p className={onboarding.sectionNote}>{t("Add a driver in the Drivers step to upload their documents.", "أضف سائقًا في خطوة السائقين لرفع مستنداته.")}</p>}
+          {crew.map((item, index) => {
+            const b = driverB[index];
+            return (
+              <details key={item.id} className={onboarding.docFold} open={!many || have(driverDocs(egypt), b) < need(driverDocs(egypt))} data-group="driver-docs" data-driver-docs={item.id}>
+                <summary><Icon name="userOutline" aria-hidden="true" /><span><bdi>{item.name || `${t("Driver", "السائق")} ${index + 1}`}</bdi></span><span className={onboarding.chip}>{done(driverDocs(egypt), b)}</span></summary>
+                {tiles(driverDocs(egypt), b)}
+              </details>
+            );
+          })}
+        </section>
       </div>
       <aside className={onboarding.requirements} aria-label={t("Upload guidelines", "إرشادات الرفع")}>
         <h3><Icon name="info" aria-hidden="true" />{t("Upload Guidelines", "إرشادات الرفع")}</h3>
@@ -147,6 +162,7 @@ function DocumentsStep({ data, errors }: { data: FlowData; errors: Record<string
           <li><Icon name="check" aria-hidden="true" />{t("Every vehicle and every driver needs their own documents.", "كل سيارة وكل سائق يحتاج إلى مستنداته الخاصة.")}</li>
           <li><Icon name="check" aria-hidden="true" />{t("All mandatory documents (*) are required for submission.", "جميع المستندات الإلزامية (*) مطلوبة للإرسال.")}</li>
         </ul>
+        <UploadSummary groups={summary} />
       </aside>
     </div>
   );
@@ -169,7 +185,7 @@ function ReviewStep({ data, errors, go, binding }: { data: FlowData; errors: Rec
   const crew = driversOf(data);
   const egypt = isEgypt(v);
   const companyRows: Row[] = [...rowsOf(companyFields(v).filter((field) => !["description"].includes(field.id)), v, t, language), [t("Cities you cover", "المدن التي تغطيها"), v.coverage === "specific" ? coverageOf(v).map((value) => cityLabel(v.country ?? "", value, language)).join(t(", ", "، ")) : t("All Cities", "كل المدن")]];
-  const repRows = rowsOf(representativeFields(), v, t, language);
+  const repRows = rowsOf(representativeFields(v), v, t, language);
   const requiredUploaded = (defs: FieldDef[], b: Binding) => ({ have: defs.filter((field) => !field.optional && b.files(field.id).length > 0).length, need: defs.filter((field) => !field.optional).length });
   const parts = [
     requiredUploaded(companyDocs(), flowBinding("agency", v, data.files)),
@@ -184,10 +200,10 @@ function ReviewStep({ data, errors, go, binding }: { data: FlowData; errors: Rec
         <ReviewCard icon="building" title={t("Company Details", "بيانات الشركة")} onEdit={() => go(1)} step="1"><div className={onboarding.reviewMedia}>{data.files.logo?.[0] && <img src={data.files.logo[0].url} alt="" width={96} height={96} />}<Rows rows={companyRows} /></div></ReviewCard>
         <ReviewCard icon="userOutline" title={t("Representative Details", "بيانات الممثل")} onEdit={() => go(2)} step="2"><div className={onboarding.reviewMedia}>{data.files.repPhoto?.[0] && <img src={data.files.repPhoto[0].url} alt="" width={96} height={96} />}<Rows rows={repRows} /></div></ReviewCard>
         <ReviewCard icon="car" title={t(`Vehicles (${fleet.length})`, `السيارات (${fleet.length})`)} onEdit={() => go(3)} step="3">
-          <ul className={onboarding.docList}>{fleet.map((item) => <li key={item.id} data-done={vehicleComplete(item, data, t) ? "" : undefined}><Icon name={vehicleComplete(item, data, t) ? "check" : "info"} aria-hidden="true" /><span><bdi>{vehicleName(item)}</bdi> <bdi dir="ltr">{item.plate}</bdi></span></li>)}</ul>
+          <ul className={onboarding.docList}>{fleet.map((item) => { const front = data.files[vehicleFileKey(item.id, "photoFront")]?.[0]; return <li key={item.id} data-done={vehicleComplete(item, data, t) ? "" : undefined}>{front ? <img className={onboarding.reviewThumb} src={front.url} alt="" width={56} height={40} /> : <Icon name={vehicleComplete(item, data, t) ? "check" : "info"} aria-hidden="true" />}<span><bdi>{vehicleName(item)}</bdi> <bdi dir="ltr">{item.plate}</bdi></span></li>; })}</ul>
         </ReviewCard>
         <ReviewCard icon="wheel" title={t(`Drivers (${crew.length})`, `السائقون (${crew.length})`)} onEdit={() => go(4)} step="4">
-          <ul className={onboarding.docList}>{crew.map((item) => <li key={item.id} data-done={driverComplete(item, data, t) ? "" : undefined}><Icon name={driverComplete(item, data, t) ? "check" : "info"} aria-hidden="true" /><span><bdi>{item.name}</bdi></span><small><bdi>{vehicleName(fleet.find((each) => each.id === item.vehicle) ?? {})}</bdi></small></li>)}</ul>
+          <ul className={onboarding.docList}>{crew.map((item) => { const face = data.files[driverFileKey(item.id, "photo")]?.[0]; return <li key={item.id} data-done={driverComplete(item, data, t) ? "" : undefined}>{face ? <img className={`${onboarding.reviewThumb} ${onboarding.round}`} src={face.url} alt="" width={40} height={40} /> : <Icon name={driverComplete(item, data, t) ? "check" : "info"} aria-hidden="true" />}<span><bdi>{item.name}</bdi></span><small><bdi>{vehicleName(fleet.find((each) => each.id === item.vehicle) ?? {})}</bdi></small></li>; })}</ul>
         </ReviewCard>
         <ReviewCard icon="document" title={t("Documents", "المستندات")} onEdit={() => go(5)} step="5" wide>
           <p className={onboarding.sectionNote} data-count="documents">{t(`${total.have} of ${total.need} required documents uploaded (${files} files in total).`, `تم رفع ${total.have} من ${total.need} مستندًا إلزاميًا (${files} ملف إجمالًا).`)}</p>
@@ -207,7 +223,7 @@ const reviewFields = (): FieldDef[] => [
 ];
 
 const companyFields = (v: Values): FieldDef[] => [
-  { id: "logo", type: "file", round: true, accept: "images", optional: true, label: bi("Company Logo", "شعار الشركة") },
+  { id: "logo", type: "file", round: true, accept: "images", optional: true, label: bi("Company Logo", "شعار الشركة"), uploadLabel: bi("Upload Logo", "رفع الشعار") },
   { id: "companyName", type: "text", icon: "building", label: bi("Company Name", "اسم الشركة"), autoComplete: "organization" },
   { id: "businessType", type: "select", icon: "briefcase", label: bi("Business Type", "نوع النشاط"), options: options(["travel_agency", "Travel Agency", "وكالة سفر"], ["car_rental", "Car Rental Company", "شركة تأجير سيارات"], ["transport", "Transport Company", "شركة نقل"], ["tour_operator", "Tour Operator", "منظم رحلات"]) },
   { id: "commercialNumber", type: "text", icon: "document", label: bi("Commercial Registration Number", "رقم السجل التجاري"), ltr: true, maxLength: 40, sensitive: true },
@@ -219,14 +235,13 @@ const companyFields = (v: Values): FieldDef[] => [
   { id: "vehicleCount", type: "number", icon: "car", label: bi("Number of Vehicles (Estimated)", "عدد السيارات (تقديري)"), optional: true, max: 10000 },
   { id: "driverCount", type: "number", icon: "users", label: bi("Number of Drivers (Estimated)", "عدد السائقين (تقديري)"), optional: true, max: 10000 },
   { id: "country", type: "country", label: bi("Country", "الدولة") },
-  { id: "governorate", type: "text", icon: "pin", label: bi("Governorate / State", "المحافظة / المنطقة"), maxLength: 80 },
-  { id: "city", type: "text", icon: "building", label: bi("City / Area", "المدينة / الحي"), maxLength: 80, suggestions: citySuggestions(v.country ?? "") },
+  { id: "city", type: "combo", icon: "building", label: bi("City", "المدينة"), options: cityChoices(v.country ?? "") },
   { id: "address", private: true, type: "textarea", label: bi("Full Address", "العنوان بالكامل"), wide: true, maxLength: 300 },
-  { id: "coverage", type: "radio", label: bi("Service Coverage", "نطاق الخدمة"), options: options(["all", "All Cities", "كل المدن"], ["specific", "Select Specific Cities", "مدن محددة"]) },
+  { id: "coverage", type: "radio", wide: true, label: bi("Service Coverage", "نطاق الخدمة"), options: options(["all", "All Cities", "كل المدن"], ["specific", "Select Specific Cities", "مدن محددة"]) },
   { id: "services", type: "checks", label: bi("Service Types", "أنواع الخدمات"), options: serviceTypeOptions },
   ...bankFields("The bank account must be in the company name shown on the commercial registration.", "يجب أن يكون الحساب البنكي باسم الشركة الموضح في السجل التجاري."),
 ];
-const representativeFields = (): FieldDef[] => [
+const representativeFields = (v: Values = {}): FieldDef[] => [
   { id: "repPhoto", type: "file", round: true, accept: "images", sensitive: true, label: bi("Representative Photo", "صورة الممثل") },
   { id: "repName", private: true, type: "text", icon: "userOutline", label: bi("Full Name", "الاسم الكامل"), autoComplete: "name" },
   { id: "jobTitle", type: "select", icon: "briefcase", label: bi("Job Title / Position", "المسمى الوظيفي"), options: options(["owner", "Owner", "المالك"], ["general_manager", "General Manager", "المدير العام"], ["operations", "Operations Manager", "مدير العمليات"], ["sales", "Sales Manager", "مدير المبيعات"], ["other", "Other", "أخرى"]) },
@@ -239,7 +254,7 @@ const representativeFields = (): FieldDef[] => [
   { id: "repAltPhone", private: true, type: "phone", icon: "phone", label: bi("Alternate Phone", "هاتف بديل"), optional: true },
   { id: "repEmail", private: true, type: "email", icon: "mail", label: bi("Email Address", "البريد الإلكتروني") },
   { id: "repCountry", type: "country", label: bi("Country", "الدولة") },
-  { id: "repCity", type: "text", icon: "building", label: bi("City", "المدينة"), maxLength: 80 },
+  { id: "repCity", type: "combo", icon: "building", label: bi("City", "المدينة"), options: cityChoices(v.repCountry ?? "") },
   { id: "repAddress", private: true, type: "text", icon: "pin", label: bi("Full Address", "العنوان بالكامل"), wide: true, maxLength: 300 },
   { id: "authorization", type: "select", icon: "shield", label: bi("Authorization Type", "نوع التفويض"), options: authorizationChoices },
 ];
@@ -249,7 +264,7 @@ const steps: StepDef[] = [
   { title: bi("Company Details", "بيانات الشركة"), icon: "building", blurb: bi("Your company information", "بيانات شركتك"), description: bi("Provide your company details to create a partner account.", "أدخل بيانات شركتك لإنشاء حساب شريك."),
     groups: [
       { key: "company", items: ["logo", "companyName", "businessType", "commercialNumber", "taxNumber", "description", "businessPhone", "businessEmail", "website", "vehicleCount", "driverCount"] },
-      { key: "location", title: bi("Address", "العنوان"), icon: "pin", items: ["country", "governorate", "city", "address"] },
+      { key: "location", title: bi("Address", "العنوان"), icon: "pin", items: ["country", "city", "address"] },
       { key: "coverage", title: bi("Service Coverage", "نطاق الخدمة"), icon: "globe", items: ["coverage", "services", "extra"] },
       { key: "bank", title: bi("Bank Account", "الحساب البنكي"), icon: "wallet", items: ["bankNote", "accountHolder", "bankName", "accountNumber", "iban", "accountCurrency"] },
     ],
@@ -264,7 +279,7 @@ const steps: StepDef[] = [
       { key: "repAddress", title: bi("Address Information", "بيانات العنوان"), icon: "pin", items: ["repCountry", "repCity", "repAddress"] },
       { key: "auth", title: bi("Authorization Details", "بيانات التفويض"), icon: "shield", items: ["authorization"] },
     ],
-    fields: () => representativeFields(),
+    fields: (v) => representativeFields(v),
   },
   { title: bi("Vehicles", "السيارات"), icon: "car", blurb: bi("Add your company vehicles", "أضف سيارات شركتك"), description: bi("Add the vehicles your company will offer.", "أضف السيارات التي ستقدمها شركتك."),
     validate: ({ data, t }) => {

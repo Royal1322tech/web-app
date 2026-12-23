@@ -59,7 +59,7 @@ export function FieldView({ field, binding, error }: { field: FieldDef; binding:
     const chosen = value ? value.split(",") : [];
     const many = field.type === "checks";
     return (
-      <fieldset className={`${styles.field} ${styles.wide} ${styles.group}`} aria-describedby={describe} data-field={field.id}>
+      <fieldset className={`${styles.field} ${field.wide || many ? styles.wide : ""} ${styles.group}`} aria-describedby={describe} data-field={field.id}>
         <legend className={styles.label}>{label}{mark}</legend>
         <div className={styles.choices}>
           {field.options?.map((option, index) => (
@@ -81,6 +81,10 @@ export function FieldView({ field, binding, error }: { field: FieldDef; binding:
       {(field.type === "phone" ? (node: React.ReactNode) => node : (node: React.ReactNode) => adorn(field, node))(field.type === "country" ? (
         <SearchableSelect id={id} label={label} value={value} options={countryChoices(locale === "ar" ? "ar" : "en")} onChange={set} invalid={!!error} describedBy={describe}
           placeholder={t("Search or select country", "ابحث عن الدولة أو اخترها")} emptyMessage={t("No countries match your search.", "لا توجد دول مطابقة للبحث.")}
+          resultsMessage={(count) => t(`${count} results available`, `${count} نتيجة متاحة`)} />
+      ) : field.type === "combo" ? (
+        <SearchableSelect id={id} label={label} value={value} options={(field.options ?? []).map((option) => ({ value: option.value, label: t(option.label.en, option.label.ar) }))} onChange={set} invalid={!!error} describedBy={describe} allowCustom
+          placeholder={t("Select or type", "اختر أو اكتب")} emptyMessage={t("No match: keep typing to use your own value.", "لا توجد نتيجة: تابع الكتابة لاستخدام قيمتك.")}
           resultsMessage={(count) => t(`${count} results available`, `${count} نتيجة متاحة`)} />
       ) : field.type === "select" ? (
         <select {...aria} value={value} onChange={(event) => set(event.target.value)}>

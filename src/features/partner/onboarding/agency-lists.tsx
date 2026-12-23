@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
-import { options } from "../data";
 import { FieldView, domId, type Binding } from "../fields";
-import { vehicleStep } from "../listing";
+import { agencyVehicleDefs, photoIds } from "../vehicle";
 import { idNumberCheck } from "../rules";
 import { inThePast, notExpired } from "../rules";
 import { partner } from "../store";
@@ -18,27 +17,9 @@ const newId = () => crypto.randomUUID().slice(0, 8);
 export const vehicles = (data: FlowData): Item[] => data.lists.vehicles ?? [];
 export const drivers = (data: FlowData): Item[] => data.lists.drivers ?? [];
 export const vehicleName = (item: Values) => [item.brand, item.model].filter(Boolean).join(" ");
-const photoIds = ["photoFront", "photoBack", "photoLeft", "photoRight", "photoExtra"];
-const registrationTypes = options(["private", "Private", "خاصة"], ["commercial", "Commercial", "تجارية"]);
-const conditions = options(["new", "New", "جديدة"], ["excellent", "Excellent", "ممتازة"], ["good", "Good", "جيدة"], ["fair", "Fair", "مقبولة"]);
 
-/** A vehicle's drawer fields: the existing vehicle questions plus the registration design's extras. */
-export function vehicleDefs(): { basic: FieldDef[]; registration: FieldDef[]; details: FieldDef[]; photos: FieldDef[]; all: FieldDef[] } {
-  const base = vehicleStep().fields?.({}) ?? [];
-  const get = (ids: string[]) => ids.map((id) => base.find((field) => field.id === id)).filter((field): field is FieldDef => Boolean(field));
-  const basic = get(["brand", "model", "year", "category", "color", "seats", "transmission", "fuel"]);
-  const registration = [
-    ...get(["plate"]),
-    { id: "registrationType", type: "select", icon: "document", label: bi("Registration Type", "نوع الترخيص"), options: registrationTypes } as FieldDef,
-    { id: "registrationNumber", type: "text", icon: "document", label: bi("Registration Number", "رقم الترخيص"), ltr: true, maxLength: 30 } as FieldDef,
-    ...get(["registrationExpiry", "insuranceCompany"]),
-    { id: "policyNumber", type: "text", icon: "document", label: bi("Policy Number", "رقم الوثيقة"), ltr: true, maxLength: 30 } as FieldDef,
-    ...get(["insuranceExpiry"]),
-  ];
-  const details = [...get(["vin", "luggage"]), { id: "condition", type: "select", icon: "shield", label: bi("Vehicle Condition", "حالة السيارة"), options: conditions } as FieldDef];
-  const photos = get(photoIds);
-  return { basic, registration, details, photos, all: [...basic, ...registration, ...details, ...photos] };
-}
+/** A vehicle's drawer fields, in the sections of the Agency design. */
+export const vehicleDefs = agencyVehicleDefs;
 export const driverDefs = (assignable: { value: string; label: { en: string; ar: string } }[]): { personal: FieldDef[]; contact: FieldDef[]; licence: FieldDef[]; assignment: FieldDef[]; photo: FieldDef; all: FieldDef[] } => {
   const photo: FieldDef = { id: "photo", type: "file", round: true, accept: "images", sensitive: true, label: bi("Driver Photo", "صورة السائق") };
   const personal: FieldDef[] = [
@@ -88,9 +69,9 @@ function Grid({ defs, binding, errors }: { defs: FieldDef[]; binding: Binding; e
 
 function VehicleDrawer({ data, mode, id, onClose, onEdit }: { data: FlowData; mode: "add" | "edit" | "view"; id: string; onClose: () => void; onEdit: () => void }) {
   const { t } = useLocale();
-  const defs = vehicleDefs();
   const existing = vehicles(data).find((item) => item.id === id);
   const draft = useDraft(existing ? { ...existing } : {}, itemFiles(data, "vehicles", id, photoIds));
+  const defs = vehicleDefs(draft.values);
   const [errors, setErrors] = useState<Errors>({});
   const close = () => { draft.release(); onClose(); };
   const save = () => {
@@ -105,7 +86,7 @@ function VehicleDrawer({ data, mode, id, onClose, onEdit }: { data: FlowData; mo
     return (
       <Drawer open title={t("Vehicle Details", "بيانات السيارة")} icon="car" dirty={false} onClose={onClose}
         footer={<><button type="button" className={styles.backButton} onClick={onClose}>{t("Close", "إغلاق")}</button><button type="button" className={styles.nextButton} onClick={onEdit}><Icon name="pencil" aria-hidden="true" />{t("Edit", "تعديل")}</button></>}>
-        <Section title={vehicleName(existing)}><Rows rows={[...defs.basic, ...defs.registration, ...defs.details].map(label)} /></Section>
+        <Section title={vehicleName(existing)}><Rows rows={[...defs.basic, ...defs.registration, ...defs.details, ...defs.insurance].map(label)} /></Section>
         <div className={styles.thumbRow}>{photoIds.flatMap((slot) => data.files[vehicleFileKey(id, slot)] ?? []).map((file) => <img key={file.id} src={file.url} alt="" width={96} height={72} />)}</div>
       </Drawer>
     );
@@ -115,9 +96,10 @@ function VehicleDrawer({ data, mode, id, onClose, onEdit }: { data: FlowData; mo
       footer={<><button type="button" className={styles.backButton} onClick={() => (draft.dirty ? undefined : close())} data-cancel>{t("Cancel", "إلغاء")}</button><button type="button" className={styles.nextButton} onClick={save} data-save-vehicle><Icon name="check" aria-hidden="true" />{t("Save Vehicle", "حفظ السيارة")}</button></>}>
       <div className={styles.drawerForm} data-vehicle-form>
         <Section title={t("Basic Information", "المعلومات الأساسية")}><Grid defs={defs.basic} binding={draft.binding} errors={errors} /></Section>
-        <Section title={t("Registration & Insurance", "الترخيص والتأمين")}><Grid defs={defs.registration} binding={draft.binding} errors={errors} /></Section>
+        <Section title={t("Registration Information", "بيانات الترخيص")}><Grid defs={defs.registration} binding={draft.binding} errors={errors} /></Section>
         <Section title={t("Vehicle Details", "تفاصيل السيارة")}><Grid defs={defs.details} binding={draft.binding} errors={errors} /></Section>
-        <Section title={t("Vehicle Photos", "صور السيارة")} note={t("JPG or PNG, up to 10 MB each. The four sides are required.", "JPG أو PNG حتى 10 ميجابايت لكل صورة. الجوانب الأربعة مطلوبة.")}>
+        <Section title={t("Insurance Information", "بيانات التأمين")}><Grid defs={defs.insurance} binding={draft.binding} errors={errors} /></Section>
+        <Section title={t("Vehicle Photos", "صور السيارة")} note={t("JPG or PNG, up to 10 MB each. Front, back, left and right are required; the interior is optional.", "JPG أو PNG حتى 10 ميجابايت لكل صورة. الأمام والخلف واليمين واليسار مطلوبة، والداخل اختياري.")}>
           <div className={styles.photoGrid} data-variant="drawer">{defs.photos.map((field) => <FieldView key={field.id} field={field} binding={draft.binding} error={errors[field.id]} />)}</div>
         </Section>
       </div>
@@ -205,6 +187,8 @@ export function VehiclesStep({ data, errors }: { data: FlowData; errors: Errors 
     setDeleting(null);
   };
   const category = vehicleDefs().basic.find((field) => field.id === "category");
+  const colours = vehicleDefs().basic.find((field) => field.id === "color");
+  const colourName = (value?: string) => { const found = colours?.options?.find((option) => option.value === value); return found ? t(found.label.en, found.label.ar) : value; };
   return (
     <>
       <div className={styles.listHead}><p>{t("Add your company vehicles to be used for transportation services. You can add more than one vehicle.", "أضف سيارات شركتك لاستخدامها في خدمات النقل. يمكنك إضافة أكثر من سيارة.")}</p>
@@ -223,7 +207,7 @@ export function VehiclesStep({ data, errors }: { data: FlowData; errors: Errors 
               return (
                 <tr key={item.id} data-row={item.id} data-invalid={errors[`vehicles.${item.id}`] ? "" : undefined}>
                   <td data-label="#">{index + 1}</td>
-                  <td data-label={t("Vehicle", "السيارة")}><div className={styles.cellVehicle}>{front ? <img src={front.url} alt="" width={56} height={40} /> : <span className={styles.noThumb}><Icon name="car" aria-hidden="true" /></span>}<span><strong><bdi>{name}</bdi></strong><small>{item.year} · {item.color}</small></span></div></td>
+                  <td data-label={t("Vehicle", "السيارة")}><div className={styles.cellVehicle}>{front ? <img src={front.url} alt="" width={56} height={40} /> : <span className={styles.noThumb}><Icon name="car" aria-hidden="true" /></span>}<span><strong><bdi>{name}</bdi></strong><small>{item.year} · {colourName(item.color)}</small></span></div></td>
                   <td data-label={t("Plate No.", "رقم اللوحة")}><bdi dir="ltr">{item.plate}</bdi></td>
                   <td data-label={t("Category", "الفئة")}>{found ? t(found.label.en, found.label.ar) : ""}</td>
                   <td data-label={t("Seats", "المقاعد")}>{item.seats}</td>

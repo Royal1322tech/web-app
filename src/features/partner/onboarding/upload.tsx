@@ -66,7 +66,7 @@ export function FileDef({ field, binding, error }: { field: FieldDef; binding: B
       <div className={styles.photo} data-file-field={field.id} data-field={field.id} data-filled={first ? "" : undefined} {...dropProps(u)}>
         <button type="button" id={id} className={styles.photoCircle} onClick={() => u.pick(first?.id ?? null)} aria-describedby={message ? `${id}-error` : undefined} 
           aria-label={first ? t(`Replace ${label}`, `استبدال ${label}`) : t(`Upload ${label}`, `رفع ${label}`)} data-over={u.over || undefined}>
-          {first ? <img src={first.url} alt="" /> : <><Icon name="camera" aria-hidden="true" /><span>{t("Upload Photo", "رفع صورة")}</span></>}
+          {first ? <img src={first.url} alt="" /> : <><Icon name="camera" aria-hidden="true" /><span>{field.uploadLabel ? t(field.uploadLabel.en, field.uploadLabel.ar) : t("Upload Photo", "رفع صورة")}</span></>}
         </button>
         {u.input}
         <div className={styles.photoText}>
@@ -92,8 +92,10 @@ export function FileDef({ field, binding, error }: { field: FieldDef; binding: B
             <li key={file.id}>
               {file.image && !field.sensitive && max > 1 && <img src={file.url} alt="" width={36} height={36} />}
               <span className={styles.fileLine}><bdi>{file.name}</bdi> · {Math.max(1, Math.round(file.size / 1024))} {t("KB", "ك.ب")}</span>
-              <button type="button" className={styles.linkButton} onClick={() => u.pick(file.id)} aria-label={t(`Replace ${file.name}`, `استبدال ${file.name}`)}>{t("Replace", "استبدال")}</button>
-              <button type="button" className={styles.linkButton} data-danger="" onClick={() => u.remove(file.id)} aria-label={t(`Remove ${file.name}`, `حذف ${file.name}`)}>{t("Remove", "حذف")}</button>
+              <span className={styles.rowButtons}>
+                <button type="button" className={styles.linkButton} onClick={() => u.pick(file.id)} aria-label={t(`Replace ${file.name}`, `استبدال ${file.name}`)}>{t("Replace", "استبدال")}</button>
+                <button type="button" className={styles.linkButton} data-danger="" onClick={() => u.remove(file.id)} aria-label={t(`Remove ${file.name}`, `حذف ${file.name}`)}>{t("Remove", "حذف")}</button>
+              </span>
             </li>
           ))}
         </ul>
@@ -115,5 +117,20 @@ export function Section({ title, icon, note, children, ...rest }: { title?: stri
       {note && <p className={styles.sectionNote}>{note}</p>}
       {children}
     </section>
+  );
+}
+
+export interface SummaryGroup { label: string; have: number; need: number }
+/** Required documents uploaded so far, by group; updates as files are added or removed. */
+export function UploadSummary({ groups }: { groups: SummaryGroup[] }) {
+  const { t } = useLocale();
+  return (
+    <div className={styles.uploadSummary} data-upload-summary>
+      <h3>{t("Uploaded Documents Summary", "ملخص المستندات المرفوعة")}</h3>
+      <ul>{groups.map((group) => {
+        const done = group.have >= group.need;
+        return <li key={group.label} data-done={done || undefined}><Icon name={done ? "check" : "clock"} aria-hidden="true" /><span>{group.label}</span><strong><bdi dir="ltr">{group.have}/{group.need}</bdi></strong></li>;
+      })}</ul>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 import { getCountries, getCountryCallingCode } from "libphonenumber-js";
 import { countries } from "@/features/agency-registration/data/countries";
 import { citiesForCountry, locationCountries } from "@/features/agency-registration/data/locations";
-import { preferenceCurrencies, selectableCurrencies } from "@/features/preferences/travel-preferences";
+import { preferenceCurrencies } from "@/features/preferences/travel-preferences";
 import { bi, type Bi, type Option } from "./types";
 
 /*
@@ -15,6 +15,8 @@ export function countryName(code: string, locale: "en" | "ar") {
 }
 export const countryChoices = (locale: "en" | "ar") => countries.map(({ value, label }) => ({ value, flag: value, label: countryName(value, locale), keywords: `${value} ${label} ${countryName(value, "ar")}` }));
 export const citySuggestions = (country: string): Bi[] => citiesForCountry(country).map((city) => city.name);
+/** City choices of a country for the search select; any other city can still be typed. */
+export const cityChoices = (country: string): Option[] => citiesForCountry(country).map((city) => ({ value: city.name.en, label: city.name }));
 /** Dial codes shared by several countries show the flag of the best-known one. */
 const dialFlags: Record<string, string> = { "+1": "US", "+7": "RU", "+44": "GB", "+61": "AU", "+47": "NO", "+358": "FI", "+39": "IT", "+590": "GP", "+262": "RE", "+212": "MA", "+599": "CW", "+290": "SH" };
 export const dialFlag = (dial: string): string => dialFlags[dial] ?? getCountries().find((code) => `+${getCountryCallingCode(code)}` === dial) ?? "EG";
@@ -23,8 +25,6 @@ export const dialOptions = [...new Set(getCountries().map((code) => `+${getCount
 const currencyList = (codes: readonly string[]): Option[] => codes.map((code) => ({ value: code, label: bi(code, code) }));
 /** Bank account currencies (a separate business requirement from the display currencies). */
 export const currencyOptions = currencyList(preferenceCurrencies);
-/** Vehicle pricing currencies: the approved display currencies only. */
-export const priceCurrencyOptions = currencyList(selectableCurrencies);
 export const options = (...items: [string, string, string][]): Option[] => items.map(([value, en, ar]) => ({ value, label: bi(en, ar) }));
 
 /** Dial codes for the phone field: one entry per code, with every country that uses it searchable. */

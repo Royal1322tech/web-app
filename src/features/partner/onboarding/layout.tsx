@@ -94,7 +94,7 @@ export function IntroCard({ icon, title, text, image }: { icon: IconName; title:
   return (
     <section className={styles.introCard}>
       <div className={styles.introHead}><span className={styles.badgeIcon}><Icon name={icon} aria-hidden="true" /></span><div><h2>{title}</h2><p>{text}</p></div></div>
-      {image && <div className={styles.introPicture}><img src={image.src} width={image.width} height={image.height} alt="" loading="lazy" decoding="async" /><svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path className={styles.waveGold} d="M0 34 C 80 8 190 4 300 12 V40 H0Z" /><path className={styles.introWave} d="M0 40 C 90 16 200 14 300 22 V40 H0Z" /></svg></div>}
+      {image && <div className={styles.introPicture}><ResponsiveImage src={image.src} width={image.width} height={image.height} alt="" sizes="(max-width: 1023px) 92vw, 320px" fullFrame /><svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path className={styles.waveGold} d="M0 34 C 80 8 190 4 300 12 V40 H0Z" /><path className={styles.introWave} d="M0 40 C 90 16 200 14 300 22 V40 H0Z" /></svg></div>}
     </section>
   );
 }

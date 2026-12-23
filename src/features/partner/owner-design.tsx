@@ -9,11 +9,10 @@ import { useWizard } from "./wizard";
 
 /** The two registration workflows share one frame; only these words, icons and pictures differ. */
 export type RegistrationKind = "agency" | "owner";
-const sideImages = [
-  { src: "/images/transportation/registration/side-key.webp", width: 1038, height: 495 },
-  { src: "/images/transportation/registration/side-headlight.webp", width: 556, height: 208 },
-  { src: "/images/transportation/registration/side-wheel.webp", width: 562, height: 252 },
-];
+/** High-resolution photographs, cropped from the supplied originals: one per step topic, no text or interface inside. */
+const side = (name: string, width: number, height: number) => ({ src: `/images/transportation/registration/side-${name}.webp`, width, height });
+const ownerImages = [side("owner", 1132, 704), side("vehicle", 1280, 853), side("driver", 820, 424)];
+const agencyImages = [side("agency", 942, 640), side("agency", 942, 640), side("fleet", 1260, 474), side("fleet", 1260, 474)];
 const whyJoin: [IconName, string, string][] = [["calendar", "Get Booking Requests", "احصل على طلبات الحجز"], ["shield", "Verified & Trusted Platform", "منصة موثوقة ومعتمدة"], ["coins", "Earn Extra Income", "اكسب دخلًا إضافيًا"], ["headset", "Dedicated Support", "دعم مخصص"]];
 
 /** The registration page frame (compact hero) shared by the form, the result and the tracking pages. */
@@ -21,9 +20,9 @@ export function OwnerShell({ kind = "owner", children }: { kind?: RegistrationKi
   const { t } = useLocale();
   const hero = kind === "agency"
     ? <Hero variant="agency" eyebrow={t("Transportation Partner", "شريك النقل")} title={t("Become an Agency Partner", "انضم إلينا كشريك نقل")}
-      text={t("Register your company, manage your fleet and drivers, and grow your transportation business with Royal Vacation.", "سجّل شركتك، وأدر أسطول سياراتك وسائقيك، ووسّع نطاق أعمالك في خدمات النقل مع رويال فاكيشن.")} />
+      text={t("Register your company, manage your fleet and drivers, and grow your transportation business with Royal Vacation.", "سجّل شركتك وأدر أسطول سياراتك وسائقيك ووسّع نطاق أعمالك مع رويال فاكيشن.")} />
     : <Hero variant="owner" eyebrow={t("Transportation Partner", "شريك النقل")} title={t("Become a Car Owner Partner", "انضم إلينا كمالك سيارة")}
-      text={t("List your vehicle with Royal Vacation, manage your availability, and receive transportation booking requests.", "أضف سيارتك إلى رويال فاكيشن، وتحكم في مواعيد إتاحتها واستقبل طلبات حجز خدمات النقل.")} />;
+      text={t("List your vehicle with Royal Vacation and receive transportation booking requests.", "أضف سيارتك إلى رويال فاكيشن واستقبل طلبات حجز خدمات النقل.")} />;
   return <Shell variant={kind} hero={hero}>{children}</Shell>;
 }
 
@@ -67,7 +66,7 @@ export function OwnerWizard({ flow, kind, steps, submitLabel, onSubmit, submitte
       <OwnerShell kind="agency">
         <div className={styles.layout} data-kind="agency">
           <aside className={styles.aside}>
-            <IntroCard icon="building" title={t("Agency / Company", "وكالة / شركة")} text={t("Register your company, and your vehicles and drivers, and start receiving bookings.", "سجّل شركتك وسياراتك وسائقيك وابدأ في تلقي الحجوزات.")} />
+            <IntroCard icon="building" title={t("Agency / Company", "وكالة / شركة")} text={t("Register your company, and your vehicles and drivers, and start receiving bookings.", "سجّل شركتك وسياراتك وسائقيك وابدأ في تلقي الحجوزات.")} image={current <= 4 ? agencyImages[current - 1] : undefined} />
             <ProgressList steps={metas} current={current} reached={data.reached} onGo={go} withDescription />
           </aside>
           <div className={styles.main}>
@@ -84,7 +83,7 @@ export function OwnerWizard({ flow, kind, steps, submitLabel, onSubmit, submitte
       {stepper}
       <div className={styles.layout} data-kind="owner">
         <aside className={styles.aside}>
-          <IntroCard icon="userOutline" title={t("Individual Owner", "مالك فرد")} text={t("Register your personal vehicle and start receiving booking requests.", "سجّل سيارتك الشخصية وابدأ في تلقي طلبات الحجز.")} image={sideImages[Math.min(current, 3) - 1]} />
+          <IntroCard icon="userOutline" title={t("Individual Owner", "مالك فرد")} text={t("Register your personal vehicle and start receiving booking requests.", "سجّل سيارتك الشخصية وابدأ في تلقي طلبات الحجز.")} image={ownerImages[Math.min(current, 3) - 1]} />
           {current === 1 ? (
             <section className={styles.whyCard} aria-labelledby="ob-why"><h2 id="ob-why">{t("Why Join Us?", "لماذا تنضم إلينا؟")}</h2>
               <ul>{whyJoin.map(([icon, en, ar]) => <li key={en}><Icon name={icon} aria-hidden="true" />{t(en, ar)}</li>)}</ul></section>
@@ -120,7 +119,7 @@ export function Groups({ flow, step, data, binding, errors }: { flow: FlowKey; s
         <section key={group.key} className={styles.section} data-group={group.key}>
           {group.title && <h3>{group.icon && <Icon name={group.icon} aria-hidden="true" />}{t(group.title.en, group.title.ar)}</h3>}
           {group.note && <p className={styles.sectionNote}>{t(group.note.en, group.note.ar)}</p>}
-          <div className={styles.fields}>{group.items.map(render)}</div>
+          <div className={group.key === "images" ? styles.photoGrid : styles.fields}>{group.items.map(render)}</div>
         </section>
       ))}
     </div>
