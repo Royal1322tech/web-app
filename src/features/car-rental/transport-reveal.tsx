@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode 
  * content is simply visible. Children already on screen enter at once; the rest enter once, when they
  * scroll into view. Mark each child with {@link tmItem} for its place in the stagger.
  */
-export function TransportReveal({ children, className }: { children: ReactNode; className?: string }) {
+export function TransportReveal({ children, className, testId }: { children: ReactNode; className?: string; testId?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = ref.current;
@@ -25,7 +25,7 @@ export function TransportReveal({ children, className }: { children: ReactNode; 
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  return <div ref={ref} className={className}>{children}</div>;
+  return <div ref={ref} className={className} data-testid={testId}>{children}</div>;
 }
 
 /** A child's place in the stagger, capped so long lists never wait. */

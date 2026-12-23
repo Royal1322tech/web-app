@@ -24,7 +24,7 @@ test("landing: hero words and service cards end fully visible, with no console e
   for (const locator of [page.getByRole("heading", { level: 1 }), cards.nth(0), cards.nth(1), page.locator(".transport-landing-hero__text")]) {
     expect(await locator.evaluate((node) => getComputedStyle(node).opacity)).toBe("1");
   }
-  await expect(page.locator("[data-tm-reveal]")).toHaveAttribute("data-tm-reveal", "in");
+  await expect(page.getByTestId("service-cards-reveal")).toHaveAttribute("data-tm-reveal", "in");
   expect(errors.filter((text) => !/tile\.openstreetmap|Failed to load resource/.test(text))).toEqual([]);
 });
 
@@ -47,12 +47,43 @@ test("a hovered or pressed card keeps its size, and navigation still works", asy
 test("a card below the fold enters once when scrolled to, and stays visible", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   await visit(page, "/transportation");
-  const wrapper = page.locator("[data-tm-reveal]");
+  const wrapper = page.getByTestId("service-cards-reveal");
   await expect(wrapper).toHaveAttribute("data-tm-reveal", /armed|in/);
   await page.locator(".rental-service-card").last().scrollIntoViewIfNeeded();
   await expect(wrapper).toHaveAttribute("data-tm-reveal", "in");
   await page.waitForTimeout(700);
   expect(await page.locator(".rental-service-card").last().evaluate((node) => getComputedStyle(node).opacity)).toBe("1");
+});
+
+test("the Why Choose, How It Works and banner sections enter when scrolled to, then stay visible", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await visit(page, "/transportation");
+  for (const [id, item] of [["landing-why-reveal", ".rental-why li"], ["landing-how-reveal", ".rental-steps li"], ["landing-banner-reveal", ".rental-banner"]] as const) {
+    const wrapper = page.getByTestId(id);
+    await expect(wrapper).toHaveAttribute("data-tm-reveal", /armed|in/);
+    await wrapper.scrollIntoViewIfNeeded();
+    await wrapper.locator(item).last().scrollIntoViewIfNeeded();
+    await expect(wrapper).toHaveAttribute("data-tm-reveal", "in");
+    await page.waitForTimeout(700); // 56 ms stagger (capped) + 320 ms
+    for (const node of await wrapper.locator(item).all()) expect(await node.evaluate((element) => getComputedStyle(element).opacity), id).toBe("1");
+  }
+  // Scrolling away and back does not hide them again.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByTestId("landing-banner-reveal").scrollIntoViewIfNeeded();
+  await expect(page.getByTestId("landing-banner-reveal")).toHaveAttribute("data-tm-reveal", "in");
+  expect(await page.locator(".rental-banner").evaluate((node) => getComputedStyle(node).opacity)).toBe("1");
+});
+
+test("reduced motion: the landing sections are never held back", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 600 });
+  await visit(page, "/transportation");
+  for (const id of ["service-cards-reveal", "landing-why-reveal", "landing-how-reveal", "landing-banner-reveal"]) {
+    await expect(page.getByTestId(id)).not.toHaveAttribute("data-tm-reveal", /.+/);
+  }
+  for (const selector of [".rental-why li", ".rental-steps li", ".rental-banner"]) {
+    expect(await page.locator(selector).first().evaluate((node) => getComputedStyle(node).opacity), selector).toBe("1");
+  }
 });
 
 for (const colorScheme of ["light"] as const) {

@@ -1,12 +1,12 @@
-import { useId, useRef, useState } from "react";
+import { useId } from "react";
 import { Icon } from "@/components/ui/icon";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useLocale } from "@/features/localization/locale-provider";
 import { countryChoices, dialChoices } from "./data";
 import styles from "./partner.module.css";
-import { acceptedTypes, MAX_FILE_BYTES } from "./validate";
 import type { Errors, FieldDef, FlowKey, Item, ListDef, UploadedFile, Values } from "./types";
 import { partner } from "./store";
+import { FileDef } from "./onboarding/upload";
 
 export const domId = (key: string) => `pf-${key.replaceAll(".", "-")}`;
 
@@ -24,72 +24,12 @@ export const flowBinding = (flow: FlowKey, values: Values, files: Record<string,
   files: (id) => files[id] ?? [],
   setFiles: (id, list) => partner.setFiles(flow, id, list),
 });
-const itemBinding = (flow: FlowKey, list: string, item: Item, files: Record<string, UploadedFile[]>): Binding => ({
+export const itemBinding = (flow: FlowKey, list: string, item: Item, files: Record<string, UploadedFile[]>): Binding => ({
   values: item, key: (id) => `${list}.${item.id}.${id}`,
   set: (id, value) => partner.setItem(flow, list, item.id, id, value),
   files: (id) => files[`${list}.${item.id}.${id}`] ?? [],
   setFiles: (id, next) => partner.setFiles(flow, `${list}.${item.id}.${id}`, next),
 });
-
-function FileField({ field, binding, error }: { field: FieldDef; binding: Binding; error?: string }) {
-  const { t } = useLocale();
-  const input = useRef<HTMLInputElement>(null);
-  const replaceId = useRef<string | null>(null);
-  const [problem, setProblem] = useState("");
-  const [over, setOver] = useState(false);
-  const key = binding.key(field.id);
-  const id = domId(key);
-  const kind = field.accept ?? "documents";
-  const max = field.maxFiles ?? 1;
-  const files = binding.files(field.id);
-  const add = (chosen: File[]) => {
-    const valid = chosen.filter((file) => (acceptedTypes[kind] as readonly string[]).includes(file.type) && file.size <= MAX_FILE_BYTES);
-    const rejected = valid.length < chosen.length
-      ? (kind === "images" ? t("Only JPG or PNG photos up to 10 MB are accepted.", "تُقبل صور JPG أو PNG حتى 10 ميجابايت فقط.") : t("Only PDF, JPG or PNG files up to 10 MB are accepted.", "تُقبل ملفات PDF أو JPG أو PNG حتى 10 ميجابايت فقط."))
-      : "";
-    const added = valid.map((file) => ({ id: crypto.randomUUID(), name: file.name, size: file.size, image: file.type.startsWith("image/"), url: URL.createObjectURL(file) }));
-    const target = replaceId.current;
-    replaceId.current = null;
-    let next = target && added[0] ? files.map((old) => (old.id === target ? added[0] : old)) : max === 1 ? added.slice(0, 1) : [...files, ...added];
-    if (!added.length) next = files;
-    setProblem(next.length > max ? t(`Up to ${max} files.`, `حتى ${max} ملفات.`) : rejected);
-    next.slice(max).forEach((file) => URL.revokeObjectURL(file.url));
-    if (added.length) binding.setFiles(field.id, next.slice(0, max));
-  };
-  const pick = (replace: string | null) => { replaceId.current = replace; input.current?.click(); };
-  const message = problem || error;
-  return (
-    <div className={`${styles.field} ${field.wide ? styles.wide : ""}`} data-file-field={field.id} data-field={field.id} data-tile={field.tile ? kind : undefined} data-filled={files.length > 0 || undefined}>
-      {field.tile && <Icon name={field.icon ?? (kind === "images" ? "plus" : "document")} aria-hidden="true" data-tile-icon />}
-      <span id={`${id}-label`} className={styles.label}>{t(field.label.en, field.label.ar)}{field.optional ? <small> {t("(optional)", "(اختياري)")}</small> : <span aria-hidden="true"> *</span>}</span>
-      <div className={styles.drop} data-over={over} data-invalid={message ? true : undefined}
-        onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-        onDrop={(event) => { event.preventDefault(); setOver(false); add([...event.dataTransfer.files]); }}>
-        <input ref={input} type="file" className={styles.fileInput} tabIndex={-1} aria-hidden="true" multiple={max > 1}
-          accept={acceptedTypes[kind].join(",")} data-file-input={key} onChange={(event) => { add([...(event.target.files ?? [])]); event.target.value = ""; }} />
-        {files.length > 0 && (
-          <ul className={styles.files}>
-            {files.map((file) => (
-              <li key={file.id}>
-                {file.image ? <img src={file.url} alt="" width={56} height={56} /> : <span className={styles.docIcon}><Icon name="document" aria-hidden="true" /></span>}
-                <span className={styles.fileName}><bdi>{file.name}</bdi><small>{Math.max(1, Math.round(file.size / 1024))} {t("KB", "ك.ب")}</small></span>
-                <button type="button" className={styles.linkButton} onClick={() => pick(file.id)} aria-label={t(`Replace ${file.name}`, `استبدال ${file.name}`)}>{t("Replace", "استبدال")}</button>
-                <button type="button" className={styles.iconButton} onClick={() => { setProblem(""); binding.setFiles(field.id, files.filter((old) => old.id !== file.id)); }} aria-label={t(`Remove ${file.name}`, `حذف ${file.name}`)}><Icon name="trash" aria-hidden="true" /></button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {files.length < max && (
-          <button type="button" id={id} className="button button--outline" onClick={() => pick(null)} aria-describedby={`${id}-label ${id}-hint${message ? ` ${id}-error` : ""}`}>
-            <Icon name="upload" aria-hidden="true" />{field.tile ? (kind === "images" ? t("Add photo", "إضافة صورة") : t("Upload File", "رفع ملف")) : t("Choose file", "اختيار ملف")}
-          </button>
-        )}
-        <small id={`${id}-hint`} className={styles.hint}>{kind === "images" ? t("JPG or PNG, up to 10 MB. Drag and drop works too.", "JPG أو PNG حتى 10 ميجابايت. ويمكنك السحب والإفلات.") : t("PDF, JPG or PNG, up to 10 MB. Drag and drop works too.", "PDF أو JPG أو PNG حتى 10 ميجابايت. ويمكنك السحب والإفلات.")}</small>
-      </div>
-      {message && <span id={`${id}-error`} className={styles.error} role="alert">{message}</span>}
-    </div>
-  );
-}
 
 const adorn = (field: FieldDef, control: React.ReactNode) => (field.icon || field.unit
   ? <span data-adorned>{field.icon && <Icon name={field.icon} aria-hidden="true" />}{field.unit && <span aria-hidden="true">{field.unit}</span>}{control}</span>
@@ -108,7 +48,7 @@ export function FieldView({ field, binding, error }: { field: FieldDef; binding:
   const wrap = `${styles.field} ${field.wide ? styles.wide : ""}`;
   if (field.type === "heading") return <h3 className={styles.subheading}>{label}</h3>;
   if (field.type === "note") return <p className={styles.note} role="note"><Icon name="info" aria-hidden="true" /><span>{label}</span></p>;
-  if (field.type === "file") return <FileField field={field} binding={binding} error={error} />;
+  if (field.type === "file") return <FileDef field={field} binding={binding} error={error} />;
   if (field.type === "checkbox") return (
     <div className={`${styles.field} ${styles.wide}`} data-field={field.id} data-toggle={field.toggle || undefined}>
       <label className={styles.check} htmlFor={id}><input type="checkbox" {...aria} role={field.toggle ? "switch" : undefined} checked={value === "1"} onChange={(event) => binding.set(field.id, event.target.checked ? "1" : "")} /><span>{label}</span></label>

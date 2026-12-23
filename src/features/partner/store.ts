@@ -20,7 +20,7 @@ function initial(): State {
   const draft = typeof sessionStorage === "undefined" ? null : read<Partial<Record<FlowKey, Pick<FlowData, "values" | "lists">>>>(DRAFT);
   const flow = (key: FlowKey) => ({ ...emptyFlow(), ...(draft?.[key] ?? {}) });
   const applications = typeof sessionStorage === "undefined" ? null : read<Application[]>(APPS);
-  return { agency: flow("agency"), owner: flow("owner"), listing: flow("listing"), applications: Array.isArray(applications) ? applications : [] };
+  return { agency: flow("agency"), owner: flow("owner"), applications: Array.isArray(applications) ? applications : [] };
 }
 let state = initial();
 const listeners = new Set<() => void>();
@@ -36,6 +36,11 @@ export const partner = {
     return { files: { ...data.files, [id]: files } };
   }),
   addItem: (flow: FlowKey, list: string, item: Item) => patch(flow, (data) => ({ lists: { ...data.lists, [list]: [...(data.lists[list] ?? []), item] } })),
+  /** Adds the item, or replaces the one with the same id. */
+  putItem: (flow: FlowKey, list: string, item: Item) => patch(flow, (data) => {
+    const items = data.lists[list] ?? [];
+    return { lists: { ...data.lists, [list]: items.some((old) => old.id === item.id) ? items.map((old) => (old.id === item.id ? item : old)) : [...items, item] } };
+  }),
   setItem: (flow: FlowKey, list: string, id: string, key: string, value: string) => patch(flow, (data) => ({ lists: { ...data.lists, [list]: (data.lists[list] ?? []).map((item) => (item.id === id ? { ...item, [key]: value } : item)) } })),
   removeItem: (flow: FlowKey, list: string, id: string) => patch(flow, (data) => {
     const prefix = `${list}.${id}.`;

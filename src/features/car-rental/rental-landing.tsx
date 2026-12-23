@@ -1,6 +1,7 @@
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useLocale } from "@/features/localization/locale-provider";
 import { TransportLandingHero, type HeroBadge } from "./transport-landing-hero";
+import { LandingExtras } from "./landing-extras";
 import { ServiceCards, type ServiceCardData } from "./service-cards";
 import { carRentalDemoEnabled } from "./with-driver/config";
 import "./rental-flow.css";
@@ -58,6 +59,7 @@ export function RentalLanding() {
         </div>
         <ServiceCards services={carRentalDemoEnabled ? [chauffeur, addYourCar] : [chauffeur]} sizes="(max-width: 800px) min(92vw, 560px), 628px" fullFrame />
       </section>
+      <LandingExtras />
     </div>
   );
 }
