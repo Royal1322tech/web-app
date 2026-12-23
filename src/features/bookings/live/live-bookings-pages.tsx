@@ -27,8 +27,8 @@ const confirmationLabel: Partial<Record<ConfirmationView, [string, string]>> = {
   processing: ["Supplier processing", "المورد يعالج الحجز"], failed: ["Expired before confirmation", "انتهت قبل التأكيد"],
 };
 /** The booking's status, with the confirmation progress when there is one. */
-export function bookingStateText(booking: Pick<LiveBooking, "status" | "confirmation_state" | "confirmed_at"> & Partial<Pick<LiveBooking, "source" | "fulfillment_status" | "cancellation_status">>, t: (en: string, ar: string) => string) {
-  if (booking.source === "offline") return offlineHeadline({ status: booking.status, fulfillment_status: booking.fulfillment_status ?? null, cancellation_status: booking.cancellation_status }, t);
+export function bookingStateText(booking: Pick<LiveBooking, "status" | "confirmation_state" | "confirmed_at"> & Partial<Pick<LiveBooking, "source" | "fulfillment_status" | "cancellation_status" | "payment_status">>, t: (en: string, ar: string) => string) {
+  if (booking.source === "offline") return offlineHeadline({ status: booking.status, fulfillment_status: booking.fulfillment_status ?? null, cancellation_status: booking.cancellation_status, payment_status: booking.payment_status }, t);
   const view = confirmationView(booking.status, booking.confirmation_state);
   const extra = confirmationLabel[view];
   return extra && booking.confirmation_state ? `${bookingStatusLabel(booking.status, t)} · ${t(...extra)}` : bookingStatusLabel(booking.status, t);

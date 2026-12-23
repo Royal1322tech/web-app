@@ -15,20 +15,24 @@ import "@/features/demo/workspace.css";
 import {
   classifyOfflineError,
   fetchOffers,
+  formatMinor,
   isDefinitiveSubmitFailure,
   newOfflineKey,
   offersQuery,
   offlineFailureText,
   requestQuote,
   submitOfflineBooking,
-  type OfflineBooking,
   type OfflineFailure,
   type OfflineQuote,
+  type OfflineSubmitted,
   type OfflineStay,
 } from "../api/b2b-offline";
 import type { OfflineCard } from "../api/offline-cards";
 import { AWAITING, offlineHeadline } from "../offline-labels";
+import { useBankAccounts } from "@/features/finance/use-bank-accounts";
 import { clearPending, readPending, savePending, type PendingSubmission } from "../pending-submission";
+import { OfflineBankTransfer } from "./offline-bank-transfer";
+import { OfflineBoundary } from "./offline-boundary";
 import { OfflinePhoto } from "./offline-photo";
 import { OfflineRequestForm, type OfflineDetails } from "./offline-request-form";
 import rooms from "@/features/hotels/components/hotel-rooms-page.module.css";
@@ -61,7 +65,7 @@ export function OfflineOffersPage() {
         <BackLink to={back}>{t("Back to search results", "العودة إلى نتائج البحث")}</BackLink>
         {!stay || !scope
           ? <SystemState title={t("These offers can't be shown", "لا يمكن عرض هذه العروض")} description={t("The dates, nationality or guests in this link aren't valid. Search again to choose them.", "التواريخ أو الجنسية أو النزلاء في هذا الرابط غير صالحة. ابحث مرة أخرى لاختيارها.")}><Link className="button button--primary" to={back}>{t("Search hotels", "ابحث عن فنادق")}</Link></SystemState>
-          : <OfferFlow key={`${scope}:${propertyId}:${offersQuery(stay)}`} scope={scope} propertyId={propertyId} stay={stay} />}
+          : <OfflineBoundary key={`${scope}:${propertyId}:${offersQuery(stay)}`}><OfferFlow scope={scope} propertyId={propertyId} stay={stay} /></OfflineBoundary>}
       </div>
     </CatalogShell>
   );
@@ -78,12 +82,12 @@ function OfferFlow({ scope, propertyId, stay }: { scope: string; propertyId: str
   const [quote, setQuote] = useState<{ data: OfflineQuote; deadline: number } | null>(null);
   const [stale, setStale] = useState(false);
   const [accepted, setAccepted] = useState(false);
-  const [repriced, setRepriced] = useState(false);
+  const [repriced, setRepriced] = useState<{ from: number; to: number } | null>(null);
   const [acceptError, setAcceptError] = useState(false);
   const [quoting, setQuoting] = useState<string | null>(null);
   const [failure, setFailure] = useState<OfflineFailure | null>(null);
   const [sending, setSending] = useState(false);
-  const [done, setDone] = useState<OfflineBooking | null>(null);
+  const [done, setDone] = useState<OfflineSubmitted | null>(null);
   // A request whose outcome is unknown, possibly from before a reload: it must be settled first.
   const [pending, setPending] = useState<PendingSubmission | null>(() => readPending(scope));
   const [now, setNow] = useState(clock);
@@ -91,6 +95,10 @@ function OfferFlow({ scope, propertyId, stay }: { scope: string; propertyId: str
   const quoteRequest = useRef<AbortController | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => () => quoteRequest.current?.abort(), []);
+
+  // Bank transfer is offered only when the backend has USD accounts for it (a disabled feature answers 403/404).
+  const bankAccounts = useBankAccounts(!!quote, lang, "USD");
+  const bank = bankAccounts.state.status === "ready" ? "ready" : bankAccounts.state.status === "loading" ? "checking" : "unavailable";
 
   const expired = !!quote && (stale || now >= quote.deadline);
   useEffect(() => {
@@ -125,8 +133,8 @@ function OfferFlow({ scope, propertyId, stay }: { scope: string; propertyId: str
       setQuote({ data, deadline: received + (lifetime > 0 && lifetime <= QUOTE_LIFETIME_MS ? lifetime : QUOTE_LIFETIME_MS) });
       setNow(received);
       setStale(false);
-      // Amounts are never shown, so say when the new quote differs from the one already reviewed.
-      setRepriced(!!quote && quote.data.offer_id === data.offer_id && quote.data.total_minor !== data.total_minor);
+      // A new price is shown next to the one already reviewed, and has to be accepted again.
+      setRepriced(quote && quote.data.offer_id === data.offer_id && quote.data.total_minor !== data.total_minor ? { from: quote.data.total_minor, to: data.total_minor } : null);
       setAccepted(false);
       setAcceptError(false);
       setStage("terms");
@@ -185,15 +193,20 @@ function OfferFlow({ scope, propertyId, stay }: { scope: string; propertyId: str
   const failureNote = failure && <p className={rooms.draftError} role="alert" data-offline-failure={failure}>{t(...offlineFailureText[failure])}</p>;
 
   if (done) {
+    const awaitingTransfer = done.payment_status === "awaiting_transfer";
+    const total = done.total_minor ?? quote?.data.total_minor ?? null;
     return (
       <div ref={root}>
         <section className={rooms.stepCard} data-offline-result aria-labelledby={headingId}>
-          <h2 id={headingId} tabIndex={-1} data-step-heading>{done.status === "pending" ? t(...AWAITING) : offlineHeadline(done, t)}</h2>
-          <p>{t("Booking number", "رقم الحجز")}: <bdi dir="ltr">{done.booking_no}</bdi></p>
-          {done.payment_status === "held" && (
+          <h2 id={headingId} tabIndex={-1} data-step-heading>{awaitingTransfer ? t("Booking request created: complete your bank transfer", "تم إنشاء طلب الحجز: أكمل التحويل البنكي") : done.status === "pending" ? t(...AWAITING) : offlineHeadline(done, t)}</h2>
+          {done.booking_no && <p>{t("Booking number", "رقم الحجز")}: <bdi dir="ltr">{done.booking_no}</bdi></p>}
+          {awaitingTransfer ? (
+            <p className={styles.hold}>{t("Nothing is held or confirmed yet. Transfer the total, upload your receipt, and wait for Royal's finance team to verify it. Uploading a receipt doesn't confirm the booking.", "لم يُحجز أو يتأكد شيء بعد. حوّل الإجمالي وارفع الإيصال وانتظر تحقق الفريق المالي في رويال. رفع الإيصال لا يؤكد الحجز.")}</p>
+          ) : done.payment_status === "held" && (
             <p className={styles.hold}>{t("The booking amount is held in your company wallet. It isn't charged until Royal confirms; if Royal can't confirm, the hold is released.", "تم حجز مبلغ الحجز من محفظة شركتك. لن يُخصم حتى تؤكد رويال، وإذا تعذر التأكيد يُلغى الحجز على المبلغ.")}</p>
           )}
           <p className={rooms.note}>{t("Royal confirms this booking by hand with the hotel. You'll be notified when its status changes.", "تؤكد رويال هذا الحجز يدويًا مع الفندق. سيصلك إشعار عند تغير حالته.")}</p>
+          {awaitingTransfer && total !== null && <OfflineBankTransfer bookingId={done.booking_id} totalMinor={total} hotelName={quote?.data.hotel_name} bookingNo={done.booking_no} />}
           <div className={styles.actions}>
             <Link className="button button--primary" to={`/bookings/${encodeURIComponent(done.booking_id)}`}>{t("View booking", "عرض الحجز")}</Link>
             <Link className="button button--outline" to="/bookings">{t("My Bookings", "حجوزاتي")}</Link>
@@ -252,6 +265,7 @@ function OfferFlow({ scope, propertyId, stay }: { scope: string; propertyId: str
         <section className={rooms.stepCard} aria-labelledby={`${headingId}-terms`} data-offline-quote>
           <h2 id={`${headingId}-terms`} tabIndex={-1} data-step-heading>{t("Booking terms", "شروط الحجز")}</h2>
           <dl className={rooms.reviewDetails}>
+            <div data-offline-quote-total><dt>{t("Total price", "السعر الإجمالي")}</dt><dd><bdi dir="ltr">{formatMinor(quote.data.total_minor, quote.data.currency)}</bdi></dd></div>
             <div><dt>{t("Room", "الغرفة")}</dt><dd><bdi>{quote.data.room_name ?? t("Not provided", "غير متوفر")}</bdi></dd></div>
             <div><dt>{t("Board", "الوجبات")}</dt><dd>{quote.data.board ? mealLabel(quote.data.board, lang) : t("Not provided", "غير متوفر")}</dd></div>
             <div><dt>{t("Dates", "التواريخ")}</dt><dd><bdi>{formatCalendarDate(quote.data.checkin, locale)}</bdi> – <bdi>{formatCalendarDate(quote.data.checkout, locale)}</bdi></dd></div>
@@ -261,8 +275,8 @@ function OfferFlow({ scope, propertyId, stay }: { scope: string; propertyId: str
           </dl>
           <h3>{t("Offer conditions", "شروط العرض")}</h3>
           <p className={styles.terms} dir="auto">{quote.data.terms ?? t("No terms were provided for this offer.", "لم تُقدَّم شروط لهذا العرض.")}</p>
-          <p className={styles.hold}>{t("Submitting doesn't confirm the booking. Royal holds the total from your company wallet and charges it only when the booking is confirmed.", "إرسال الطلب لا يؤكد الحجز. تحجز رويال الإجمالي من محفظة شركتك ولا تخصمه إلا عند تأكيد الحجز.")}</p>
-          {repriced && <p className={styles.notice} role="status" data-repriced>{t("The price changed since you last reviewed it.", "تغيّر السعر منذ آخر مراجعة.")}</p>}
+          <p className={styles.hold}>{t("Submitting doesn't confirm the booking. Royal confirms it by hand with the hotel. With the wallet, the total is held and charged only when the booking is confirmed; with a bank transfer, nothing is held until your transfer is verified.", "إرسال الطلب لا يؤكد الحجز. تؤكده رويال يدويًا مع الفندق. عند الدفع بالمحفظة يُحجز الإجمالي ولا يُخصم إلا عند التأكيد، وعند التحويل البنكي لا يُحجز شيء حتى يتم التحقق من التحويل.")}</p>
+          {repriced && <p className={styles.notice} role="status" data-repriced>{t("The price changed since you last reviewed it:", "تغيّر السعر منذ آخر مراجعة:")} <bdi dir="ltr">{formatMinor(repriced.from, quote.data.currency)}</bdi> → <bdi dir="ltr">{formatMinor(repriced.to, quote.data.currency)}</bdi>. {t("Accept the new price to continue.", "وافق على السعر الجديد للمتابعة.")}</p>}
           {failureNote}
           {expired ? refresh : (
             <>
@@ -283,7 +297,7 @@ function OfferFlow({ scope, propertyId, stay }: { scope: string; propertyId: str
 
       {/* Kept mounted once a price was asked for, so the details survive going back or a new price. */}
       {quote && (
-        <OfflineRequestForm rooms={stay.rooms} hidden={stage !== "guests"} busy={sending} blocked={expired || !accepted || pending !== null} headingId={`${headingId}-guests`} onBack={() => setStage("terms")} onSubmit={submit}>
+        <OfflineRequestForm rooms={stay.rooms} nationality={stay.residency} bank={bank} total={formatMinor(quote.data.total_minor, quote.data.currency)} hidden={stage !== "guests"} busy={sending} blocked={expired || !accepted || pending !== null} headingId={`${headingId}-guests`} onBack={() => setStage("terms")} onSubmit={submit}>
           {stage === "guests" && (expired ? refresh : failureNote)}
         </OfflineRequestForm>
       )}
@@ -310,6 +324,8 @@ function Offer({ offer, eager, busy, disabled, onChoose }: { offer: OfflineCard;
         {offer.max_adults !== null && (
           <p className={styles.muted}>{t(`Max adults: ${offer.max_adults}`, `أقصى عدد بالغين: ${offer.max_adults}`)}{offer.max_children !== null && t(` · Max children: ${offer.max_children}`, ` · أقصى عدد أطفال: ${offer.max_children}`)}{offer.max_child_age !== null && !!offer.max_children && t(` · Child age up to ${offer.max_child_age}`, ` · عمر الطفل حتى ${offer.max_child_age}`)}</p>
         )}
+        {offer.amenities.length > 0 && <ul className={styles.amenities} aria-label={t("Amenities", "المرافق")}>{offer.amenities.slice(0, 8).map((name) => <li key={name}><bdi>{name}</bdi></li>)}</ul>}
+        <p className={styles.price} data-offline-offer-price><strong><bdi dir="ltr">{formatMinor(offer.price_minor, offer.currency)}</bdi></strong><small>{t("Total for the stay", "الإجمالي للإقامة")}</small></p>
         <button type="button" className="button button--primary" disabled={disabled} aria-describedby={titleId} onClick={onChoose}>{busy ? t("Loading…", "جارٍ التحميل…") : t("View terms and request", "عرض الشروط والطلب")}</button>
         {!offer.booking_enabled && <p className={styles.muted}>{t("This offer can't be requested right now.", "لا يمكن طلب هذا العرض حاليًا.")}</p>}
       </div>

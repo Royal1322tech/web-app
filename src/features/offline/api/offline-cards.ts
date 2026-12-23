@@ -39,6 +39,8 @@ export const offlineCardSchema = z.object({
   max_child_age: count,
   image: z.unknown(),
   photos: z.array(z.unknown()).catch([]),
+  amenities: z.array(z.unknown()).catch([]).transform((items) => items.flatMap((item) => { const label = typeof item === "string" ? item : (item as { name?: unknown } | null)?.name; return typeof label === "string" && label.trim() ? [label.trim()] : []; })),
+  confirmation_mode: text,
   price_minor: z.number().int().nonnegative(),
   currency: z.string().regex(/^[A-Z]{3}$/),
   booking_enabled: z.boolean().catch(false),
@@ -60,6 +62,9 @@ export interface OfflineDeal {
   roomName: string | null;
   board: string | null;
   photoId: string | null;
+  /** The cheapest matching offer's total in minor units (USD cents), as the backend priced it. */
+  priceMinor: number;
+  currency: string;
 }
 
 /** Map markers carry no price. */

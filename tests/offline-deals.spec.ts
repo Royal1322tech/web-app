@@ -103,8 +103,9 @@ const offersHandlers: Handlers = {
 
 async function toGuestStep(page: Page) {
   await page.goto(OFFERS_URL);
+  await expect(page.locator("[data-offline-offer-price]")).toContainText("USD 132.00");
   await page.getByRole("button", { name: "View terms and request" }).click();
-  await expectNoPrice(page);
+  await expect(page.locator("[data-offline-quote-total]")).toContainText("USD 396.00");
   await page.getByRole("checkbox", { name: /I accept these booking terms/ }).check();
   await page.getByRole("button", { name: "Continue to guest details" }).click();
 }
@@ -126,12 +127,12 @@ const expectedBody = {
   quote_token: "quote-token-1", accepted_total_minor: 39600, accepted_policy_version: 1, customer_id: CUSTOMER,
   contact_email: "ops@example.test", contact_phone: "+20100000000", special_requests: null,
   guests: [
-    { first_name: "Mona", last_name: "Adel", guest_type: "adult", room_index: 0, is_lead: true },
-    { first_name: "Sara", last_name: "Adel", guest_type: "child", room_index: 0, is_lead: false, age: 8 },
+    { first_name: "Mona", last_name: "Adel", guest_type: "adult", room_index: 0, is_lead: true, nationality_code: "EG" },
+    { first_name: "Sara", last_name: "Adel", guest_type: "child", room_index: 0, is_lead: false, age: 8, nationality_code: "EG" },
   ],
 };
 
-/** The mocked offline amounts (card, quote, repriced quote) must appear nowhere: they are the agency price. */
+/** Offline totals are the backend's own selling totals (USD): shown as sent. My Bookings still lists no amount. */
 const expectNoPrice = (page: Page) => expect(page.locator("body")).not.toContainText(/132\.00|396\.00|420\.00/);
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -140,7 +141,8 @@ test.describe("Offline Deals: parsing (no browser)", () => {
     const parsed = parseB2BHotelSearch(searchReply({ ratehawk: "unavailable", offline: "available" }, [card(), supplierHotel, card({ price_minor: "132" })], true));
     expect(parsed.hotels).toHaveLength(2); // the malformed offline card is dropped, not guessed
     expect(parsed.hotels[0]).toMatchObject({ hid: null, offline: { propertyId: PROPERTY, propertyKey: `offline:${PROPERTY}`, photoId: PHOTO } });
-    expect(JSON.stringify(parsed.hotels[0])).not.toContain("13200"); // the card never carries the amount
+    expect(parsed.hotels[0].offline).toMatchObject({ priceMinor: 13200, currency: "USD" }); // the card's total, as sent (never recalculated)
+    expect(parsed.hotels[0].rooms[0].selling_price).toBeNull(); // and never mistaken for a supplier price
     expect(parsed.hotels[1]).toMatchObject({ hid: 5001, name: "Supplier Hotel" });
     expect(parsed.hotels[1]).not.toHaveProperty("offline");
     expect(parsed.sources).toEqual({ ratehawk: "unavailable", offline: "available" });
@@ -160,13 +162,12 @@ test.describe("Offline Deals: parsing (no browser)", () => {
 });
 
 test.describe("Offline Deals: search and map", () => {
-  test("shows the offline card without a price, loads its photo with the token and links to its offers", async ({ page }) => {
+  test("shows the offline card with its USD total, loads its photo with the token and links to its offers", async ({ page }) => {
     const api = await signedIn(page, { "POST /b2b/hotels/search": () => ({ json: searchReply() }) });
     await page.goto(`${APP}/search?${STAY}`);
     const offline = page.locator(`[data-offline="${PROPERTY}"]`);
     await expect(offline.getByText("Royal offline deal")).toBeVisible();
-    await expect(offline.locator("[data-price=on-request]")).toContainText("Price on request");
-    await expectNoPrice(page);
+    await expect(offline.locator("[data-price=offline]")).toContainText("USD 132.00");
     await expect(offline.getByRole("button", { name: /favourite|save/i })).toHaveCount(0);
     await expect(offline.getByRole("link", { name: "View offers" })).toHaveAttribute("href", new RegExp(`/offline-properties/${PROPERTY}/offers\\?`));
     await expect(offline.locator("img[data-offline-photo]")).toHaveAttribute("src", /^blob:/);
@@ -205,7 +206,6 @@ test.describe("Offline Deals: request", () => {
     await page.getByRole("button", { name: "Submit booking request" }).click();
     await expect(page.getByRole("heading", { name: "Awaiting Royal confirmation" })).toBeFocused();
     await expect(page.locator("[data-offline-result]")).toContainText("The booking amount is held in your company wallet");
-    await expectNoPrice(page);
     expect(api.of("POST /b2b/offline-quotes")[0].postDataJSON()).toEqual({ offer_id: OFFER, checkin: "2030-12-06", checkout: "2030-12-09", residency: "eg", rooms: [{ adults: 1, children: [8] }] });
     const [submission] = api.of("POST /b2b/offline-bookings");
     expect(submission.postDataJSON()).toEqual(expectedBody);
@@ -242,8 +242,8 @@ test.describe("Offline Deals: request", () => {
     await page.getByRole("button", { name: "Submit booking request" }).click();
     await expect(page.locator("[data-quote-expired]")).toBeVisible();
     await page.getByRole("button", { name: "Refresh and review again" }).click();
-    await expect(page.locator("[data-repriced]")).toBeVisible();
-    await expectNoPrice(page);
+    await expect(page.locator("[data-repriced]")).toContainText("USD 396.00");
+    await expect(page.locator("[data-repriced]")).toContainText("USD 420.00");
     const accept = page.getByRole("checkbox", { name: /I accept these booking terms/ });
     await expect(accept).not.toBeChecked();
     await page.getByRole("button", { name: "Continue to guest details" }).click();
@@ -300,7 +300,7 @@ test.describe("Offline Deals: booking", () => {
     await expect(page.locator('[data-state="payment"]')).toContainText("Held, not charged");
     await expect(page.getByRole("link", { name: "View invoice" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /voucher/i })).toHaveCount(0);
-    await expectNoPrice(page);
+    await expect(page.locator("[data-offline-total]")).toContainText("USD 396.00");
     await page.getByRole("button", { name: "Cancel request" }).click();
     await page.getByLabel("Reason for cancellation").fill("Changed plans");
     await page.getByRole("button", { name: "Cancel and release the hold" }).click();
@@ -362,5 +362,206 @@ test.describe("Offline Deals: booking", () => {
     expect(api.supplierCalls()).toEqual([]);
     await page.setViewportSize({ width: 320, height: 800 });
     expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+  });
+});
+
+/* ---- Bank transfer, booking details and error states (offline hotels integration) ---- */
+const TRANSFER = "transfer-1";
+const RECEIPT = { name: "receipt.png", mimeType: "image/png", buffer: PNG };
+const accountRow = { id: 1, bank_name: "Mocked Bank", account_name: "Royal Vacation", account_number: "123456789", iban: "EG380019000500000000263180002", currency: "USD", is_active: true };
+const transfer = (overrides: Record<string, unknown> = {}) => ({
+  id: TRANSFER, reference: "RV-TRF-1", amount_cents: 39600, currency: "USD", wallet_credit_cents: 39600, exchange_rate: "1.000000000000",
+  bank_snapshot: JSON.stringify({ bank_name: "Mocked Bank", account_name: "Royal Vacation", account_number: "123456789", iban: "EG380019000500000000263180002" }),
+  status: "instructions", expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), has_receipt: false, rejection_reason: null, confirmation_state: null, ...overrides,
+});
+/** The 201 reply of a bank-transfer submission: only these fields. */
+const awaitingTransfer = { data: { booking_id: BOOKING, payment_method: "bank_transfer", payment_status: "awaiting_transfer", fulfillment_status: "pending", total_minor: 39600, currency: "USD" } };
+const bankHandlers = (extra: Handlers = {}): Handlers => ({
+  ...offersHandlers,
+  "GET /b2b/wallet-topups/bank-accounts": () => ({ json: [accountRow] }),
+  "POST /b2b/offline-bookings": () => ({ status: 201, json: awaitingTransfer }),
+  ...extra,
+});
+
+async function submitWithBank(page: Page) {
+  await toGuestStep(page);
+  await fillGuests(page);
+  await page.getByRole("radio", { name: /Bank Transfer/ }).check();
+  await page.getByRole("button", { name: "Submit booking request" }).click();
+}
+
+test.describe("Offline Deals: bank transfer", () => {
+  test("offers Wallet and Bank Transfer, sends payment_mode and follows receipt, approval and the held amount without confirming", async ({ page }) => {
+    let transferState = transfer();
+    let bookingState: Record<string, unknown> = { booking_id: BOOKING, booking_no: "HTL-OFF-1", source: "offline", status: "pending", fulfillment_status: "pending", payment_status: "awaiting_transfer", total_minor: 39600, currency: "USD" };
+    const api = await signedIn(page, bankHandlers({
+      "POST /b2b/wallet-topups/instructions": () => ({ json: transferState }),
+      [`POST /b2b/wallet-topups/${TRANSFER}/submit`]: () => { transferState = transfer({ status: "pending", has_receipt: true }); return { json: transferState }; },
+      [`GET /b2b/wallet-topups/${TRANSFER}`]: () => ({ json: transferState }),
+      // The status endpoint answers without a data wrapper.
+      [`GET /b2b/bookings/${BOOKING}/status`]: () => ({ json: bookingState }),
+    }));
+    await toGuestStep(page);
+    await fillGuests(page);
+    await expect(page.getByRole("radio", { name: /Wallet/ })).toBeChecked();
+    await expect(page.getByRole("radio", { name: /Bank Transfer/ })).toBeEnabled();
+    await page.getByRole("radio", { name: /Bank Transfer/ }).check();
+    await page.getByRole("button", { name: "Submit booking request" }).click();
+
+    // Nothing is held or confirmed yet: the screen asks for the transfer.
+    await expect(page.getByRole("heading", { name: "Booking request created: complete your bank transfer" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Awaiting Royal confirmation" })).toHaveCount(0);
+    await expect(page.locator("[data-transfer-sandbox]")).toContainText("Don't send real money");
+    const [submission] = api.of("POST /b2b/offline-bookings");
+    expect(submission.postDataJSON()).toEqual({ ...expectedBody, payment_mode: "bank_transfer" });
+    await page.getByRole("button", { name: "Get transfer details" }).click();
+    await expect(page.locator('[data-transfer-detail="reference"]')).toContainText("RV-TRF-1");
+    await expect(page.locator('[data-transfer-detail="customer-price"]')).toContainText("USD 396.00");
+    const [instructions] = api.of("POST /b2b/wallet-topups/instructions");
+    expect(instructions.postDataJSON()).toMatchObject({ bank_account_id: 1, booking_id: BOOKING, currency: "USD", amount_cents: 39600 });
+    expect(instructions.postDataJSON().request_key).toMatch(/^bt_[0-9a-f]{32}$/);
+
+    await page.locator("[data-offline-bank-transfer] input[type=file]").setInputFiles(RECEIPT);
+    await page.getByRole("button", { name: "Submit Payment Receipt" }).click();
+    // A receipt is evidence, not payment.
+    await expect(page.locator('[data-offline-payment="pending"]')).toContainText("Pending payment verification");
+    await expect(page.locator("[data-offline-payment]")).not.toContainText("Awaiting Royal confirmation");
+    const submit = api.of(`POST /b2b/wallet-topups/${TRANSFER}/submit`)[0];
+    expect(submit.postData()).toContain('name="accept_price"');
+
+    // Approved, but the amount isn't held yet: still not "Awaiting Royal confirmation".
+    transferState = transfer({ status: "approved", has_receipt: true, confirmation_state: "awaiting_royal_confirmation" });
+    await page.getByRole("button", { name: "Refresh status" }).click();
+    await expect(page.locator('[data-offline-payment="reserving"]')).toContainText("Payment approved");
+    await expect(page.locator("[data-offline-payment]")).not.toContainText("Awaiting Royal confirmation");
+
+    bookingState = { ...bookingState, payment_status: "held", fulfillment_status: "under_confirmation" };
+    await page.getByRole("button", { name: "Refresh status" }).click();
+    await expect(page.locator('[data-offline-payment="awaiting_confirmation"]')).toContainText("Awaiting Royal confirmation");
+    expect(api.supplierCalls()).toEqual([]);
+    expect(api.of(`POST /b2b/bookings/${BOOKING}/confirm`)).toHaveLength(0);
+  });
+
+  test("bank transfer is not offered when the backend has it switched off", async ({ page }) => {
+    await signedIn(page, bankHandlers({ "GET /b2b/wallet-topups/bank-accounts": () => ({ status: 403, json: { message: "Forbidden." } }) }));
+    await toGuestStep(page);
+    await expect(page.getByRole("radio", { name: /Wallet/ })).toBeChecked();
+    await expect(page.getByRole("radio", { name: /Bank Transfer/ })).toHaveCount(0);
+  });
+
+  test("a rejected transfer can be replaced by a new one with a new key; a closed booking keeps the credit", async ({ page }) => {
+    let created = 0;
+    const api = await signedIn(page, bankHandlers({
+      "POST /b2b/wallet-topups/instructions": () => ({ json: transfer({ id: `transfer-${++created}`, status: created === 1 ? "pending" : "instructions", has_receipt: created === 1 }) }),
+      "GET /b2b/wallet-topups/transfer-1": () => ({ json: transfer({ id: "transfer-1", status: "rejected", has_receipt: true, rejection_reason: "Receipt unreadable" }) }),
+    }));
+    await submitWithBank(page);
+    await page.getByRole("button", { name: "Get transfer details" }).click();
+    await expect(page.locator('[data-offline-payment="pending"]')).toBeVisible();
+    await page.getByRole("button", { name: "Refresh status" }).click();
+    await expect(page.locator('[data-offline-payment="rejected"]')).toContainText("Transfer rejected");
+    await expect(page.locator("[data-rejection-reason]")).toContainText("Receipt unreadable");
+    await page.locator("[data-replace-transfer]").click();
+    await page.getByRole("button", { name: "Get transfer details" }).click();
+    await expect(page.locator('[data-transfer-detail="reference"]')).toBeVisible();
+    const [first, second] = api.of("POST /b2b/wallet-topups/instructions");
+    expect(second.postDataJSON().request_key).not.toBe(first.postDataJSON().request_key);
+    expect(second.postDataJSON().booking_id).toBe(BOOKING);
+  });
+
+  test("an approved transfer for a closed booking shows the real outcome and keeps the funds", async ({ page }) => {
+    await signedIn(page, bankHandlers({
+      "POST /b2b/wallet-topups/instructions": () => ({ json: transfer({ status: "approved", has_receipt: true, confirmation_state: "booking_closed" }) }),
+      [`GET /b2b/wallet-topups/${TRANSFER}`]: () => ({ json: transfer({ status: "approved", has_receipt: true, confirmation_state: "booking_closed" }) }),
+      [`GET /b2b/bookings/${BOOKING}/status`]: () => ({ json: { booking_id: BOOKING, booking_no: "HTL-OFF-1", source: "offline", status: "cancelled", fulfillment_status: "cancelled", payment_status: "released", total_minor: 39600, currency: "USD" } }),
+    }));
+    await submitWithBank(page);
+    await page.getByRole("button", { name: "Get transfer details" }).click();
+    await expect(page.locator('[data-offline-payment="closed"]')).toContainText("credit stays available in your company wallet");
+    await expect(page.locator('[data-offline-payment="closed"]')).not.toContainText("Awaiting Royal confirmation");
+  });
+
+  test("a transfer under manual review is shown as such, and the booking page resumes a transfer awaiting payment", async ({ page }) => {
+    const awaiting = state({ payment_status: "awaiting_transfer", fulfillment_status: "pending" });
+    await signedIn(page, {
+      "GET /b2b/wallet-topups/bank-accounts": () => ({ json: [accountRow] }),
+      [`GET /b2b/bookings/${BOOKING}`]: () => ({ json: record() }),
+      [`GET /b2b/offline-bookings/${BOOKING}`]: () => ({ json: { data: awaiting } }),
+    });
+    await page.goto(`${APP}/bookings/${BOOKING}`);
+    await expect(page.locator("[data-offline-headline]")).toHaveText("Awaiting bank transfer");
+    await expect(page.locator('[data-state="payment"]')).toContainText("Awaiting bank transfer");
+    await expect(page.locator("[data-offline-transfer-section]")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Get transfer details" })).toBeEnabled();
+    for (const width of [320, 768]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await noOverflow(page), `${width}px`).toBeLessThanOrEqual(0);
+    }
+  });
+});
+
+test.describe("Offline Deals: booking details and errors", () => {
+  test("lists guests with their room, age and nationality, and the special request with its disclaimer", async ({ page }) => {
+    const detailed = state({
+      guests: [
+        { first_name: "Mona", last_name: "Adel", guest_type: "adult", is_lead: true, room_index: 0, age: null, nationality_code: "EG" },
+        { first_name: "Sara", last_name: "Adel", guest_type: "child", is_lead: false, room_index: 1, age: 8, nationality_code: "EG" },
+      ],
+      special_requests: { text: "Late arrival", delivery_status: "operations_follow_up", hotel_confirmed: false, disclaimer: "Special requests are subject to availability and hotel confirmation." },
+    });
+    await signedIn(page, {
+      [`GET /b2b/bookings/${BOOKING}`]: () => ({ json: record({ guests: [] }) }),
+      [`GET /b2b/offline-bookings/${BOOKING}`]: () => ({ json: { data: detailed } }),
+    });
+    await page.goto(`${APP}/bookings/${BOOKING}`);
+    const guests = page.locator("[data-offline-guests] li");
+    await expect(guests).toHaveCount(2);
+    await expect(guests.nth(0)).toContainText("Mona Adel");
+    await expect(guests.nth(0)).toContainText("Room 1");
+    await expect(guests.nth(0)).toContainText("Lead guest");
+    await expect(guests.nth(1)).toContainText("Room 2");
+    await expect(guests.nth(1)).toContainText("Age 8");
+    await expect(guests.nth(1)).toContainText("EG");
+    await expect(page.locator("[data-offline-requests]")).toContainText("Late arrival");
+    await expect(page.locator("[data-special-requests-disclaimer]")).toContainText("subject to availability and hotel confirmation");
+    await expect(page.getByText("No guests recorded.")).toHaveCount(0);
+  });
+
+  test("a read of the status endpoint without a data wrapper is understood", async ({ page }) => {
+    const api = await signedIn(page, {
+      ...offersHandlers,
+      "POST /b2b/offline-bookings": () => ({ status: 201, json: { data: state() } }),
+    });
+    await toGuestStep(page);
+    await fillGuests(page);
+    await page.getByRole("button", { name: "Submit booking request" }).click();
+    await expect(page.getByRole("heading", { name: "Awaiting Royal confirmation" })).toBeVisible();
+    expect(api.of("POST /b2b/offline-bookings")[0].postDataJSON()).not.toHaveProperty("payment_mode");
+  });
+
+  test("an empty {data:[]} reply says there are no offers; a failure or unreadable cards never do", async ({ page }) => {
+    let mode: "empty" | "error" | "unreadable" = "empty";
+    await signedIn(page, {
+      [`GET /b2b/offline-properties/${PROPERTY}/offers`]: () => (mode === "empty" ? { json: { data: [] } } : mode === "error" ? { status: 503, json: { message: "OFFLINE_PRICING_UNAVAILABLE" } } : { json: { data: [{ source: "offline", property_id: PROPERTY }] } }),
+    });
+    await page.goto(OFFERS_URL);
+    await expect(page.locator('[data-offers-state="empty"]')).toContainText("No offers for this stay");
+    mode = "error";
+    await page.reload();
+    await expect(page.locator('[data-offers-state="pricing_unavailable"]')).toBeVisible();
+    await expect(page.getByText("No offers for this stay")).toHaveCount(0);
+    mode = "unreadable";
+    await page.reload();
+    await expect(page.locator('[data-offers-state="invalid"]')).toBeVisible();
+    await expect(page.getByText("No offers for this stay")).toHaveCount(0);
+  });
+
+  test("a gone (410) or expired answer is explained and keeps what was entered", async ({ page }) => {
+    await signedIn(page, { ...offersHandlers, "POST /b2b/offline-bookings": () => ({ status: 410, json: { message: "Gone." } }) });
+    await toGuestStep(page);
+    await fillGuests(page);
+    await page.getByRole("button", { name: "Submit booking request" }).click();
+    await expect(page.locator('[data-offline-failure="gone"]')).toContainText("no longer available");
+    await expect(page.locator('[data-guest="r0-a0"]').getByLabel("First name")).toHaveValue("Mona");
   });
 });

@@ -7,10 +7,11 @@ const label = (labels: Labels, value: string, t: T) => (labels[value] ? t(...lab
 export const AWAITING: [string, string] = ["Awaiting Royal confirmation", "بانتظار تأكيد رويال"];
 
 /** The one line that says where the request stands. Rejection is status "failed" + fulfilment "rejected". */
-export function offlineHeadline(booking: { status: string; fulfillment_status: string | null; cancellation_status?: string | null }, t: T): string {
+export function offlineHeadline(booking: { status: string; fulfillment_status: string | null; cancellation_status?: string | null; payment_status?: string | null }, t: T): string {
   if (booking.status === "cancelled") return t("Cancelled", "ملغى");
   if (booking.status === "failed") return booking.fulfillment_status === "rejected" ? t("Rejected by Royal", "رفضته رويال") : t("Failed", "فشل");
   if (booking.cancellation_status === "pending_admin_approval") return t("Cancellation awaiting Royal review", "الإلغاء بانتظار مراجعة رويال");
+  if (booking.status === "pending" && booking.payment_status === "awaiting_transfer") return t("Awaiting bank transfer", "بانتظار التحويل البنكي");
   if (booking.status === "confirmed" || booking.status === "completed") return t("Confirmed by Royal", "أكدته رويال");
   if (booking.fulfillment_status === "under_confirmation") return t("Royal is confirming with the hotel", "رويال تؤكد مع الفندق");
   return booking.status === "pending" ? t(...AWAITING) : booking.status;
@@ -18,7 +19,7 @@ export function offlineHeadline(booking: { status: string; fulfillment_status: s
 
 const statusLabels: Labels = { pending: ["Pending", "قيد الانتظار"], confirmed: ["Confirmed", "مؤكد"], completed: ["Completed", "مكتمل"], failed: ["Failed", "فشل"], cancelled: ["Cancelled", "ملغى"] };
 const fulfillmentLabels: Labels = { pending: ["Waiting for Royal", "بانتظار رويال"], under_confirmation: ["Under confirmation", "قيد التأكيد"], confirmed: ["Confirmed", "مؤكد"], rejected: ["Rejected", "مرفوض"], cancelled: ["Cancelled", "ملغى"] };
-const paymentLabels: Labels = { held: ["Held, not charged", "محجوز ولم يُخصم"], captured: ["Charged", "تم الخصم"], released: ["Hold released", "أُلغي الحجز على المبلغ"] };
+const paymentLabels: Labels = { awaiting_transfer: ["Awaiting bank transfer", "بانتظار التحويل البنكي"], held: ["Held, not charged", "محجوز ولم يُخصم"], captured: ["Charged", "تم الخصم"], released: ["Hold released", "أُلغي الحجز على المبلغ"] };
 const cancellationLabels: Labels = { pending_admin_approval: ["Awaiting Royal review", "بانتظار مراجعة رويال"], approved: ["Approved", "تمت الموافقة"], rejected: ["Rejected", "مرفوض"], completed: ["Completed", "اكتمل"] };
 const refundLabels: Labels = { pending_review: ["Under review", "قيد المراجعة"], approved: ["Approved, not yet in the wallet", "تمت الموافقة ولم يصل المحفظة بعد"], completed: ["Returned to the company wallet", "أُعيد إلى محفظة الشركة"], failed: ["Refund failed", "فشل الاسترداد"], not_applicable: ["Not applicable", "لا ينطبق"] };
 
