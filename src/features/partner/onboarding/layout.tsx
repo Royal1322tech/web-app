@@ -2,23 +2,28 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { CatalogShell } from "@/features/hotels/components/catalog-shell";
 import { useLocale } from "@/features/localization/locale-provider";
 import type { Bi } from "../types";
 import partnerStyles from "../partner.module.css";
 import styles from "./onboarding.module.css";
 
+/** The supplied originals (2172 x 724, no text in the pictures): the navy sky on the left carries the words. */
 export const heroImages = {
-  owner: { src: "/images/transportation/registration/hero-owner.webp", width: 2340, height: 642 },
-  agency: { src: "/images/transportation/registration/hero-agency-fleet.webp", width: 2746, height: 406 },
+  owner: { src: "/images/transportation/registration/hero-car-owner.webp", width: 2172, height: 724 },
+  agency: { src: "/images/transportation/registration/hero-agency-partner.webp", width: 2172, height: 724 },
 } as const;
 
-/** The panoramic banner: a navy sky line on the left for the words, the vehicle(s) on the right, a curved lower edge with a gold accent. */
+/** The panoramic banner: the words on the navy sky at the start side, the people and vehicles on the other, a curved lower edge with a gold accent. */
 export function Hero({ variant, eyebrow, title, text, children }: { variant: "owner" | "agency"; eyebrow: string; title: string; text: string; children?: ReactNode }) {
   const image = variant === "agency" ? heroImages.agency : heroImages.owner;
   return (
     <section className={styles.hero} data-variant={variant} data-partner-hero>
-      <div className={styles.heroPicture}><img src={image.src} width={image.width} height={image.height} alt="" fetchPriority="high" decoding="async" /></div>
+      <div className={styles.heroPicture}>
+        {/* Phones and tablets show the right part (the people and the vehicles) at its own ratio; wide screens show it all. */}
+        <ResponsiveImage src={image.src} width={image.width} height={image.height} alt="" sizes="(max-width: 599px) 225vw, (max-width: 999px) 150vw, 100vw" eager fullFrame />
+      </div>
       <div className={styles.heroCopy}>
         <p className={styles.eyebrow}>{eyebrow}</p>
         <h1>{title}</h1>

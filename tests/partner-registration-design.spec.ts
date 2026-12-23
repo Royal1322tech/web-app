@@ -63,3 +63,33 @@ test("the registration pages render without errors in the console", async ({ pag
   await visit(page, "/transportation/applications");
   expect(errors.filter((text) => !/tile\.openstreetmap|Failed to load resource/.test(text))).toEqual([]);
 });
+
+const heroCopy = {
+  owner: { path: "/transportation/add-your-car/car-owner", image: "hero-car-owner", en: ["Become a Car Owner Partner", "List your vehicle with Royal Vacation, manage your availability, and receive transportation booking requests."], ar: ["انضم إلينا كمالك سيارة", "أضف سيارتك إلى رويال فاكيشن، وتحكم في مواعيد إتاحتها واستقبل طلبات حجز خدمات النقل."] },
+  agency: { path: "/transportation/add-your-car/travel-agency", image: "hero-agency-partner", en: ["Become an Agency Partner", "Register your company, manage your fleet and drivers, and grow your transportation business with Royal Vacation."], ar: ["انضم إلينا كشريك نقل", "سجّل شركتك، وأدر أسطول سياراتك وسائقيك، ووسّع نطاق أعمالك في خدمات النقل مع رويال فاكيشن."] },
+} as const;
+for (const [name, hero] of Object.entries(heroCopy)) {
+  for (const locale of ["en", "ar"] as const) {
+    test(`${name} ${locale}: hero uses the supplied original picture with its text as HTML`, async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem("royal-vacation.locale", value), locale);
+      await visit(page, hero.path);
+      const banner = page.locator("[data-partner-hero]");
+      await expect(banner.getByRole("heading", { level: 1 })).toHaveText(hero[locale][0]);
+      await expect(banner).toContainText(hero[locale][1]);
+      await expect(banner.locator("p").first()).toHaveText(locale === "ar" ? "شريك النقل" : "Transportation Partner");
+      const image = banner.locator("img");
+      await expect(image).toHaveAttribute("src", new RegExp(`${hero.image}\\.webp$`));
+      await expect(image).toHaveJSProperty("complete", true);
+      // The original is 2172 x 724 and keeps its width/height attributes, so the page doesn't shift as it loads.
+      await expect(image).toHaveAttribute("width", "2172");
+      await expect(image).toHaveAttribute("height", "724");
+      expect(await image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThanOrEqual(1024);
+      for (const width of [1920, 1440, 1280, 1024, 768, 390, 375, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await overflow(page), `overflow at ${width}px`).toBeLessThanOrEqual(0);
+        const available = await page.evaluate(() => document.documentElement.clientWidth);
+        await expect.poll(async () => (await image.boundingBox())?.width ?? 0, { message: `picture spans the banner at ${width}px` }).toBeGreaterThanOrEqual(available - 1);
+      }
+    });
+  }
+}

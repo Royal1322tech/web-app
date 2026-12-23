@@ -32,8 +32,8 @@ Cropped from the reference screenshots and the photograph supplied by the owner 
 
 | File | Source | Used for |
 |---|---|---|
-| `registration/hero-owner.webp` | Individual owner reference, hero (text area removed) | Individual owner hero |
-| `registration/hero-agency-fleet.webp` | Agency reference, hero (text area removed) | Agency hero |
+| `registration/hero-car-owner.webp` | Original 2172 x 724 picture supplied by the owner on 2026-12-23 (no text in it), WebP quality 92 | Car Owner hero |
+| `registration/hero-agency-partner.webp` | Original 2172 x 724 picture supplied by the owner on 2026-12-23 (no text in it), WebP quality 92 | Agency hero |
 | `registration/side-key.webp`, `side-headlight.webp`, `side-wheel.webp` | Individual owner references, side column | Side picture of steps 1 to 5 |
 | `landing/banner-comfort.webp` | The Dubai skyline photograph supplied with the landing request, cropped to 1080 x 560 | "Travel in Comfort" banner |
 

@@ -19,8 +19,11 @@ const whyJoin: [IconName, string, string][] = [["calendar", "Get Booking Request
 /** The registration page frame (compact hero) shared by the form, the result and the tracking pages. */
 export function OwnerShell({ kind = "owner", children }: { kind?: RegistrationKind; children: ReactNode }) {
   const { t } = useLocale();
-  const hero = <Hero variant={kind} eyebrow={t("Transportation partner", "شريك النقل")} title={t("Add Your Car", "أضف سيارتك")}
-    text={kind === "agency" ? t("Register your company and fleet on Royal Vacation to receive transportation bookings.", "سجّل شركتك وأسطولك على رويال فاكيشن لتلقي حجوزات النقل.") : t("Register as an individual vehicle owner and list your car on Royal Vacation to receive bookings.", "سجّل كمالك سيارة فرد وأضف سيارتك على رويال فاكيشن لتلقي الحجوزات.")} />;
+  const hero = kind === "agency"
+    ? <Hero variant="agency" eyebrow={t("Transportation Partner", "شريك النقل")} title={t("Become an Agency Partner", "انضم إلينا كشريك نقل")}
+      text={t("Register your company, manage your fleet and drivers, and grow your transportation business with Royal Vacation.", "سجّل شركتك، وأدر أسطول سياراتك وسائقيك، ووسّع نطاق أعمالك في خدمات النقل مع رويال فاكيشن.")} />
+    : <Hero variant="owner" eyebrow={t("Transportation Partner", "شريك النقل")} title={t("Become a Car Owner Partner", "انضم إلينا كمالك سيارة")}
+      text={t("List your vehicle with Royal Vacation, manage your availability, and receive transportation booking requests.", "أضف سيارتك إلى رويال فاكيشن، وتحكم في مواعيد إتاحتها واستقبل طلبات حجز خدمات النقل.")} />;
   return <Shell variant={kind} hero={hero}>{children}</Shell>;
 }
 
