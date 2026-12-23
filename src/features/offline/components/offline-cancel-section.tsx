@@ -86,7 +86,9 @@ export function OfflineCancelSection({ booking, onChanged, onStale }: { booking:
     <section className={styles.card} data-offline-cancellation={before ? "pending" : "confirmed"}>
       <h3>{before ? t("Cancel this request", "إلغاء هذا الطلب") : t("Cancel this booking", "إلغاء هذا الحجز")}</h3>
       <p>{before
-        ? t("Royal hasn't confirmed yet. Cancelling releases the held amount immediately.", "لم تؤكد رويال بعد. الإلغاء يرفع الحجز عن المبلغ فورًا.")
+        ? booking.payment_status === "awaiting_transfer"
+          ? t("Nothing is held yet. Cancelling closes this request; don't send a transfer for it afterwards.", "لم يُحجز شيء بعد. الإلغاء يغلق هذا الطلب؛ لا ترسل تحويلًا له بعد ذلك.")
+          : t("Royal hasn't confirmed yet. Cancelling releases the held amount immediately.", "لم تؤكد رويال بعد. الإلغاء يرفع الحجز عن المبلغ فورًا.")
         : t("This booking is confirmed. Royal reviews every cancellation and decides any refund.", "هذا الحجز مؤكد. تراجع رويال كل طلب إلغاء وتحدد أي استرداد.")}</p>
       {booking.cancellation_status === "rejected" && <p role="status">{t("Royal rejected the last cancellation request.", "رفضت رويال طلب الإلغاء السابق.")}</p>}
       {failure && <p className="field-error" role="alert" data-cancel-failure={failure}>{t(...offlineFailureText[failure])}</p>}
@@ -126,7 +128,7 @@ export function OfflineCancelSection({ booking, onChanged, onStale }: { booking:
             </>
           )}
           <div className={styles.actions}>
-            {permitted && <button type="submit" className="button button--primary" disabled={busy}>{busy ? t("Sending…", "جارٍ الإرسال…") : before ? t("Cancel and release the hold", "إلغاء ورفع الحجز عن المبلغ") : t("Send for Royal review", "إرسال لمراجعة رويال")}</button>}
+            {permitted && <button type="submit" className="button button--primary" disabled={busy}>{busy ? t("Sending…", "جارٍ الإرسال…") : before ? booking.payment_status === "awaiting_transfer" ? t("Cancel this request", "إلغاء هذا الطلب") : t("Cancel and release the hold", "إلغاء ورفع الحجز عن المبلغ") : t("Send for Royal review", "إرسال لمراجعة رويال")}</button>}
             {after && failure && !terms && <button type="button" className="button button--outline" onClick={() => { setFailure(null); void loadTerms(); }}>{t("Try again", "حاول مرة أخرى")}</button>}
             <button type="button" className="button button--outline" disabled={busy} onClick={() => setOpen(false)}>{t("Keep the booking", "الإبقاء على الحجز")}</button>
           </div>

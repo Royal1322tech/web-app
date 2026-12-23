@@ -5,6 +5,9 @@ import { b2bSession, useB2BSession } from "@/features/auth/b2b-session";
 import { announceFinanceChange, confirmationView, getBookingConfirmation, type BookingConfirmation, type ConfirmationView } from "@/features/bookings/live/b2b-booking-confirm";
 import confirmStyles from "@/features/bookings/live/booking-confirm.module.css";
 import { useLocale } from "@/features/localization/locale-provider";
+import { getOfflineBookingStatus, type OfflineBooking } from "@/features/offline/api/b2b-offline";
+import { OfflinePaymentStatus } from "@/features/offline/components/offline-payment-status";
+import { isOfflineSettled, offlineTransferView, type SubmittedTransfer } from "@/features/offline/offline-transfer-progress";
 import { ApiError } from "@/lib/api/client";
 import { formatMoney } from "@/lib/money";
 import {
@@ -80,7 +83,7 @@ const failureOf = (error: unknown): Failure => ({
  * The bank transfer for one booking draft: request, bank details, receipt, then the Admin review
  * and the booking's own status. It never confirms a booking.
  */
-export function BankTransferPanel({ bookingId, amount, customerTotal, currency: draftCurrency, checkout, bankAccountId, context, onRefreshRates, onViewChange, onStatusChange }: {
+export function BankTransferPanel({ bookingId, amount, customerTotal, currency: draftCurrency, checkout, bankAccountId, context, offline, onRefreshRates, onViewChange, onStatusChange }: {
   bookingId: string;
   /** The amount the request is created for, as the draft gave it. It's the agency price: never render it. */
   amount: string | null;
@@ -96,6 +99,11 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency: 
   bankAccountId: number | null;
   /** Names the booking on the result screen; what's missing is left out. */
   context?: Partial<PaymentContext>;
+  /**
+   * A Royal offline booking (not a supplier draft): after an approval the booking is read from the status endpoint
+   * (never confirmed by the client), and a rejected transfer can be replaced by a new one for the same booking.
+   */
+  offline?: { onReplace: () => void };
   onRefreshRates?: () => void;
   /** Told the booking's state once it's read after an approval, e.g. to show a Result step. */
   onViewChange?: (view: ConfirmationView) => void;
@@ -112,6 +120,7 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency: 
   const record = useRef<TransferRecord | null>(scope ? readTransferRecord(scope, bookingId) : null);
   const [transfer, setTransfer] = useState<Transfer | null>(null);
   const [booking, setBooking] = useState<BookingConfirmation | null>(null);
+  const [offlineBooking, setOfflineBooking] = useState<OfflineBooking | null>(null);
   const [failure, setFailure] = useState<Failure | null>(() => (isBankTransferDisabled() ? { kind: "disabled" } : null));
   const [busy, setBusy] = useState<"request" | "submit" | "status" | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -151,8 +160,13 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency: 
       if (signal.current?.aborted) return;
       show(next);
       if (next.status === "approved") {
-        const state = await getBookingConfirmation(bookingId, { token, locale: lang, signal: signal.current });
-        if (!signal.current?.aborted) setBooking(state);
+        if (offline) {
+          const state = await getOfflineBookingStatus(bookingId, { token, locale: lang, signal: signal.current });
+          if (!signal.current?.aborted) setOfflineBooking(state);
+        } else {
+          const state = await getBookingConfirmation(bookingId, { token, locale: lang, signal: signal.current });
+          if (!signal.current?.aborted) setBooking(state);
+        }
       }
     } catch (error) {
       if (signal.current?.aborted) return;
@@ -165,7 +179,7 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency: 
       pending.current = false;
       if (!signal.current?.aborted) setBusy(null);
     }
-  }, [bookingId, lang, show]);
+  }, [bookingId, lang, offline, show]);
 
   /** Creates the request, or repeats an unanswered one with the same key and payload. */
   const request = useCallback(async () => {
@@ -184,7 +198,7 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency: 
     setFailure(null);
     try {
       const next = await createTransfer(
-        { bank_account_id: current.bankAccountId, booking_id: bookingId, amount_cents: current.amountCents, request_key: current.requestKey, ...(current.currency !== "USD" ? { currency: current.currency } : {}) },
+        { bank_account_id: current.bankAccountId, booking_id: bookingId, amount_cents: current.amountCents, request_key: current.requestKey, ...(offline || current.currency !== "USD" ? { currency: current.currency } : {}) },
         { token, locale: lang, signal: signal.current },
       );
       if (signal.current?.aborted) return;
@@ -203,7 +217,7 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency: 
       pending.current = false;
       if (!signal.current?.aborted) setBusy(null);
     }
-  }, [amount, bankAccountId, bookingId, checkout, currency, lang, remember, show]);
+  }, [amount, bankAccountId, bookingId, checkout, currency, lang, offline, remember, show]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -223,10 +237,13 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency: 
 
   const status = transfer?.status ?? null;
   const view = booking ? confirmationView(booking.status, booking.confirmation_state) : null;
+  const offlineView = offline && transfer && transfer.status !== "instructions" ? offlineTransferView(transfer as SubmittedTransfer, offlineBooking) : null;
   useEffect(() => { if (view) onViewChange?.(view); }, [view, onViewChange]);
   useEffect(() => { if (status) onStatusChange?.(status); }, [status, onStatusChange]);
   const waitUntil = failure?.retryAt ?? 0;
-  const watching = status === "pending" || (status === "approved" && view !== "confirmed" && view !== "failed");
+  const watching = offline
+    ? status === "pending" || (status === "approved" && !(offlineView && isOfflineSettled(offlineView)))
+    : status === "pending" || (status === "approved" && view !== "confirmed" && view !== "failed");
   const polling = watching && now < pollUntil;
   useEffect(() => {
     if (!polling) return;
@@ -332,7 +349,11 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency: 
         </div>
       )}
 
-      {submitted && (
+      {submitted && offline && (
+        <OfflinePaymentStatus transfer={submitted} booking={offlineBooking} customerPrice={customerPrice} walletCredit={walletCredit} bookingHref={screenContext.bookingHref} busy={busy === "status"} onRefresh={() => void refresh()} onReplace={offline.onReplace} />
+      )}
+
+      {submitted && !offline && (
         <PaymentStatusScreen transfer={submitted} view={view} customerPrice={customerPrice} currency={currency} payment={booking?.payment ?? null} confirmedAt={booking?.confirmed_at ?? null} bookingId={bookingId} context={screenContext} busy={busy === "status"} onRefresh={() => void refresh()} />
       )}
 
@@ -376,10 +397,12 @@ export function BankTransferPanel({ bookingId, amount, customerTotal, currency: 
 
       {expired && (
         <p className={confirmStyles.warning} role="alert" data-transfer-expired>
-          {t(...failureText.expired)}
-          {onRefreshRates
-            ? <button type="button" className="button button--outline" onClick={onRefreshRates}>{t("Refresh rates", "تحديث الأسعار")}</button>
-            : <Link to="/search">{t("Search again", "ابحث مرة أخرى")}</Link>}
+          {offline ? t("These transfer details have expired. Get new ones to continue.", "انتهت صلاحية بيانات التحويل هذه. احصل على بيانات جديدة للمتابعة.") : t(...failureText.expired)}
+          {offline
+            ? <button type="button" className="button button--outline" data-replace-transfer onClick={offline.onReplace}>{t("Get new transfer details", "الحصول على بيانات تحويل جديدة")}</button>
+            : onRefreshRates
+              ? <button type="button" className="button button--outline" onClick={onRefreshRates}>{t("Refresh rates", "تحديث الأسعار")}</button>
+              : <Link to="/search">{t("Search again", "ابحث مرة أخرى")}</Link>}
         </p>
       )}
 

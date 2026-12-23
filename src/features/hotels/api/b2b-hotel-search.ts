@@ -200,7 +200,7 @@ function offlineHotel(value: unknown): B2BHotel[] {
     result_index: null, hid: null, is_favorite: null, name: card.name, address: card.address, stars: card.stars, image: null,
     latitude: card.latitude, longitude: card.longitude, pricing_status: null, booking_enabled: card.booking_enabled,
     rooms: [{ room_name: card.room_name, meal_name: card.board, has_breakfast: board === "breakfast" ? true : board === "nomeal" || board === "room-only" ? false : null, bedding_type: null, selling_price: null, booking_enabled: card.booking_enabled }],
-    offline: { propertyId: card.property_id, offerId: card.offer_id, propertyKey: card.property_key, roomName: card.room_name, board: card.board, photoId: card.photoIds[0] ?? null },
+    offline: { propertyId: card.property_id, offerId: card.offer_id, propertyKey: card.property_key, roomName: card.room_name, board: card.board, photoId: card.photoIds[0] ?? null, priceMinor: card.price_minor, currency: card.currency },
   }];
 }
 

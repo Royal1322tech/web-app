@@ -7,6 +7,7 @@ import { bookingAllowed, breakfastAvailability, hotelImageUrl, mealLabel, roomOp
 import styles from "./live-hotel-card.module.css";
 import { ViewLocationButton } from "./view-location-button";
 import { HeartButton } from "@/features/favourites/heart-button";
+import { formatMinor } from "@/features/offline/api/b2b-offline";
 import { OfflinePhoto } from "@/features/offline/components/offline-photo";
 
 type ResultFlags = Pick<B2BHotelSearchResult, "pricingVerified" | "bookingEnabled" | "currency">;
@@ -37,7 +38,7 @@ export function LiveHotelCard({ hotel, result, variant = "full", eager = false, 
   const [imageFailed, setImageFailed] = useState(false);
   const image = imageFailed ? null : hotelImageUrl(hotel.image);
   const offline = hotel.offline;
-  // Offline amounts are the company's wallet hold (agency price), so no offline price is ever shown.
+  // An offline card's price is the offer's total in its own currency (USD), exactly as the backend priced it.
   const price = offline ? null : verifiedPrice(hotel, result);
   const options = roomOptions(hotel.rooms);
   const breakfast = breakfastAvailability(hotel.rooms);
@@ -100,8 +101,13 @@ export function LiveHotelCard({ hotel, result, variant = "full", eager = false, 
       </div>
 
       <footer className={styles.footer}>
-        <div className={styles.price} data-price={price ? "verified" : "on-request"}>
-          {price ? (
+        <div className={styles.price} data-price={offline ? "offline" : price ? "verified" : "on-request"}>
+          {offline ? (
+            <>
+              <small>{t("From", "من")}</small>
+              <strong><bdi dir="ltr">{formatMinor(offline.priceMinor, offline.currency)}</bdi></strong>
+            </>
+          ) : price ? (
             <>
               <small>{t("From", "من")}</small>
               <strong><bdi>{new Intl.NumberFormat(locale, { style: "currency", currency: price.currency }).format(price.amount)}</bdi></strong>

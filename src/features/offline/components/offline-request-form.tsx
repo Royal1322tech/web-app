@@ -7,8 +7,9 @@ import { CustomerPicker, validateCustomerChoice, type CustomerChoice, type Custo
 import { newCustomerBody } from "@/features/customers/b2b-customers";
 import { SPECIAL_REQUESTS_MAX, guestSlots, isContactPhone, isEmail, specialRequestsLength } from "@/features/hotels/api/b2b-booking-draft";
 import { useLocale } from "@/features/localization/locale-provider";
-import type { OfflineSubmission, StayRoom } from "../api/b2b-offline";
+import type { OfflinePaymentMode, OfflineSubmission, StayRoom } from "../api/b2b-offline";
 import styles from "@/features/hotels/components/hotel-rooms-page.module.css";
+import cls from "./offline.module.css";
 
 /** The offline contract's guest name limit (first and last name). */
 const NAME_MAX = 100;
@@ -22,8 +23,14 @@ type ContactErrors = { email?: string; phone?: string };
  * Guest and contact details, the same step as supplier bookings. It stays mounted while the price or
  * terms are refreshed, so nothing entered is lost. Submitting returns the server's field errors, if any.
  */
-export function OfflineRequestForm({ rooms, hidden, busy, blocked, headingId, onBack, onSubmit, children }: {
+export function OfflineRequestForm({ rooms, nationality, bank, total, hidden, busy, blocked, headingId, onBack, onSubmit, children }: {
   rooms: StayRoom[];
+  /** The stay's nationality (two letters), sent as each guest's `nationality_code`. */
+  nationality: string;
+  /** Bank transfer is offered only when the backend's bank accounts are available for USD. */
+  bank: "ready" | "checking" | "unavailable";
+  /** The quote's total as the backend priced it, shown beside the payment choice. */
+  total: string;
   hidden: boolean;
   busy: boolean;
   /** An earlier request's outcome is unknown, or the price has expired: nothing new may be sent. */
@@ -47,6 +54,8 @@ export function OfflineRequestForm({ rooms, hidden, busy, blocked, headingId, on
   const [customer, setCustomer] = useState<CustomerChoice>({ mode: "existing", customer: null });
   const [customerErrors, setCustomerErrors] = useState<CustomerErrors>({});
   const [requests, setRequests] = useState<SpecialRequestsValue>(emptySpecialRequests);
+  const [method, setMethod] = useState<OfflinePaymentMode>("pay_now");
+  const chosen: OfflinePaymentMode = method === "bank_transfer" && bank === "ready" ? "bank_transfer" : "pay_now";
   const [requestsErrors, setRequestsErrors] = useState<string[]>([]);
 
   const focus = (selector: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus());
@@ -60,7 +69,7 @@ export function OfflineRequestForm({ rooms, hidden, busy, blocked, headingId, on
       const first = (names[slot.key]?.first ?? "").trim(), last = (names[slot.key]?.last ?? "").trim();
       const issue = { first: nameIssue(first, t("Enter the first name.", "أدخل الاسم الأول.")), last: nameIssue(last, t("Enter the last name.", "أدخل اسم العائلة.")) };
       if (issue.first || issue.last) found[slot.key] = issue;
-      return { first_name: first, last_name: last, guest_type: slot.type, room_index: slot.room - 1, is_lead: slot.key === lead, ...(slot.type === "child" && slot.age !== undefined ? { age: slot.age } : {}) };
+      return { first_name: first, last_name: last, guest_type: slot.type, room_index: slot.room - 1, is_lead: slot.key === lead, nationality_code: nationality.toUpperCase(), ...(slot.type === "child" && slot.age !== undefined ? { age: slot.age } : {}) };
     });
     const email = contact.email.trim(), phone = contact.phone.trim();
     const foundContact: ContactErrors = {
@@ -86,6 +95,8 @@ export function OfflineRequestForm({ rooms, hidden, busy, blocked, headingId, on
       contact_phone: phone,
       special_requests: special,
       guests,
+      // The wallet flow stays exactly as before: payment_mode is sent only for a bank transfer.
+      ...(chosen === "bank_transfer" ? { payment_mode: chosen } : {}),
     });
     if (!fields) return;
     // The server's field errors, mapped to local wording (its own text isn't shown).
@@ -166,7 +177,22 @@ export function OfflineRequestForm({ rooms, hidden, busy, blocked, headingId, on
       ))}
       <SpecialRequestsField value={requests} onChange={(next) => { setRequests(next); setRequestsErrors([]); }} errors={requestsErrors} disabled={busy} textareaId={`${id}-requests`} />
       <p className={styles.requiredNote}><span aria-hidden="true">*</span> {t("Required", "مطلوب")}</p>
-      <p className={styles.note} data-hold-note>{t("Submitting holds the booking amount from your company wallet. It isn't charged until Royal confirms the booking.", "عند الإرسال يُحجز مبلغ الحجز من محفظة شركتك، ولا يُخصم حتى تؤكد رويال الحجز.")}</p>
+      <fieldset className={cls.methods} disabled={busy} data-payment-methods>
+        <legend>{t("Payment method", "طريقة الدفع")} <bdi dir="ltr" data-offline-total>{total}</bdi></legend>
+        <label className={cls.method} data-payment-method="wallet">
+          <input type="radio" name={`${id}-method`} checked={chosen === "pay_now"} onChange={() => setMethod("pay_now")} />
+          <span className={cls.methodText}>{t("Wallet", "المحفظة")}<small>{t("The total is held in your company wallet now and charged only when Royal confirms.", "يُحجز الإجمالي في محفظة شركتك الآن ولا يُخصم إلا عند تأكيد رويال.")}</small></span>
+        </label>
+        {bank !== "unavailable" && (
+          <label className={cls.method} data-payment-method="bank_transfer">
+            <input type="radio" name={`${id}-method`} checked={chosen === "bank_transfer"} disabled={bank !== "ready"} onChange={() => setMethod("bank_transfer")} />
+            <span className={cls.methodText}>{t("Bank Transfer", "تحويل بنكي")}<small>{bank === "ready" ? t("You transfer the total in USD and upload the receipt. Royal's finance team verifies it, then Royal confirms the booking.", "تحوّل الإجمالي بالدولار وترفع الإيصال. يتحقق الفريق المالي في رويال منه ثم تؤكد رويال الحجز.") : t("Checking whether bank transfer is available…", "جارٍ التحقق من توفر التحويل البنكي…")}</small></span>
+          </label>
+        )}
+      </fieldset>
+      <p className={styles.note} data-hold-note>{chosen === "bank_transfer"
+        ? t("Submitting creates the booking request. Nothing is held or charged until your transfer is verified; Royal then confirms the booking by hand.", "عند الإرسال يُنشأ طلب الحجز. لا يُحجز ولا يُخصم شيء حتى يتم التحقق من تحويلك، ثم تؤكد رويال الحجز يدويًا.")
+        : t("Submitting holds the booking amount from your company wallet. It isn't charged until Royal confirms the booking.", "عند الإرسال يُحجز مبلغ الحجز من محفظة شركتك، ولا يُخصم حتى تؤكد رويال الحجز.")}</p>
       {children}
       <div className={styles.stepActions}>
         <button type="button" className="button button--outline" disabled={busy} onClick={onBack}>{t("Back to terms", "العودة إلى الشروط")}</button>

@@ -43,6 +43,8 @@ const bookingSchema = z.object({
   /** "offline" for a Royal offline booking, which then carries its own fulfilment state. */
   source: text,
   fulfillment_status: text,
+  /** Offline bookings: awaiting_transfer | held | captured | released. */
+  payment_status: text,
   cancellation_status: text,
   hotel_name: text,
   /** The multi-currency settlement (selected currency and USD wallet charge); absent on historical and offline records. */
