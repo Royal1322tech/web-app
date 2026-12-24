@@ -58,6 +58,11 @@ export interface ApiRequestOptions<T> {
   body?: unknown;
   /** Sanctum personal access token, sent as a Bearer credential. */
   token?: string;
+  /**
+   * A Bearer credential that is not the B2B session (for example a Transportation application token).
+   * A 401 never signs the user out.
+   */
+  scopedToken?: string;
   locale?: "en" | "ar";
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -118,6 +123,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions<T>)
   const multipart = typeof FormData !== "undefined" && options.body instanceof FormData;
   if (options.body !== undefined && !multipart) headers.set("Content-Type", "application/json");
   if (options.token) headers.set("Authorization", `Bearer ${options.token}`);
+  else if (options.scopedToken) headers.set("Authorization", `Bearer ${options.scopedToken}`);
 
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);

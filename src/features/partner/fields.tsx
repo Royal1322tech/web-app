@@ -12,6 +12,8 @@ export const domId = (key: string) => `pf-${key.replaceAll(".", "-")}`;
 
 /** Where a field reads and writes: a flow's own answers, or one item of a repeatable list. */
 export interface Binding {
+  /** The registration this field belongs to, for fields whose files are uploaded to the server. */
+  flow?: FlowKey;
   values: Values;
   set: (id: string, value: string) => void;
   files: (id: string) => UploadedFile[];
@@ -19,13 +21,13 @@ export interface Binding {
   key: (id: string) => string;
 }
 export const flowBinding = (flow: FlowKey, values: Values, files: Record<string, UploadedFile[]>): Binding => ({
-  values, key: (id) => id,
+  flow, values, key: (id) => id,
   set: (id, value) => partner.setValue(flow, id, value),
   files: (id) => files[id] ?? [],
   setFiles: (id, list) => partner.setFiles(flow, id, list),
 });
 export const itemBinding = (flow: FlowKey, list: string, item: Item, files: Record<string, UploadedFile[]>): Binding => ({
-  values: item, key: (id) => `${list}.${item.id}.${id}`,
+  flow, values: item, key: (id) => `${list}.${item.id}.${id}`,
   set: (id, value) => partner.setItem(flow, list, item.id, id, value),
   files: (id) => files[`${list}.${item.id}.${id}`] ?? [],
   setFiles: (id, next) => partner.setFiles(flow, `${list}.${item.id}.${id}`, next),

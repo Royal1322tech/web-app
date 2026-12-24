@@ -3,17 +3,29 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
 import { domId, type Binding } from "../fields";
 import type { FieldDef, Translate, UploadedFile } from "../types";
-import { acceptedTypes, MAX_FILE_BYTES } from "../validate";
+import { acceptedTypes, uploadRules } from "../validate";
+import { expiryKey } from "../server/documents";
+import { retryUpload } from "../server/flow";
 import styles from "./onboarding.module.css";
 
 type Kind = keyof typeof acceptedTypes;
-/** Reads chosen files; wrong types or sizes are left out and explained. */
+/** Reads chosen files; wrong types or sizes (the server's limits) are left out and explained. */
 function readFiles(chosen: File[], kind: Kind, t: Translate): { files: UploadedFile[]; problem: string } {
-  const valid = chosen.filter((file) => (acceptedTypes[kind] as readonly string[]).includes(file.type) && file.size <= MAX_FILE_BYTES);
+  const rules = uploadRules(kind);
+  const valid = chosen.filter((file) => rules.types.includes(file.type) && file.size <= rules.maxBytes);
   const problem = valid.length < chosen.length
-    ? (kind === "images" ? t("Only JPG or PNG photos up to 10 MB are accepted.", "تُقبل صور JPG أو PNG حتى 10 ميجابايت فقط.") : t("Only PDF, JPG or PNG files up to 10 MB are accepted.", "تُقبل ملفات PDF أو JPG أو PNG حتى 10 ميجابايت فقط."))
+    ? (kind === "images" ? t(`Only ${rules.formats} photos up to ${rules.size} MB are accepted.`, `تُقبل صور ${rules.formats} حتى ${rules.size} ميجابايت فقط.`) : t(`Only ${rules.formats} files up to ${rules.size} MB are accepted.`, `تُقبل ملفات ${rules.formats} حتى ${rules.size} ميجابايت فقط.`))
     : "";
-  return { problem, files: valid.map((file) => ({ id: crypto.randomUUID(), name: file.name, size: file.size, image: file.type.startsWith("image/"), url: URL.createObjectURL(file) })) };
+  return { problem, files: valid.map((file) => ({ id: crypto.randomUUID(), name: file.name, size: file.size, image: file.type.startsWith("image/"), url: URL.createObjectURL(file), file, status: "queued" as const })) };
+}
+/** Where a chosen file stands with the server. */
+function UploadState({ file, retry }: { file: UploadedFile; retry?: () => void }) {
+  const { t } = useLocale();
+  if (!file.status) return null;
+  if (file.status === "uploading") return <span className={styles.uploadState} data-state="uploading" role="status"><span className={styles.progress} aria-hidden="true"><i /></span>{t("Uploading…", "جارٍ الرفع…")}</span>;
+  if (file.status === "done") return <span className={styles.uploadState} data-state="done" role="status"><Icon name="check" aria-hidden="true" />{t("Uploaded", "تم الرفع")}</span>;
+  if (file.status === "failed") return <span className={styles.uploadState} data-state="failed">{retry && <button type="button" className={styles.linkButton} onClick={retry}>{t("Try again", "حاول مرة أخرى")}</button>}</span>;
+  return <span className={styles.uploadState} data-state="queued" role="status"><Icon name="clock" aria-hidden="true" />{file.error ?? t("Waiting to upload", "بانتظار الرفع")}</span>;
 }
 
 interface Upload { id: string; kind: Kind; max: number; files: UploadedFile[]; onChange: (files: UploadedFile[]) => void }
@@ -37,7 +49,7 @@ function useUpload({ id, kind, max, files, onChange }: Upload) {
     t, over, setOver, problem, take,
     pick: (target: string | null = null) => { replace.current = target; input.current?.click(); },
     remove: (id: string) => { setProblem(""); onChange(files.filter((file) => file.id !== id)); },
-    input: <input ref={input} type="file" className={styles.fileInput} accept={acceptedTypes[kind].join(",")} multiple={max > 1} data-file-input={id} tabIndex={-1} aria-hidden="true"
+    input: <input ref={input} type="file" className={styles.fileInput} accept={uploadRules(kind).types.join(",")} multiple={max > 1} data-file-input={id} tabIndex={-1} aria-hidden="true"
       onChange={(event) => { take([...(event.target.files ?? [])]); event.target.value = ""; }} />,
   };
 }
@@ -56,8 +68,12 @@ export function FileDef({ field, binding, error }: { field: FieldDef; binding: B
   const files = binding.files(field.id);
   const u = useUpload({ id: key, kind, max, files, onChange: (next) => binding.setFiles(field.id, next) });
   const label = t(field.label.en, field.label.ar);
-  const hint = field.hint ? t(field.hint.en, field.hint.ar) : kind === "images" ? t("JPG or PNG, up to 10 MB", "JPG أو PNG حتى 10 ميجابايت") : t("JPG, PNG or PDF (up to 10 MB)", "JPG أو PNG أو PDF (حتى 10 ميجابايت)");
-  const message = u.problem || error;
+  const rules = uploadRules(kind);
+  const hint = field.hint ? t(field.hint.en, field.hint.ar) : t(`${rules.formats}, up to ${rules.size} MB`, `${rules.formats} حتى ${rules.size} ميجابايت`);
+  const failedFile = files.find((file) => file.status === "failed");
+  const message = u.problem || error || failedFile?.error;
+  const retry = (file: UploadedFile) => (binding.flow && file.status === "failed" ? () => retryUpload(binding.flow as NonNullable<typeof binding.flow>, key, file.id, t) : undefined);
+  const today = new Date().toISOString().slice(0, 10);
   const id = domId(key);
   const mark = field.optional ? <small> {t("(optional)", "(اختياري)")}</small> : <span className={styles.star} aria-hidden="true"> *</span>;
   const first = files[0];
@@ -72,7 +88,8 @@ export function FileDef({ field, binding, error }: { field: FieldDef; binding: B
         <div className={styles.photoText}>
           <strong>{label}{mark}</strong><span>{hint}</span>
           {first && <span className={styles.fileLine}><bdi>{first.name}</bdi></span>}
-          {first && <span className={styles.rowButtons}><button type="button" className={styles.linkButton} onClick={() => u.pick(first.id)}>{t("Replace", "استبدال")}</button><button type="button" className={styles.linkButton} data-danger="" onClick={() => u.remove(first.id)}>{t("Remove", "حذف")}</button></span>}
+          {first && <UploadState file={first} retry={retry(first)} />}
+          {first && <span className={styles.rowButtons}><button type="button" className={styles.linkButton} onClick={() => u.pick(first.id)}>{t("Replace", "استبدال")}</button>{first.status !== "done" && first.status !== "uploading" && <button type="button" className={styles.linkButton} data-danger="" onClick={() => u.remove(first.id)}>{t("Remove", "حذف")}</button>}</span>}
           {message && <p id={`${id}-error`} className={styles.error} role="alert">{message}</p>}
         </div>
       </div>
@@ -92,13 +109,20 @@ export function FileDef({ field, binding, error }: { field: FieldDef; binding: B
             <li key={file.id}>
               {file.image && !field.sensitive && max > 1 && <img src={file.url} alt="" width={36} height={36} />}
               <span className={styles.fileLine}><bdi>{file.name}</bdi> · {Math.max(1, Math.round(file.size / 1024))} {t("KB", "ك.ب")}</span>
+              <UploadState file={file} retry={retry(file)} />
               <span className={styles.rowButtons}>
-                <button type="button" className={styles.linkButton} onClick={() => u.pick(file.id)} aria-label={t(`Replace ${file.name}`, `استبدال ${file.name}`)}>{t("Replace", "استبدال")}</button>
-                <button type="button" className={styles.linkButton} data-danger="" onClick={() => u.remove(file.id)} aria-label={t(`Remove ${file.name}`, `حذف ${file.name}`)}>{t("Remove", "حذف")}</button>
+                {file.status !== "uploading" && <button type="button" className={styles.linkButton} onClick={() => u.pick(file.id)} aria-label={t(`Replace ${file.name}`, `استبدال ${file.name}`)}>{t("Replace", "استبدال")}</button>}
+                {file.status !== "done" && file.status !== "uploading" && <button type="button" className={styles.linkButton} data-danger="" onClick={() => u.remove(file.id)} aria-label={t(`Remove ${file.name}`, `حذف ${file.name}`)}>{t("Remove", "حذف")}</button>}
               </span>
             </li>
           ))}
         </ul>
+      )}
+      {field.expiry && files.length > 0 && (
+        <label className={styles.expiry}>
+          <span>{t("Expiry date", "تاريخ الانتهاء")}<span className={styles.star} aria-hidden="true"> *</span></span>
+          <input type="date" className="input" id={`${id}-expiry`} dir="ltr" min={today} value={binding.values[expiryKey(field.id)] ?? ""} onChange={(event) => binding.set(expiryKey(field.id), event.target.value)} aria-invalid={message ? true : undefined} data-expiry={field.id} />
+        </label>
       )}
       {files.length < max && (
         <button type="button" id={id} className={styles.uploadButton} onClick={() => u.pick(null)} aria-describedby={message ? `${id}-error` : undefined} aria-label={t(`${files.length ? "Add" : "Upload"} ${label}`, `${files.length ? "إضافة" : "رفع"} ${label}`)}>

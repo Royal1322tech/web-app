@@ -1,21 +1,26 @@
 import { useState } from "react";
-import { Icon, type IconName } from "@/components/ui/icon";
+import { Icon } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
 import { citiesForCountry, cityLabel } from "@/features/agency-registration/data/locations";
 import { cityChoices, countryName, currencyOptions, options } from "./data";
+import { deferredIds, SHOW_DEFERRED_FIELDS, withoutDeferred } from "./deferred";
+import { documentFields, isRequired, photoVisible } from "./server/documents";
+import { submit, useServer, syncLinks } from "./server/flow";
+import { agencyLinks, applicationRecord, closedFor, failedFiles, syncAgencyPartner, waitForUploads } from "./server/sync";
+import { localIssue } from "@/features/transportation-api/issues";
+import { uploadRules } from "./validate";
 import { domId } from "./fields";
 import styles from "./partner.module.css";
 import { partner, usePartner } from "./store";
-import { bi, type Application, type Bi, type FieldDef, type FlowData, type ListDef, type StepDef, type Values } from "./types";
+import { bi, type FieldDef, type FlowData, type ListDef, type StepDef, type Values } from "./types";
 import { OwnerWizard } from "./owner-design";
-import { idNumberCheck, inThePast, isEgypt } from "./rules";
+import { idNumberCheck, inThePast } from "./rules";
 import { SubmittedView } from "./onboarding/result";
-import { DriversStep, VehiclesStep, drivers as driversOf, driverFileKey, vehicleFileKey, vehicleComplete, driverComplete, vehicles as vehiclesOf, vehicleName } from "./onboarding/agency-lists";
+import { DriversStep, VehiclesStep, assignedVehicles, drivers as driversOf, driverFileKey, vehicleFileKey, vehicleComplete, driverComplete, vehicles as vehiclesOf, vehicleName } from "./onboarding/agency-lists";
 import { mask, ReviewCard, Rows, type Row } from "./onboarding/review";
 import { UploadSummary, type SummaryGroup } from "./onboarding/upload";
 import onboarding from "./onboarding/onboarding.module.css";
 import { flowBinding, itemBinding, FieldView, type Binding } from "./fields";
-import { newApplicationId } from "./wizard";
 export const websiteCheck: FieldDef["check"] = (value, _values, t) => (/^(https?:\/\/)?[^\s./]+(\.[^\s./]+)+(\/\S*)?$/i.test(value) ? undefined : t("Enter a valid website address.", "أدخل عنوان موقع صحيحًا."));
 export const bankFields = (holderHint: string, holderHintAr: string): FieldDef[] => [
   { id: "bankNote", type: "note", label: bi(holderHint, holderHintAr) },
@@ -69,28 +74,12 @@ function CityPicker({ data, error }: { data: FlowData; error?: string }) {
 
 const idChoices = options(["national_id", "National ID", "بطاقة الرقم القومي"], ["passport", "Passport", "جواز السفر"]);
 const authorizationChoices = options(["owner", "I am the owner", "أنا المالك"], ["director", "Authorized director", "مدير مفوض"], ["delegate", "Delegated representative", "ممثل مفوض"]);
-const fileDef = (id: string, label: Bi, icon: IconName, extra: Partial<FieldDef> = {}): FieldDef => ({ id, type: "file", tile: true, icon, label, sensitive: true, ...extra });
-const companyDocs = (): FieldDef[] => [
-  fileDef("crFile", bi("Commercial Registration (CR)", "السجل التجاري"), "document"),
-  fileDef("tourismFile", bi("Tourism License", "الترخيص السياحي"), "shield"),
-  fileDef("taxFile", bi("Tax Registration Certificate", "شهادة التسجيل الضريبي"), "percent"),
-  fileDef("profileFile", bi("Company Profile", "الملف التعريفي للشركة"), "building", { optional: true, sensitive: false }),
-  fileDef("authFile", bi("Authorization Letter", "خطاب التفويض"), "document", { optional: true }),
-  fileDef("bankProof", bi("Bank Account Proof", "إثبات الحساب البنكي"), "wallet", { optional: true }),
-];
-const vehicleDocs = (): FieldDef[] => [
-  fileDef("registrationFile", bi("Vehicle Registration", "ترخيص السيارة"), "document"),
-  fileDef("insuranceFile", bi("Insurance Certificate", "شهادة التأمين"), "shield"),
-  fileDef("inspectionFile", bi("Inspection Certificate", "شهادة الفحص"), "check", { optional: true }),
-];
-const driverDocs = (egypt: boolean): FieldDef[] => [
-  fileDef("licenceFile", bi("Driving License", "رخصة القيادة"), "id"),
-  fileDef("idFile", bi("National ID / Iqama", "الهوية / الإقامة"), "id"),
-  fileDef("medicalFile", bi("Medical Certificate", "الشهادة الطبية"), "shield", { optional: true }),
-  ...(egypt ? [fileDef("recordFile", bi("Criminal Record Certificate (Fish w Tashbih)", "صحيفة الحالة الجنائية (فيش وتشبيه)"), "shield")] : []),
-];
+/** Exactly the documents the server asks for this country, for the company, each vehicle and each driver. */
+const companyDocs = (): FieldDef[] => documentFields("partner");
+const vehicleDocs = (): FieldDef[] => documentFields("vehicle");
+const driverDocs = (): FieldDef[] => documentFields("driver");
 const vehicleDocsList = (): ListDef => ({ key: "vehicles", title: bi("Vehicles", "السيارات"), itemName: bi("Vehicle", "السيارة"), addLabel: bi("Add Vehicle", "إضافة سيارة"), fields: () => vehicleDocs() });
-const driverDocsList = (values: Values): ListDef => ({ key: "drivers", title: bi("Drivers", "السائقون"), itemName: bi("Driver", "السائق"), addLabel: bi("Add Driver", "إضافة سائق"), fields: () => driverDocs(isEgypt(values)) });
+const driverDocsList = (): ListDef => ({ key: "drivers", title: bi("Drivers", "السائقون"), itemName: bi("Driver", "السائق"), addLabel: bi("Add Driver", "إضافة سائق"), fields: () => driverDocs() });
 const rowsOf = (defs: FieldDef[], values: Values, t: (en: string, ar: string) => string, language: "en" | "ar"): Row[] => defs.filter((field) => field.type !== "note" && field.type !== "file").map((field) => {
   const raw = values[field.id] ?? "";
   const found = field.options?.find((option) => option.value === raw);
@@ -104,7 +93,7 @@ function DocumentsStep({ data, errors }: { data: FlowData; errors: Record<string
   const binding = flowBinding("agency", data.values, data.files);
   const fleet = vehiclesOf(data);
   const crew = driversOf(data);
-  const egypt = isEgypt(data.values);
+  const rules = uploadRules("documents");
   const tiles = (defs: FieldDef[], b: Binding) => <div className={onboarding.tileGrid}>{defs.map((field) => <FieldView key={field.id} field={field} binding={b} error={errors[b.key(field.id)]} />)}</div>;
   const have = (defs: FieldDef[], b: Binding) => defs.filter((field) => !field.optional && b.files(field.id).length > 0).length;
   const need = (defs: FieldDef[]) => defs.filter((field) => !field.optional).length;
@@ -116,7 +105,7 @@ function DocumentsStep({ data, errors }: { data: FlowData; errors: Record<string
   const summary: SummaryGroup[] = [
     { label: t("Company Documents", "مستندات الشركة"), have: have(company, binding), need: need(company) },
     { label: t("Vehicle Documents", "مستندات السيارات"), ...sum(vehicleDocs(), vehicleB) },
-    { label: t("Driver Documents", "مستندات السائقين"), ...sum(driverDocs(egypt), driverB) },
+    { label: t("Driver Documents", "مستندات السائقين"), ...sum(driverDocs(), driverB) },
   ];
   const many = fleet.length + crew.length > 3;
   return (
@@ -145,9 +134,9 @@ function DocumentsStep({ data, errors }: { data: FlowData; errors: Record<string
           {crew.map((item, index) => {
             const b = driverB[index];
             return (
-              <details key={item.id} className={onboarding.docFold} open={!many || have(driverDocs(egypt), b) < need(driverDocs(egypt))} data-group="driver-docs" data-driver-docs={item.id}>
-                <summary><Icon name="userOutline" aria-hidden="true" /><span><bdi>{item.name || `${t("Driver", "السائق")} ${index + 1}`}</bdi></span><span className={onboarding.chip}>{done(driverDocs(egypt), b)}</span></summary>
-                {tiles(driverDocs(egypt), b)}
+              <details key={item.id} className={onboarding.docFold} open={!many || have(driverDocs(), b) < need(driverDocs())} data-group="driver-docs" data-driver-docs={item.id}>
+                <summary><Icon name="userOutline" aria-hidden="true" /><span><bdi>{item.name || `${t("Driver", "السائق")} ${index + 1}`}</bdi></span><span className={onboarding.chip}>{done(driverDocs(), b)}</span></summary>
+                {tiles(driverDocs(), b)}
               </details>
             );
           })}
@@ -157,8 +146,9 @@ function DocumentsStep({ data, errors }: { data: FlowData; errors: Record<string
         <h3><Icon name="info" aria-hidden="true" />{t("Upload Guidelines", "إرشادات الرفع")}</h3>
         <ul className={onboarding.checks}>
           <li><Icon name="check" aria-hidden="true" />{t("Files must be clear and readable.", "يجب أن تكون الملفات واضحة ومقروءة.")}</li>
-          <li><Icon name="check" aria-hidden="true" />{t("Allowed formats: JPG, PNG, PDF.", "الصيغ المسموحة: JPG وPNG وPDF.")}</li>
-          <li><Icon name="check" aria-hidden="true" />{t("Maximum file size: 10 MB per file.", "الحد الأقصى لحجم الملف: 10 ميجابايت.")}</li>
+          <li><Icon name="check" aria-hidden="true" />{t(`Allowed formats: ${rules.formats}.`, `الصيغ المسموحة: ${rules.formats}.`)}</li>
+          <li><Icon name="check" aria-hidden="true" />{t(`Maximum file size: ${rules.size} MB per file.`, `الحد الأقصى لحجم الملف: ${rules.size} ميجابايت.`)}</li>
+          <li><Icon name="check" aria-hidden="true" />{t("Documents with an expiry date need that date before they are uploaded.", "المستندات التي لها تاريخ انتهاء تحتاج إلى هذا التاريخ قبل رفعها.")}</li>
           <li><Icon name="check" aria-hidden="true" />{t("Every vehicle and every driver needs their own documents.", "كل سيارة وكل سائق يحتاج إلى مستنداته الخاصة.")}</li>
           <li><Icon name="check" aria-hidden="true" />{t("All mandatory documents (*) are required for submission.", "جميع المستندات الإلزامية (*) مطلوبة للإرسال.")}</li>
         </ul>
@@ -183,14 +173,15 @@ function ReviewStep({ data, errors, go, binding }: { data: FlowData; errors: Rec
   const v = data.values;
   const fleet = vehiclesOf(data);
   const crew = driversOf(data);
-  const egypt = isEgypt(v);
-  const companyRows: Row[] = [...rowsOf(companyFields(v).filter((field) => !["description"].includes(field.id)), v, t, language), [t("Cities you cover", "المدن التي تغطيها"), v.coverage === "specific" ? coverageOf(v).map((value) => cityLabel(v.country ?? "", value, language)).join(t(", ", "، ")) : t("All Cities", "كل المدن")]];
-  const repRows = rowsOf(representativeFields(v), v, t, language);
+  const companyRows: Row[] = [...rowsOf(shownCompanyFields(v).filter((field) => !["description"].includes(field.id)), v, t, language), ...(SHOW_DEFERRED_FIELDS ? [[t("Cities you cover", "المدن التي تغطيها"), v.coverage === "specific" ? coverageOf(v).map((value) => cityLabel(v.country ?? "", value, language)).join(t(", ", "، ")) : t("All Cities", "كل المدن")] as Row] : [])];
+  const repRows = rowsOf(shownRepresentativeFields(v), v, t, language);
+  const server = useServer("agency");
+  const missing = server.snapshot && !server.snapshot.can_submit ? server.snapshot.missing_requirements : [];
   const requiredUploaded = (defs: FieldDef[], b: Binding) => ({ have: defs.filter((field) => !field.optional && b.files(field.id).length > 0).length, need: defs.filter((field) => !field.optional).length });
   const parts = [
     requiredUploaded(companyDocs(), flowBinding("agency", v, data.files)),
     ...fleet.map((item) => requiredUploaded(vehicleDocs(), itemBinding("agency", "vehicles", item, data.files))),
-    ...crew.map((item) => requiredUploaded(driverDocs(egypt), itemBinding("agency", "drivers", item, data.files))),
+    ...crew.map((item) => requiredUploaded(driverDocs(), itemBinding("agency", "drivers", item, data.files))),
   ];
   const total = parts.reduce((sum, part) => ({ have: sum.have + part.have, need: sum.need + part.need }), { have: 0, need: 0 });
   const files = Object.values(data.files).reduce((sum, list) => sum + list.length, 0);
@@ -203,7 +194,7 @@ function ReviewStep({ data, errors, go, binding }: { data: FlowData; errors: Rec
           <ul className={onboarding.docList}>{fleet.map((item) => { const front = data.files[vehicleFileKey(item.id, "photoFront")]?.[0]; return <li key={item.id} data-done={vehicleComplete(item, data, t) ? "" : undefined}>{front ? <img className={onboarding.reviewThumb} src={front.url} alt="" width={56} height={40} /> : <Icon name={vehicleComplete(item, data, t) ? "check" : "info"} aria-hidden="true" />}<span><bdi>{vehicleName(item)}</bdi> <bdi dir="ltr">{item.plate}</bdi></span></li>; })}</ul>
         </ReviewCard>
         <ReviewCard icon="wheel" title={t(`Drivers (${crew.length})`, `السائقون (${crew.length})`)} onEdit={() => go(4)} step="4">
-          <ul className={onboarding.docList}>{crew.map((item) => { const face = data.files[driverFileKey(item.id, "photo")]?.[0]; return <li key={item.id} data-done={driverComplete(item, data, t) ? "" : undefined}>{face ? <img className={`${onboarding.reviewThumb} ${onboarding.round}`} src={face.url} alt="" width={40} height={40} /> : <Icon name={driverComplete(item, data, t) ? "check" : "info"} aria-hidden="true" />}<span><bdi>{item.name}</bdi></span><small><bdi>{vehicleName(fleet.find((each) => each.id === item.vehicle) ?? {})}</bdi></small></li>; })}</ul>
+          <ul className={onboarding.docList}>{crew.map((item) => { const face = data.files[driverFileKey(item.id, "photo")]?.[0]; return <li key={item.id} data-done={driverComplete(item, data, t) ? "" : undefined}>{face ? <img className={`${onboarding.reviewThumb} ${onboarding.round}`} src={face.url} alt="" width={40} height={40} /> : <Icon name={driverComplete(item, data, t) ? "check" : "info"} aria-hidden="true" />}<span><bdi>{item.name}</bdi></span><small><bdi>{fleet.filter((each) => assignedVehicles(item).includes(each.id)).map(vehicleName).join(t(", ", "، "))}</bdi></small></li>; })}</ul>
         </ReviewCard>
         <ReviewCard icon="document" title={t("Documents", "المستندات")} onEdit={() => go(5)} step="5" wide>
           <p className={onboarding.sectionNote} data-count="documents">{t(`${total.have} of ${total.need} required documents uploaded (${files} files in total).`, `تم رفع ${total.have} من ${total.need} مستندًا إلزاميًا (${files} ملف إجمالًا).`)}</p>
@@ -212,8 +203,9 @@ function ReviewStep({ data, errors, go, binding }: { data: FlowData; errors: Rec
       <section className={onboarding.readyPanel} aria-labelledby="ob-ready">
         <Checklist />
         <div><h3 id="ob-ready">{t("Ready to Submit?", "جاهز للإرسال؟")}</h3>
-          <p>{t("Please make sure all the information and documents are correct. After submission your registration is saved in this tab and can be tracked.", "تأكد من صحة جميع البيانات والمستندات. بعد الإرسال يُحفظ تسجيلك في هذه النافذة ويمكنك تتبعه.")}</p></div>
+          <p>{t("Please make sure all the information and documents are correct. After you submit, your application goes to review and you can follow its status.", "تأكد من صحة جميع البيانات والمستندات. بعد الإرسال يدخل طلبك المراجعة ويمكنك متابعة حالته.")}</p></div>
       </section>
+      {server.snapshot && missing.length > 0 && <div className={onboarding.notice} data-tone="warn" role="status" data-missing-requirements><Icon name="info" aria-hidden="true" /><div><strong>{t("Still needed before you can submit", "ما زال مطلوبًا قبل الإرسال")}</strong><ul>{missing.map((line) => <li key={line}>{line}</li>)}</ul></div></div>}
       <div className={onboarding.declarations}>{reviewFields().map((field) => <FieldView key={field.id} field={field} binding={binding} error={errors[field.id]} />)}</div>
     </>
   );
@@ -223,11 +215,13 @@ const reviewFields = (): FieldDef[] => [
 ];
 
 const companyFields = (v: Values): FieldDef[] => [
-  { id: "logo", type: "file", round: true, accept: "images", optional: true, label: bi("Company Logo", "شعار الشركة"), uploadLabel: bi("Upload Logo", "رفع الشعار") },
+  { id: "logo", type: "file", round: true, accept: "images", optional: !isRequired("partner", "company_logo"), label: bi("Company Logo", "شعار الشركة"), uploadLabel: bi("Upload Logo", "رفع الشعار") },
   { id: "companyName", type: "text", icon: "building", label: bi("Company Name", "اسم الشركة"), autoComplete: "organization" },
+  { id: "legalName", type: "text", icon: "document", label: bi("Registered Legal Name", "الاسم القانوني المسجل"), maxLength: 160, hint: bi("As it appears on the commercial registration.", "كما يظهر في السجل التجاري.") },
   { id: "businessType", type: "select", icon: "briefcase", label: bi("Business Type", "نوع النشاط"), options: options(["travel_agency", "Travel Agency", "وكالة سفر"], ["car_rental", "Car Rental Company", "شركة تأجير سيارات"], ["transport", "Transport Company", "شركة نقل"], ["tour_operator", "Tour Operator", "منظم رحلات"]) },
   { id: "commercialNumber", type: "text", icon: "document", label: bi("Commercial Registration Number", "رقم السجل التجاري"), ltr: true, maxLength: 40, sensitive: true },
-  { id: "taxNumber", type: "text", icon: "percent", label: bi("Tax Registration Number", "رقم التسجيل الضريبي"), ltr: true, maxLength: 40, sensitive: true },
+  { id: "taxNumber", type: "text", icon: "percent", label: bi("Tax Registration Number", "رقم التسجيل الضريبي"), ltr: true, maxLength: 40, sensitive: true, optional: true },
+  { id: "transportationLicense", type: "text", icon: "shield", label: bi("Transportation License Number", "رقم ترخيص النقل"), ltr: true, maxLength: 60, sensitive: true, optional: true },
   { id: "description", type: "textarea", label: bi("Company Description", "نبذة عن الشركة"), wide: true, optional: true, maxLength: 500 },
   { id: "businessPhone", private: true, type: "phone", icon: "phone", label: bi("Business Phone Number", "هاتف العمل") },
   { id: "businessEmail", private: true, type: "email", icon: "mail", label: bi("Business Email", "البريد الإلكتروني للعمل"), autoComplete: "email" },
@@ -235,6 +229,7 @@ const companyFields = (v: Values): FieldDef[] => [
   { id: "vehicleCount", type: "number", icon: "car", label: bi("Number of Vehicles (Estimated)", "عدد السيارات (تقديري)"), optional: true, max: 10000 },
   { id: "driverCount", type: "number", icon: "users", label: bi("Number of Drivers (Estimated)", "عدد السائقين (تقديري)"), optional: true, max: 10000 },
   { id: "country", type: "country", label: bi("Country", "الدولة") },
+  { id: "region", icon: "pin", type: "text", label: bi("Region / Governorate", "المحافظة / المنطقة"), maxLength: 80, autoComplete: "address-level1" },
   { id: "city", type: "combo", icon: "building", label: bi("City", "المدينة"), options: cityChoices(v.country ?? "") },
   { id: "address", private: true, type: "textarea", label: bi("Full Address", "العنوان بالكامل"), wide: true, maxLength: 300 },
   { id: "coverage", type: "radio", wide: true, label: bi("Service Coverage", "نطاق الخدمة"), options: options(["all", "All Cities", "كل المدن"], ["specific", "Select Specific Cities", "مدن محددة"]) },
@@ -247,7 +242,7 @@ const representativeFields = (v: Values = {}): FieldDef[] => [
   { id: "jobTitle", type: "select", icon: "briefcase", label: bi("Job Title / Position", "المسمى الوظيفي"), options: options(["owner", "Owner", "المالك"], ["general_manager", "General Manager", "المدير العام"], ["operations", "Operations Manager", "مدير العمليات"], ["sales", "Sales Manager", "مدير المبيعات"], ["other", "Other", "أخرى"]) },
   { id: "nationality", icon: "globe", type: "country", label: bi("Nationality", "الجنسية") },
   { id: "idType", type: "radio", label: bi("ID Type", "نوع الهوية"), options: idChoices },
-  { id: "idNumber", type: "text", icon: "id", label: bi("ID Number", "رقم الهوية"), sensitive: true, ltr: true, maxLength: 20, check: idNumberCheck },
+  { id: "idNumber", type: "text", icon: "id", label: bi("Representative ID Number", "رقم هوية الممثل"), sensitive: true, ltr: true, maxLength: 20, check: idNumberCheck },
   { id: "birthDate", type: "date", icon: "calendar", label: bi("Date of Birth", "تاريخ الميلاد"), sensitive: true, check: inThePast },
   { id: "gender", private: true, type: "radio", label: bi("Gender", "النوع"), options: options(["male", "Male", "ذكر"], ["female", "Female", "أنثى"]) },
   { id: "repMobile", private: true, type: "phone", icon: "phone", label: bi("Mobile Number", "رقم الموبايل") },
@@ -258,20 +253,23 @@ const representativeFields = (v: Values = {}): FieldDef[] => [
   { id: "repAddress", private: true, type: "text", icon: "pin", label: bi("Full Address", "العنوان بالكامل"), wide: true, maxLength: 300 },
   { id: "authorization", type: "select", icon: "shield", label: bi("Authorization Type", "نوع التفويض"), options: authorizationChoices },
 ];
+/** What the form shows: the answers the API can save (the rest stay defined for a later version). */
+const shownCompanyFields = (v: Values): FieldDef[] => withoutDeferred(companyFields(v), deferredIds.agencyCompany).filter((field) => field.id !== "logo" || photoVisible("partner", "company_logo"));
+const shownRepresentativeFields = (v: Values = {}): FieldDef[] => withoutDeferred(representativeFields(v), deferredIds.representative);
 const pick = (defs: FieldDef[], ids: string[]) => ids.map((id) => defs.find((field) => field.id === id)).filter((field): field is FieldDef => Boolean(field));
 
 const steps: StepDef[] = [
   { title: bi("Company Details", "بيانات الشركة"), icon: "building", blurb: bi("Your company information", "بيانات شركتك"), description: bi("Provide your company details to create a partner account.", "أدخل بيانات شركتك لإنشاء حساب شريك."),
     groups: [
-      { key: "company", items: ["logo", "companyName", "businessType", "commercialNumber", "taxNumber", "description", "businessPhone", "businessEmail", "website", "vehicleCount", "driverCount"] },
-      { key: "location", title: bi("Address", "العنوان"), icon: "pin", items: ["country", "city", "address"] },
+      { key: "company", items: ["logo", "companyName", "legalName", "businessType", "commercialNumber", "taxNumber", "transportationLicense", "description", "businessPhone", "businessEmail", "website", "vehicleCount", "driverCount"] },
+      { key: "location", title: bi("Address", "العنوان"), icon: "pin", items: ["country", "region", "city", "address"] },
       { key: "coverage", title: bi("Service Coverage", "نطاق الخدمة"), icon: "globe", items: ["coverage", "services", "extra"] },
       { key: "bank", title: bi("Bank Account", "الحساب البنكي"), icon: "wallet", items: ["bankNote", "accountHolder", "bankName", "accountNumber", "iban", "accountCurrency"] },
     ],
-    fields: (v) => companyFields(v),
+    fields: (v) => shownCompanyFields(v),
     validate: ({ data, t }) => (data.values.coverage === "specific" && coverageOf(data.values).length === 0 ? { coverageCities: t("Select at least one city.", "اختر مدينة واحدة على الأقل.") } : {}) as Record<string, string>,
     summary: (data, locale) => (data.values.coverage === "specific" ? [{ label: bi("Cities you cover", "المدن التي تغطيها"), value: coverageOf(data.values).map((value) => cityLabel(data.values.country ?? "", value, locale)).join(locale === "ar" ? "، " : ", ") }] : []),
-    extra: ({ data, errors }) => (data.values.coverage === "specific" ? <CityPicker data={data} error={errors.coverageCities} /> : null),
+    extra: SHOW_DEFERRED_FIELDS ? ({ data, errors }) => (data.values.coverage === "specific" ? <CityPicker data={data} error={errors.coverageCities} /> : null) : undefined,
   },
   { title: bi("Representative Details", "بيانات الممثل"), icon: "userOutline", blurb: bi("Owner or authorized representative", "المالك أو الممثل المفوض"), description: bi("Provide the details of the company owner or authorized representative.", "أدخل بيانات مالك الشركة أو ممثلها المفوض."),
     groups: [
@@ -279,7 +277,7 @@ const steps: StepDef[] = [
       { key: "repAddress", title: bi("Address Information", "بيانات العنوان"), icon: "pin", items: ["repCountry", "repCity", "repAddress"] },
       { key: "auth", title: bi("Authorization Details", "بيانات التفويض"), icon: "shield", items: ["authorization"] },
     ],
-    fields: (v) => representativeFields(v),
+    fields: (v) => shownRepresentativeFields(v),
   },
   { title: bi("Vehicles", "السيارات"), icon: "car", blurb: bi("Add your company vehicles", "أضف سيارات شركتك"), description: bi("Add the vehicles your company will offer.", "أضف السيارات التي ستقدمها شركتك."),
     validate: ({ data, t }) => {
@@ -296,14 +294,16 @@ const steps: StepDef[] = [
       const found: Record<string, string> = {};
       const crew = driversOf(data);
       if (crew.length === 0) found.drivers = t("Add at least one driver.", "أضف سائقًا واحدًا على الأقل.");
-      for (const item of crew) if (!driverComplete(item, data, t)) found[`drivers.${item.id}`] = t("Complete this driver's details and assign a vehicle.", "أكمل بيانات هذا السائق وعيّن له سيارة.");
+      for (const item of crew) if (!driverComplete(item, data, t)) found[`drivers.${item.id}`] = t("Complete this driver's details.", "أكمل بيانات هذا السائق.");
+      const bare = vehiclesOf(data).filter((vehicle) => !crew.some((driver) => assignedVehicles(driver).includes(vehicle.id)));
+      if (bare.length && !found.drivers) found.drivers = t(`Assign at least one driver to each vehicle: ${bare.map(vehicleName).join(", ")}.`, `عيّن سائقًا واحدًا على الأقل لكل سيارة: ${bare.map(vehicleName).join("، ")}.`);
       return found;
     },
     body: ({ data, errors }) => <DriversStep data={data} errors={errors} />,
   },
   { title: bi("Documents", "المستندات"), icon: "document", blurb: bi("Upload the required documents", "ارفع المستندات المطلوبة"), description: bi("Upload the documents of your company, each vehicle and each driver.", "ارفع مستندات شركتك وكل سيارة وكل سائق."),
     fields: () => companyDocs(),
-    lists: (v) => [vehicleDocsList(), driverDocsList(v)],
+    lists: () => [vehicleDocsList(), driverDocsList()],
     body: ({ data, errors }) => <DocumentsStep data={data} errors={errors} />,
   },
   { title: bi("Review & Submit", "المراجعة والإرسال"), icon: "clipboard", blurb: bi("Review and submit", "راجع وأرسل"), description: bi("Check your details, then submit your registration.", "راجع بياناتك ثم أرسل تسجيلك."),
@@ -317,12 +317,37 @@ export function AgencyRegistration() {
   const { t, locale } = useLocale();
   const { agency, applications } = usePartner();
   const application = applications.find((item) => item.id === agency.submittedId);
+  const guard = (data: FlowData) => closedFor("company", data.values.country ?? "", t);
+  const uploadsFailed = () => ({ issue: localIssue("incomplete", t("Some files could not be uploaded. Try them again to continue.", "تعذر رفع بعض الملفات. حاول رفعها مرة أخرى للمتابعة.")), fields: {} });
   return (
     <OwnerWizard flow="agency" kind="agency" steps={steps} submitLabel={t("Submit Registration", "إرسال التسجيل")} submitted={<SubmittedView application={application} flow="agency" />}
-      onSubmit={(data): Application => ({
-        id: newApplicationId(), partner: "agency", title: data.values.companyName, submittedAt: new Date().toISOString(),
-        vehicles: vehiclesOf(data).length, drivers: driversOf(data).length, documents: Object.values(data.files).reduce((sum, list) => sum + list.length, 0),
-        facts: [{ label: bi("Country", "الدولة"), value: countryName(data.values.country, locale === "ar" ? "ar" : "en") }],
-      })} />
+      // Company and representative details create the application; each vehicle and driver is saved from its own drawer.
+      advance={async (from, data) => {
+        if (from === 2) {
+          const closed = guard(data);
+          if (closed) return closed;
+          const saved = await syncAgencyPartner(data, steps, t);
+          return saved.issue ? saved : null;
+        }
+        if (from === 5) {
+          await waitForUploads("agency", t);
+          if (failedFiles("agency") > 0) return uploadsFailed();
+        }
+        return null;
+      }}
+      saveToServer={async (data) => guard(data) ?? syncAgencyPartner(data, steps, t)}
+      finish={async (data) => {
+        const closed = guard(data);
+        if (closed) return closed;
+        const saved = await syncAgencyPartner(data, steps, t);
+        if (saved.issue) return saved;
+        const linked = await syncLinks("agency", agencyLinks(driversOf(data)), t);
+        if (linked.issue) return linked;
+        await waitForUploads("agency", t);
+        if (failedFiles("agency") > 0) return uploadsFailed();
+        const done = await submit("agency", t);
+        if (done.issue || !done.snapshot) return done.issue ? done : { issue: localIssue("failed", t("Something went wrong. Please try again.", "حدث خطأ ما. حاول مرة أخرى.")), fields: {} };
+        return applicationRecord("agency", done.snapshot, data.values.companyName, [{ label: bi("Country", "الدولة"), value: countryName(data.values.country, locale === "ar" ? "ar" : "en") }]);
+      }} />
   );
 }

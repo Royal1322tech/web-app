@@ -43,6 +43,13 @@ export interface FieldDef {
   toggle?: boolean;
   /** Text shown inside the input, before the value: the chosen currency. */
   unit?: string;
+  /**
+   * Kept for a later API version: hidden, and left out of validation and review, while the current API
+   * has nowhere to save it (see `deferred.ts`).
+   */
+  deferred?: boolean;
+  /** File fields: the server requires an expiry date with this document (stored as `<id>Expiry`). */
+  expiry?: boolean;
   check?: (value: string, values: Values, t: Translate) => string | undefined;
 }
 export interface ListDef {
@@ -55,7 +62,9 @@ export interface ListDef {
   max?: number;
   emptyText?: Bi;
 }
-export interface UploadedFile { id: string; name: string; size: number; url: string; image: boolean }
+export type UploadStatus = "queued" | "uploading" | "done" | "failed";
+/** A chosen file. `file` is held in memory only, until the server has it. */
+export interface UploadedFile { id: string; name: string; size: number; url: string; image: boolean; file?: File; status?: UploadStatus; error?: string }
 export type Item = Values & { id: string };
 export interface FlowData {
   values: Values;
@@ -94,7 +103,12 @@ export interface StepDef {
 export type FlowKey = "agency" | "owner";
 /** What the tracking screens may show: names and dates only, never identity, licence or bank details. */
 export interface Application {
+  /** The server's application id (not a credential). */
   id: string;
+  /** The server's application number, shown to the applicant. */
+  number: string;
+  /** The last status the server reported. */
+  status: string;
   partner: "agency" | "owner";
   title: string;
   submittedAt: string;

@@ -2,9 +2,10 @@ import { useSyncExternalStore } from "react";
 import type { Application, FlowData, FlowKey, Item, UploadedFile, Values } from "./types";
 
 /*
- * Partner registrations exist only in this browser tab: nothing is sent anywhere. Everything lives in
- * memory. "Save as draft" copies non-personal answers to sessionStorage; names, contact details,
- * addresses, documents, photos, identity, licence and bank details are never written to any browser storage.
+ * The answers of a partner registration live in this tab's memory and are sent to the Transportation API step by
+ * step (see `server/flow.ts`). Only the applicant's own record of an application (number, status, counts, title)
+ * goes to sessionStorage; names, contact details, addresses, documents, photos, identity, licence and bank
+ * details, and the application token, are never written to any browser storage.
  */
 const DRAFT = "royal-vacation.partner-draft.v2";
 const APPS = "royal-vacation.partner-applications.v1";
@@ -56,18 +57,29 @@ export const partner = {
       return true;
     } catch { return false; }
   },
-  /** Records the application and drops the finished form's documents and draft from this tab. */
+  /** Changes one chosen file (its upload status or error). */
+  patchFile: (flow: FlowKey, key: string, fileId: string, change: Partial<UploadedFile>) => patch(flow, (data) => ({ files: { ...data.files, [key]: (data.files[key] ?? []).map((file) => (file.id === fileId ? { ...file, ...change } : file)) } })),
+  /** Adds or updates the applicant's non-personal record of a server application (number, status, counts). */
+  record(application: Application) {
+    const applications = state.applications.some((item) => item.id === application.id) ? state.applications.map((item) => (item.id === application.id ? application : item)) : [application, ...state.applications];
+    try { sessionStorage.setItem(APPS, JSON.stringify(applications)); } catch { /* storage blocked: the record stays in memory */ }
+    emit({ ...state, applications });
+  },
+  /**
+   * Shows the finished screen. The answers stay in this tab's memory so that an application the reviewer sends
+   * back for corrections can be edited and sent again; "Add another car" or leaving the page clears them.
+   */
   submit(flow: FlowKey, application: Application) {
-    const applications = [application, ...state.applications];
+    partner.record(application);
     try {
-      sessionStorage.setItem(APPS, JSON.stringify(applications));
       const all = read<Record<string, unknown>>(DRAFT) ?? {};
       delete all[flow];
       sessionStorage.setItem(DRAFT, JSON.stringify(all));
-    } catch { /* storage blocked: the record stays in memory */ }
-    Object.values(state[flow].files).forEach(revoke);
-    emit({ ...state, applications, [flow]: { ...emptyFlow(), submittedId: application.id } });
+    } catch { /* storage blocked */ }
+    patch(flow, () => ({ submittedId: application.id }));
   },
+  /** Back to the form (for corrections), on the last step. */
+  reopen: (flow: FlowKey, step: number) => patch(flow, () => ({ submittedId: undefined, reached: step })),
   /** Marks a registration finished while keeping its answers, so the next flow can use them. */
   complete: (flow: FlowKey, mark: string | undefined) => patch(flow, () => ({ submittedId: mark })),
   reset: (flow: FlowKey) => { Object.values(state[flow].files).forEach(revoke); emit({ ...state, [flow]: emptyFlow() }); },

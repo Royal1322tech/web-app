@@ -1,11 +1,13 @@
 import { type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useLocale } from "@/features/localization/locale-provider";
+import { availability, useOptions } from "@/features/transportation-api/options-store";
 import { FieldView, ListEditor } from "./fields";
 import { Hero, IntroCard, ProgressList, Shell, StepActions, StepHead, Stepper, type StepMeta } from "./onboarding/layout";
+import { AvailabilityNotice, StopNotice } from "./onboarding/notices";
 import styles from "./onboarding/onboarding.module.css";
 import { type FlowData, type FlowKey, type Group, type StepDef } from "./types";
-import { useWizard } from "./wizard";
+import { useWizard, type WizardProps } from "./wizard";
 
 /** The two registration workflows share one frame; only these words, icons and pictures differ. */
 export type RegistrationKind = "agency" | "owner";
@@ -31,13 +33,16 @@ interface OwnerWizardProps {
   kind: RegistrationKind;
   steps: StepDef[];
   submitLabel: string;
-  onSubmit: Parameters<typeof useWizard>[0]["onSubmit"];
   /** The finished registration screen. */
   submitted: ReactNode;
 }
-export function OwnerWizard({ flow, kind, steps, submitLabel, onSubmit, submitted }: OwnerWizardProps) {
+export function OwnerWizard({ flow, kind, steps, submitLabel, submitted, advance, finish, saveToServer }: OwnerWizardProps & Pick<WizardProps, "advance" | "finish" | "saveToServer">) {
   const { t } = useLocale();
-  const { data, current, step, last, errors, draft, heading, go, submit, saveDraft, binding } = useWizard({ flow, steps, onSubmit });
+  const { data, current, step, last, errors, draft, busy, stop, wait, heading, go, submit, saveDraft, binding } = useWizard({ flow, steps, advance, finish, saveToServer });
+  const partnerType = flow === "owner" ? "individual" : "company";
+  const country = data.values.country ?? "";
+  const options = useOptions(partnerType, country);
+  const open = availability(partnerType, country);
   const metas: StepMeta[] = steps.map((each) => ({ title: each.short ?? each.title, description: each.blurb, icon: each.icon ?? "document" }));
   if (data.submittedId) return <OwnerShell kind={kind}>{submitted}</OwnerShell>;
   const description = step.description ?? step.intro;
@@ -46,6 +51,7 @@ export function OwnerWizard({ flow, kind, steps, submitLabel, onSubmit, submitte
   const card = (
     <form className={styles.card} onSubmit={submit} noValidate data-partner-form={flow} data-step={current}>
       <StepHead key={`head-${current}`} icon={metas[current - 1].icon} title={t(step.title.en, step.title.ar)} text={description ? t(description.en, description.ar) : undefined} headingRef={heading} />
+      <AvailabilityNotice state={open} onRetry={options.retry} />
       {step.body ? step.body({ data, t, errors, go, binding }) : <Groups key={`groups-${current}`} flow={flow} step={step} data={data} binding={binding} errors={errors} />}
       {Object.keys(errors).length > 0 && (
         <div className={styles.summary} role="alert" data-error-summary>
@@ -53,12 +59,14 @@ export function OwnerWizard({ flow, kind, steps, submitLabel, onSubmit, submitte
           <ul>{[...new Set(Object.values(errors))].slice(0, 6).map((message) => <li key={message}>{message}</li>)}</ul>
         </div>
       )}
+      {stop && <StopNotice issue={stop} flow={flow} />}
       <p role="status" className={styles.draftNote} data-draft-status>
-        {draft === "saved" && t("Draft kept in this tab without personal details. Names, contact details, addresses, plate numbers, documents, photos, ID, licence and bank details are not saved: add them again after a reload.", "تم حفظ المسودة في هذا التبويب دون البيانات الشخصية. الأسماء ووسائل التواصل والعناوين وأرقام اللوحات والمستندات والصور وبيانات الهوية والرخصة والبنك لا تُحفظ: أضفها مرة أخرى بعد إعادة التحميل.")}
-        {draft === "failed" && t("The draft couldn't be saved in this browser.", "تعذر حفظ المسودة في هذا المتصفح.")}
+        {draft?.kind === "saved" && t(`Draft saved${draft.number ? ` as application ${draft.number}` : ""}. It has not been submitted yet. Keep this page open to finish it: if you close or reload the page, you will need to start a new application.`, `تم حفظ المسودة${draft.number ? ` كطلب رقم ${draft.number}` : ""}. لم يتم إرسالها بعد. أبقِ هذه الصفحة مفتوحة لإكمالها: إذا أغلقت الصفحة أو أعدت تحميلها فستحتاج إلى بدء طلب جديد.`)}
+        {draft?.kind === "failed" && t("The draft was not saved.", "لم يتم حفظ المسودة.")}
       </p>
-      <StepActions onBack={current > 1 ? () => go(current - 1) : undefined} nextLabel={last ? submitLabel : t(`Next: ${next.title.en}`, `التالي: ${next.title.ar}`)} nextIcon={last ? "send" : "arrowRight"}
-        secondary={<button type="button" className={styles.backButton} onClick={saveDraft}><Icon name="document" aria-hidden="true" />{t("Save as Draft", "حفظ كمسودة")}</button>} />
+      <StepActions onBack={current > 1 ? () => go(current - 1) : undefined} busy={busy !== null || wait > 0}
+        nextLabel={busy === "next" ? (last ? t("Submitting…", "جارٍ الإرسال…") : t("Saving…", "جارٍ الحفظ…")) : last ? submitLabel : t(`Next: ${next.title.en}`, `التالي: ${next.title.ar}`)} nextIcon={last ? "send" : "arrowRight"}
+        secondary={<button type="button" className={styles.backButton} onClick={saveDraft} disabled={busy !== null || wait > 0} data-save-draft><Icon name="document" aria-hidden="true" />{busy === "draft" ? t("Saving…", "جارٍ الحفظ…") : t("Save as Draft", "حفظ كمسودة")}</button>} />
     </form>
   );
   if (kind === "agency") {
@@ -115,13 +123,18 @@ export function Groups({ flow, step, data, binding, errors }: { flow: FlowKey; s
   const all: Group[] = rest.length ? [...groups, { key: "main", items: rest }] : groups;
   return (
     <div className={styles.groups}>
-      {all.map((group) => (
-        <section key={group.key} className={styles.section} data-group={group.key}>
-          {group.title && <h3>{group.icon && <Icon name={group.icon} aria-hidden="true" />}{t(group.title.en, group.title.ar)}</h3>}
-          {group.note && <p className={styles.sectionNote}>{t(group.note.en, group.note.ar)}</p>}
-          <div className={group.key === "images" ? styles.photoGrid : styles.fields}>{group.items.map(render)}</div>
-        </section>
-      ))}
+      {all.map((group) => {
+        const shown = group.items.map(render).filter(Boolean);
+        // A card whose answers are all kept for a later API version is not drawn.
+        if (!shown.length) return null;
+        return (
+          <section key={group.key} className={styles.section} data-group={group.key}>
+            {group.title && <h3>{group.icon && <Icon name={group.icon} aria-hidden="true" />}{t(group.title.en, group.title.ar)}</h3>}
+            {group.note && <p className={styles.sectionNote}>{t(group.note.en, group.note.ar)}</p>}
+            <div className={group.key === "images" ? styles.photoGrid : styles.fields}>{shown}</div>
+          </section>
+        );
+      })}
     </div>
   );
 }

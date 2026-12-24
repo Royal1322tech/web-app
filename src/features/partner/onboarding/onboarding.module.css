@@ -441,3 +441,31 @@ li[data-state="current"] .stepLabel { color: var(--navy); }
 /* The owner's own details, reused as the driver's: two columns of read-only rows on wide screens. */
 .inherited > :last-child { flex: 1; min-width: min(100%, 260px); }
 @media (min-width: 900px) { .inherited .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; } }
+
+/* Availability and server messages */
+.notice { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border: 1px solid #c9d9ee; border-radius: 12px; background: #f1f6fd; color: var(--navy); font-size: var(--font-size-md); line-height: 1.5; }
+.notice > svg { flex: none; width: 20px; height: 20px; margin-top: 2px; }
+.notice > span, .notice > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notice ul { margin: 6px 0 0; padding-inline-start: 20px; }
+.notice[data-tone="warn"] { border-color: #e6cf9a; background: #fff8e6; color: #6b4b00; }
+.notice[data-tone="error"] { border-color: var(--error); background: var(--error-bg); color: var(--error); }
+.notice[data-tone="ok"] { border-color: #b7dcc3; background: #eefaf2; color: #17603a; }
+
+/* Document upload state and expiry date */
+.uploadState { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--font-size-sm); color: var(--muted); }
+.uploadState svg { width: 14px; height: 14px; }
+.uploadState[data-state="done"] { color: #17603a; }
+.uploadState[data-state="failed"] { color: var(--error); }
+.progress { display: inline-block; width: 64px; height: 4px; overflow: hidden; border-radius: 2px; background: #dbe4f3; }
+.progress i { display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--primary); animation: uploadSlide 1.1s ease-in-out infinite; }
+@keyframes uploadSlide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+[dir="rtl"] .progress i { animation-direction: reverse; }
+@media (prefers-reduced-motion: reduce) { .progress i { width: 100%; animation: none; opacity: 0.6; } }
+.expiry { display: grid; gap: 4px; margin-block-start: 8px; font-size: var(--font-size-sm); font-weight: var(--weight-semibold); color: var(--navy); }
+.expiry input { min-height: 44px; }
+.statusPill[data-status="approved"] { background: var(--success-bg); color: var(--success); }
+.statusPill[data-status="rejected"], .statusPill[data-status="inspection_failed"] { background: var(--error-bg); color: var(--error); }
+.statusPill[data-status="update_required"], .statusPill[data-status="withdrawn"] { background: var(--warning-bg); color: var(--warning); }
+
+.noticeActions { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 6px 0 0; }
+.noticeActions .linkButton { padding-inline: 0; }
