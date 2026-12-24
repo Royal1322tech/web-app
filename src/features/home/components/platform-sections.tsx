@@ -3,13 +3,14 @@ import { apiAuthEnabled } from "@/features/auth/auth-config";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { Text, useLocale } from "@/features/localization/locale-provider";
+import { groupTransportation } from "../group-transportation";
 import styles from "./platform-sections.module.css";
 
 interface ServiceCard { en: string; ar: string; description: string; descriptionAr: string; icon: IconName; image: string; to?: string; cta?: [en: string, ar: string]; comingSoon?: boolean }
 const services: ServiceCard[] = [
   { en:"Hotel Reservations", ar:"حجوزات الفنادق", description:"Explore hotel options and review the booking journey from room choice to voucher.", descriptionAr:"استكشف خيارات الفنادق وتعرّف على رحلة الحجز من اختيار الغرفة إلى القسيمة.", icon:"building", image:"/images/home/cinematic/coastal-resort.png", to:"/search" },
   { en:"Chauffeur Services", ar:"خدمات النقل بسائق", description:"Professional chauffeur services for airport transfers, private journeys, executive travel and intercity transportation.", descriptionAr:"خدمات نقل مع سائقين محترفين لانتقالات المطار والرحلات الخاصة وتنقلات رجال الأعمال والنقل بين المدن.", icon:"wheel", image:"/images/services/private-chauffeur.jpg", to:"/transportation/chauffeur", cta:["Explore services", "استكشف الخدمات"] },
-  { en:"Group Transportation", ar:"نقل المجموعات", description:"Organize passenger numbers and destinations in a structured group quotation request.", descriptionAr:"نظّم أعداد المسافرين والوجهات في طلب عرض سعر منسق للمجموعة.", icon:"people", image:"/images/services/group-transportation.jpg", to:"/group-quotation" },
+  groupTransportation,
   { en:"Flights", ar:"الطيران", description:"Flight booking for your clients is planned for a future release.", descriptionAr:"حجز الطيران لعملائك مخطط له في إصدار قادم.", icon:"globe", image:"/images/services/flights.jpg", comingSoon:true },
   { en:"Apartment Rentals", ar:"تأجير الشقق", description:"Serviced apartment stays for longer trips are planned for a future release.", descriptionAr:"الإقامة في الشقق المخدومة للرحلات الطويلة مخطط لها في إصدار قادم.", icon:"building", image:"/images/services/apartment-rentals.jpg", comingSoon:true },
 ];

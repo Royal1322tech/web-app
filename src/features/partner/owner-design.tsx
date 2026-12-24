@@ -12,9 +12,9 @@ import { useWizard, type WizardProps } from "./wizard";
 /** The two registration workflows share one frame; only these words, icons and pictures differ. */
 export type RegistrationKind = "agency" | "owner";
 /** High-resolution photographs, cropped from the supplied originals: one per step topic, no text or interface inside. */
-const side = (name: string, width: number, height: number) => ({ src: `/images/transportation/registration/side-${name}.webp`, width, height });
-const ownerImages = [side("owner", 1132, 704), side("vehicle", 1280, 853), side("driver", 820, 424)];
-const agencyImages = [side("agency", 942, 640), side("agency", 942, 640), side("fleet", 1260, 474), side("fleet", 1260, 474)];
+const side = (name: string, width: number, height: number, position?: string) => ({ src: `/images/transportation/registration/side-${name}.webp`, width, height, position });
+const ownerImages = [side("owner", 1603, 981, "62% 38%"), side("vehicle", 1280, 853), side("driver", 820, 424)];
+const agencyImages = [side("agency", 1536, 1024, "50% 62%"), side("agency", 1536, 1024, "50% 62%"), side("fleet", 1260, 474), side("fleet", 1260, 474)];
 const whyJoin: [IconName, string, string][] = [["calendar", "Get Booking Requests", "احصل على طلبات الحجز"], ["shield", "Verified & Trusted Platform", "منصة موثوقة ومعتمدة"], ["coins", "Earn Extra Income", "اكسب دخلًا إضافيًا"], ["headset", "Dedicated Support", "دعم مخصص"]];
 
 /** The registration page frame (compact hero) shared by the form, the result and the tracking pages. */

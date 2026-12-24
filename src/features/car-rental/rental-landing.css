@@ -64,3 +64,22 @@
   .rental-landing .rental-service-cards, .rental-landing .rental-service-cards--one { max-width: 560px; }
 }
 @media print { .transport-landing-hero { display: none; } }
+
+/* Three services (Chauffeur Services, Add Your Car, Group Transportation): one row on desktop, two columns
+   with the last card centred on tablets, one column on phones. The picture is a little shorter than the
+   two-card layout so heights and buttons line up. */
+.rental-landing .rental-service-cards--three { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1224px; gap: 24px; }
+.rental-landing .rental-service-cards--three .rental-service-card > img { aspect-ratio: 16 / 9; }
+.rental-landing .rental-service-cards--three .rental-service-card strong { font-size: clamp(20px, 1.7vw, 24px); }
+.rental-landing .rental-service-cards--three .rental-service-card__action { min-width: 0; }
+@media (max-width: 999px) {
+  .rental-landing .rental-service-cards--three { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 820px; }
+  .rental-landing .rental-service-cards--three .rental-service-card:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 12px); }
+}
+@media (max-width: 640px) {
+  .rental-landing .rental-service-cards--three { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
+  .rental-landing .rental-service-cards--three .rental-service-card:last-child:nth-child(odd) { grid-column: auto; justify-self: stretch; width: auto; }
+}
+@media (max-width: 599px) {
+  .rental-landing .rental-service-cards--three .rental-service-card > img { aspect-ratio: 16 / 8; }
+}

@@ -14,24 +14,29 @@ for (const locale of ["en", "ar"] as const) {
       await page.addInitScript((value) => localStorage.setItem("royal-vacation.locale", value), locale);
     });
 
-    test(`the two service cards are compact, equal and complete (${locale})`, async ({ page }) => {
+    test(`the three service cards are compact, equal and complete (${locale})`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await visit(page, "/transportation");
       const cards = page.locator(".rental-service-card");
-      await expect(cards).toHaveCount(2);
+      await expect(cards).toHaveCount(3);
       const boxes = await cards.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); const i = el.querySelector("img")!.getBoundingClientRect(); const b = el.querySelector(".rental-service-card__action")!.getBoundingClientRect(); return { w: r.width, h: r.height, img: i.height, button: b.height, buttonTop: b.top - r.top, gap: 0, left: r.left, right: r.right }; }));
       for (const box of boxes) {
-        expect(box.w).toBeGreaterThan(540); expect(box.w).toBeLessThanOrEqual(620);
-        expect(box.h).toBeGreaterThan(400); expect(box.h).toBeLessThan(470);
-        expect(box.img).toBeGreaterThan(220); expect(box.img).toBeLessThan(260);
+        expect(box.w).toBeGreaterThan(370); expect(box.w).toBeLessThanOrEqual(420);
+        expect(box.h).toBeGreaterThan(400); expect(box.h).toBeLessThan(480);
+        expect(box.img).toBeGreaterThan(200); expect(box.img).toBeLessThan(260);
         expect(box.button).toBeGreaterThanOrEqual(46); expect(box.button).toBeLessThanOrEqual(52);
       }
-      expect(Math.abs(boxes[0].h - boxes[1].h)).toBeLessThan(1);
-      expect(Math.abs(boxes[0].buttonTop - boxes[1].buttonTop)).toBeLessThan(1);
-      expect(Math.round(Math.min(Math.abs(boxes[1].left - boxes[0].right), Math.abs(boxes[0].left - boxes[1].right)))).toBe(24);
-      // Both approved cards keep their words and links.
+      for (const box of boxes.slice(1)) {
+        expect(Math.abs(boxes[0].h - box.h)).toBeLessThan(1);
+        expect(Math.abs(boxes[0].buttonTop - box.buttonTop)).toBeLessThan(1);
+      }
+      // 24px between neighbouring cards, in either direction.
+      for (const index of [1, 2]) expect(Math.round(Math.min(Math.abs(boxes[index].left - boxes[index - 1].right), Math.abs(boxes[index - 1].left - boxes[index].right)))).toBe(24);
+      // The approved cards keep their words and links.
       await expect(cards.nth(0)).toHaveAttribute("href", /transportation\/chauffeur/);
       await expect(cards.nth(1)).toHaveAttribute("href", /add-your-car/);
+      await expect(cards.nth(2)).toHaveAttribute("href", "/group-quotation");
+      await expect(cards.nth(2).locator("strong")).toHaveText(locale === "ar" ? "نقل المجموعات" : "Group Transportation");
       await expect(cards.nth(0).locator("strong")).toHaveText(locale === "ar" ? /خدمات السائق|خدمة السائق|سائق/ : "Chauffeur Services");
       // The page keeps its other approved sections, and How It Works is not repeated on the landing.
       await expect(page.locator("#rental-why-title, #rental-how-title, #rental-banner-title")).toHaveCount(3);
@@ -39,7 +44,9 @@ for (const locale of ["en", "ar"] as const) {
       await page.setViewportSize({ width: 390, height: 800 });
       const phone = await cards.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
       expect(Math.abs(phone[0] - phone[1])).toBeLessThan(1);
+      expect(Math.abs(phone[0] - phone[2])).toBeLessThan(1);
       expect((await cards.nth(1).boundingBox())!.y).toBeGreaterThan((await cards.nth(0).boundingBox())!.y + 200);
+      expect((await cards.nth(2).boundingBox())!.y).toBeGreaterThan((await cards.nth(1).boundingBox())!.y + 200);
     });
 
     test(`both registration heroes are 320-360px on a large desktop and the form starts early (${locale})`, async ({ page }) => {

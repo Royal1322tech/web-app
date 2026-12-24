@@ -23,7 +23,7 @@ export function ServiceCards({ services, fullFrame, sizes = "(max-width: 800px) 
   const { t } = useLocale();
   return (
     <TransportReveal testId="service-cards-reveal">
-    <div className={services.length === 1 ? "rental-service-cards rental-service-cards--one" : "rental-service-cards"}>
+    <div className={services.length === 1 ? "rental-service-cards rental-service-cards--one" : services.length === 3 ? "rental-service-cards rental-service-cards--three" : "rental-service-cards"}>
       {services.map((service, index) => (
         <Link key={service.to} to={service.to} className="rental-service-card" {...tmItem(index)}>
           <ResponsiveImage src={service.image} alt="" width={640} height={360} sizes={sizes} fullFrame={fullFrame} />

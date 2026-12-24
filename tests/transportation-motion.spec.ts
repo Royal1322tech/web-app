@@ -19,7 +19,7 @@ test("landing: hero words and service cards end fully visible, with no console e
   page.on("pageerror", (error) => errors.push(error.message));
   await visit(page, "/transportation");
   const cards = page.locator(".rental-service-card");
-  await expect(cards).toHaveCount(2);
+  await expect(cards).toHaveCount(3);
   await page.waitForTimeout(900); // longest entrance: 56 ms stagger + 320 ms
   for (const locator of [page.getByRole("heading", { level: 1 }), cards.nth(0), cards.nth(1), page.locator(".transport-landing-hero__text")]) {
     expect(await locator.evaluate((node) => getComputedStyle(node).opacity)).toBe("1");

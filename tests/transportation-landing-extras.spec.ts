@@ -10,14 +10,14 @@ for (const locale of ["en", "ar"] as const) {
   test.describe(locale === "ar" ? "Arabic, right to left" : "English", () => {
     test.beforeEach(async ({ page }) => { await page.addInitScript((value) => localStorage.setItem("royal-vacation.locale", value), locale); });
 
-    test(`the three sections follow the two cards in order, with the reference content (${locale})`, async ({ page }) => {
+    test(`the three sections follow the three cards in order, with the reference content (${locale})`, async ({ page }) => {
       await visit(page, "/transportation");
       await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
       const names = locale === "ar"
         ? { why: "لماذا تختار رويال فاكيشن؟", how: "كيف يعمل", banner: /سافر براحة/, reasons: ["تشكيلة واسعة من السيارات", "شركاء موثّقون", "خدمة في الموعد", "دعم مخصص"], steps: ["اختر خدمة", "أدخل التفاصيل", "أكّد وانطلق"], cta: "ابدأ الآن" }
         : { why: "Why Choose Royal Vacation?", how: "How It Works", banner: /Travel in Comfort/, reasons: ["Wide Vehicle Selection", "Verified Partners", "On-Time Service", "Dedicated Support"], steps: ["Choose a Service", "Provide Details", "Confirm & Go"], cta: "Get Started Now" };
-      // The hero and the two cards are untouched.
-      await expect(page.locator(".rental-service-card")).toHaveCount(2);
+      // The hero and the three cards are untouched.
+      await expect(page.locator(".rental-service-card")).toHaveCount(3);
       const order = await page.locator(".rental-services, .rental-why, .rental-how, .rental-banner").evaluateAll((nodes) => nodes.map((node) => node.className.split(" ")[0]));
       expect(order).toEqual(["rental-services", "rental-why", "rental-how", "rental-banner"]);
       await expect(page.getByRole("heading", { level: 2, name: names.why })).toBeVisible();

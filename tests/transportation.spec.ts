@@ -8,16 +8,17 @@ test.use({ baseURL: "http://127.0.0.1:4179" });
 const selfDrive = /self.?drive|car rental|rental records|تأجير السيارات|قيادة ذاتية|بدون سائق/i;
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
-test("Transportation offers exactly two entry points: Chauffeur Services and Add Your Car", async ({ page }) => {
+test("Transportation offers three entry points: Chauffeur Services, Add Your Car and Group Transportation", async ({ page }) => {
   await visit(page, "/transportation");
   await expect(page).toHaveTitle(/^Transportation/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Transportation Services");
   // The old search, tabs, map, service cards, categories and List your car banner are gone from this page.
   await expect(page.locator("[data-car-search], #car-search, [data-car-rental-driver]")).toHaveCount(0);
   const cards = page.locator(".rental-service-card");
-  await expect(cards.locator("strong")).toHaveText(["Chauffeur Services", "Add Your Car"]);
+  await expect(cards.locator("strong")).toHaveText(["Chauffeur Services", "Add Your Car", "Group Transportation"]);
   await expect(cards.nth(0)).toHaveAttribute("href", "/transportation/chauffeur");
   await expect(cards.nth(1)).toHaveAttribute("href", "/transportation/add-your-car");
+  await expect(cards.nth(2)).toHaveAttribute("href", "/group-quotation");
   await expect(page.locator("main")).not.toContainText(selfDrive);
   await expect(page.locator('a[href*="/car-rental"]')).toHaveCount(0);
 });
@@ -127,18 +128,27 @@ test("the search button is the Royal Blue primary button and the page is accessi
 });
 
 for (const locale of ["en", "ar"] as const) {
-  test(`the two service cards and the navigation fit from 320px to 1920px in ${locale}`, async ({ page }) => {
+  test(`the three service cards and the navigation fit from 320px to 1920px in ${locale}`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("royal-vacation.locale", value), locale);
     await visit(page, "/transportation");
     for (const width of [320, 360, 390, 430, 768, 801, 1024, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       const cards = page.locator(".rental-service-card");
-      await expect(cards).toHaveCount(2);
-      const [first, second] = await Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox()]);
-      if (width > 800) {
-        expect(Math.abs(first!.y - second!.y), `${width}px side by side`).toBeLessThan(5);
-        expect(Math.abs(first!.width - second!.width), `${width}px balanced`).toBeLessThan(2);
-      } else expect(second!.y, `${width}px stacked`).toBeGreaterThan(first!.y + first!.height - 1);
+      await expect(cards).toHaveCount(3);
+      const [first, second, third] = await Promise.all([0, 1, 2].map((index) => cards.nth(index).boundingBox()));
+      if (width >= 1000) {
+        for (const other of [second, third]) {
+          expect(Math.abs(first!.y - other!.y), `${width}px one row`).toBeLessThan(5);
+          expect(Math.abs(first!.width - other!.width), `${width}px balanced`).toBeLessThan(2);
+          expect(Math.abs(first!.height - other!.height), `${width}px equal heights`).toBeLessThan(2);
+        }
+      } else if (width > 640) {
+        expect(Math.abs(first!.y - second!.y), `${width}px two columns`).toBeLessThan(5);
+        expect(third!.y, `${width}px third card on its own row`).toBeGreaterThan(first!.y + first!.height - 1);
+      } else {
+        expect(second!.y, `${width}px stacked`).toBeGreaterThan(first!.y + first!.height - 1);
+        expect(third!.y, `${width}px stacked`).toBeGreaterThan(second!.y + second!.height - 1);
+      }
       await fits(page);
       if (width < 768) {
         // Every label of the bottom bar stays inside its own tab.
