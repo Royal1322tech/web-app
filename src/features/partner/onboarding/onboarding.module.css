@@ -23,10 +23,10 @@
 /* Phones and tablets: the words on the navy, then the picture at a fixed ratio showing the people and vehicles
    (the right-hand part of the panorama), fading into the navy at its top; the curved edge and gold line close it. */
 .hero { position: relative; isolation: isolate; display: grid; grid-template-rows: auto auto; align-items: start; overflow: hidden; background: linear-gradient(180deg, var(--navy) 0%, #12356a 100%); color: #fff; }
-.heroPicture { position: relative; order: 2; width: 100%; aspect-ratio: 4 / 3; margin-block-start: -28px; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%); mask-image: linear-gradient(180deg, transparent 0, #000 22%); }
+.heroPicture { position: relative; order: 2; width: 100%; aspect-ratio: 3 / 2; margin-block-start: -28px; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%); mask-image: linear-gradient(180deg, transparent 0, #000 22%); }
 .heroPicture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 100% 50%; animation: ob-hero-in 1.1s var(--ob-ease) both; }
 :global([dir="rtl"]) .heroPicture img { transform: scaleX(-1); }
-.heroCopy { position: relative; order: 1; width: min(1240px, 100% - 32px); margin-inline: auto; padding-block: 28px 8px; animation: ob-rise 0.7s var(--ob-ease) both; }
+.heroCopy { position: relative; order: 1; width: min(1240px, 100% - 32px); margin-inline: auto; padding-block: 22px 6px; animation: ob-rise 0.7s var(--ob-ease) both; }
 .heroCopy h1 { max-width: 16ch; margin: 6px 0 10px; color: #fff; font-size: clamp(28px, 5.2vw, 46px); font-weight: var(--weight-heavy); line-height: 1.15; text-wrap: balance; }
 .eyebrow { margin: 0; color: var(--ob-gold-soft); font-size: var(--font-size-md); font-weight: var(--weight-semibold); }
 .heroText { max-width: 44ch; margin: 0; color: rgb(255 255 255 / 92%); font-size: var(--font-size-base); line-height: var(--line-height-body); }
@@ -34,21 +34,21 @@
 .waveFill { fill: var(--background); }
 .waveGold { fill: var(--ob-gold); }
 @media (min-width: 600px) {
-  .heroPicture { aspect-ratio: 2 / 1; max-height: 460px; }
+  .heroPicture { aspect-ratio: 5 / 2; max-height: 340px; }
 }
 /* Wide screens: the whole panorama is the banner, words over its navy sky. Its height follows its width, so
    people and vehicles are kept; only the very widest screens trim a little of the pavement and sky. */
 @media (min-width: 1200px) {
-  .hero { display: grid; align-items: center; min-height: clamp(330px, 33vw, 560px); background: var(--navy); }
+  .hero { display: grid; align-items: center; min-height: clamp(300px, 25vw, 360px); max-height: 360px; background: var(--navy); }
   .heroPicture { position: absolute; inset: 0; z-index: -1; order: 0; width: 100%; max-height: none; aspect-ratio: auto; margin: 0; -webkit-mask-image: none; mask-image: none; }
-  .heroPicture img { object-position: 100% 12%; }
+  .heroPicture img { object-position: 100% 26%; }
   /* A light veil only under the words, for contrast where the sky starts to glow. */
   .heroPicture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(11 37 69 / 55%) 0%, rgb(11 37 69 / 28%) 34%, rgb(11 37 69 / 0%) 52%); }
   :global([dir="rtl"]) .heroPicture::after { transform: scaleX(-1); }
-  .heroCopy { order: 0; padding-block: 44px 96px; }
-  .heroCopy h1 { max-width: 14ch; }
-  .heroText { max-width: 38ch; }
-  .wave { height: 72px; }
+  .heroCopy { order: 0; padding-block: 28px 64px; }
+  .heroCopy h1 { max-width: 18ch; font-size: clamp(30px, 3.1vw, 42px); }
+  .heroText { max-width: 42ch; }
+  .wave { height: 56px; }
 }
 @keyframes ob-hero-in { from { opacity: 0; transform: scale(1.04); } }
 @keyframes ob-rise { from { opacity: 0; transform: translateY(14px); } }

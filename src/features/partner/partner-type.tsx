@@ -5,6 +5,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { CatalogShell } from "@/features/hotels/components/catalog-shell";
 import { useLocale } from "@/features/localization/locale-provider";
+import { PartnerHowItWorks } from "./how-it-works";
 import styles from "./partner-type.module.css";
 
 interface PartnerKind { id: string; icon: IconName; image: string; to: string; en: string; ar: string; about: [string, string]; points: [string, string][] }
@@ -72,6 +73,7 @@ export function PartnerType() {
           <button type="submit" className={styles.continue}>{t("Continue", "متابعة")}<Icon name="arrowRight" aria-hidden="true" /></button>
           <Link to="/transportation/applications" className={styles.track}>{t("Track Application Status", "تتبع حالة الطلب")}</Link>
         </form>
+        <PartnerHowItWorks />
       </div>
     </CatalogShell>
   );

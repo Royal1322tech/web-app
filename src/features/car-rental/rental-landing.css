@@ -25,19 +25,21 @@
 .rental-landing .rental-intro h2::after { content: ""; display: block; width: 64px; height: 3px; margin: 10px auto 0; border-radius: 2px; background: linear-gradient(90deg, #b87b0c, #e4b86a); }
 .rental-landing .rental-intro p { margin: 10px 0 0; }
 
-.rental-landing .rental-service-cards { gap: clamp(18px, 2vw, 28px); max-width: none; }
+.rental-landing .rental-service-cards { gap: 24px; max-width: 1224px; }
 .rental-landing .rental-service-cards--one { max-width: 640px; }
-.rental-landing .rental-service-card { border-radius: 22px; box-shadow: 0 14px 36px rgb(11 37 69 / 10%); }
+.rental-landing .rental-service-card { border-radius: 20px; box-shadow: 0 10px 28px rgb(11 37 69 / 8%); }
+/* A compact picture: wide and short, so both cards and the form below them sit higher on the page. */
+.rental-landing .rental-service-card > img { aspect-ratio: 13 / 5; object-position: 50% 58%; }
 .rental-landing .rental-service-card:hover { border-color: #d99a2b; box-shadow: 0 20px 46px rgb(11 37 69 / 16%); }
 .rental-landing .rental-service-card:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
-.rental-landing .rental-service-card__body { position: relative; gap: 10px; padding: 44px clamp(20px, 2.4vw, 32px) 28px; border-block-start: 3px solid #d99a2b; }
-.rental-service-card__icon { position: absolute; top: -32px; inset-inline-start: clamp(20px, 2.4vw, 32px); display: grid; place-items: center; width: 60px; height: 60px; border-radius: 16px; background: #fff; box-shadow: 0 8px 22px rgb(11 37 69 / 16%); color: #a96f0b; }
+.rental-landing .rental-service-card__body { position: relative; gap: 8px; padding: 36px 24px 22px; border-block-start: 3px solid #d99a2b; }
+.rental-service-card__icon { position: absolute; top: -30px; inset-inline-start: 24px; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: #fff; box-shadow: 0 8px 22px rgb(11 37 69 / 16%); color: #a96f0b; }
 .rental-service-card__icon svg { width: 30px; height: 30px; }
-.rental-landing .rental-service-card strong { color: var(--navy); font-size: clamp(22px, 2vw, 28px); line-height: 1.3; }
+.rental-landing .rental-service-card strong { color: var(--navy); font-size: clamp(22px, 1.9vw, 26px); line-height: 1.3; }
 .rental-landing .rental-service-card small { max-width: 52ch; font-size: var(--font-size-base); }
 /* Dark enough gold for white bold text of this size. */
-.rental-landing .rental-service-card__action { align-self: flex-start; justify-content: center; min-width: 220px; min-height: 50px; margin-block-start: auto; padding: 0 24px; border-radius: 12px; background: linear-gradient(90deg, #b87b0c, #8a5605); box-shadow: 0 8px 18px rgb(138 86 5 / 24%); color: #fff; font-size: 19px; }
-.rental-landing .rental-service-card__body small { margin-block-end: 12px; }
+.rental-landing .rental-service-card__action { align-self: flex-start; justify-content: center; min-width: 200px; min-height: 48px; margin-block-start: auto; padding: 0 24px; border-radius: 12px; background: linear-gradient(90deg, #b87b0c, #8a5605); box-shadow: 0 8px 18px rgb(138 86 5 / 24%); color: #fff; font-size: 19px; }
+.rental-landing .rental-service-card__body small { margin-block-end: 10px; }
 .rental-landing .rental-service-card:hover .rental-service-card__action { background: linear-gradient(90deg, #a66d07, #754804); }
 
 /* On narrower desktops the words stay clear of the car. */
@@ -55,6 +57,7 @@
   .rental-landing .rental-services { padding-block: 26px 36px; }
 }
 @media (max-width: 599px) {
+  .rental-landing .rental-service-card > img { aspect-ratio: 16 / 8; }
   .rental-landing .rental-service-card__action { align-self: stretch; }
 }
 @media (max-width: 800px) {

@@ -1,0 +1,35 @@
+/* How It Works under the partner choice: one soft card, four steps joined by arrows. */
+.wrap { width: min(1160px, calc(100% - 2 * var(--page-gutter, 16px))); margin: clamp(22px, 3vw, 34px) auto 0; }
+.how { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(16px, 2.4vw, 36px); padding: clamp(18px, 2.4vw, 28px) clamp(18px, 3vw, 40px); border: 1px solid #e3e9f2; border-radius: 24px; background: #fff; box-shadow: 0 10px 28px rgb(11 37 69 / 7%); }
+.title { position: relative; margin: 0; padding-inline-end: clamp(16px, 2.4vw, 36px); border-inline-end: 1px solid #dfe5ee; color: var(--navy); font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; line-height: 1.2; }
+.title::after { content: ""; display: block; width: 40px; height: 3px; margin-block-start: 12px; border-radius: 2px; background: #c98a1b; }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; }
+.step { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; padding-inline: clamp(10px, 1.6vw, 24px); text-align: center; }
+.circle { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #fdf1da; box-shadow: 0 4px 12px rgb(169 111 11 / 16%); color: #a96f0b; }
+.circle svg { width: 26px; height: 26px; }
+.step h3 { margin: 6px 0 0; color: var(--navy); font-size: 16.5px; font-weight: 800; line-height: 1.3; }
+.number { color: #a96f0b; }
+.step p { max-width: 24ch; margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+.arrow { position: absolute; inset-inline-end: -11px; top: 16px; display: grid; place-items: center; width: 22px; height: 22px; color: var(--navy); }
+.arrow svg { width: 20px; height: 20px; }
+:global([dir="rtl"]) .arrow svg { transform: scaleX(-1); }
+
+@media (max-width: 1023px) {
+  .how { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .title { padding: 0; border: 0; text-align: center; }
+  .title::after { margin-inline: auto; }
+  /* Tablet: two by two, the arrows would point at nothing. */
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
+  .arrow { display: none; }
+}
+@media (max-width: 599px) {
+  .how { padding: 20px 16px; border-radius: 20px; }
+  /* Phone: a vertical path, number and picture beside the words. */
+  .steps { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .step { grid-template-columns: 56px minmax(0, 1fr); justify-items: start; column-gap: 14px; padding: 0 0 18px; text-align: start; }
+  .step:last-child { padding-block-end: 0; }
+  .circle { grid-row: 1 / span 2; }
+  .step h3 { margin: 4px 0 0; }
+  .step p { max-width: none; }
+  .step:not(:last-child)::before { content: ""; position: absolute; inset-inline-start: 27px; top: 58px; bottom: 2px; width: 2px; background: linear-gradient(#e0b265, transparent); }
+}
